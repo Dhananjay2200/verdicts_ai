@@ -112,7 +112,7 @@ export default function AdminPortal({
     try {
       const [, autoRes] = await Promise.all([
         syncArticlesAndStats({ silent, force: !silent }),
-        fetch(apiUrl('/api/v1/automation/status')),
+        fetch(apiUrl('/api/v1/automation/status'), { cache: 'no-store' }),
       ]);
       const autoData = await autoRes.json();
 
@@ -138,7 +138,7 @@ export default function AdminPortal({
     const pollInterval = setInterval(async () => {
       if (document.visibilityState !== 'visible') return;
       try {
-        const autoRes = await fetch(apiUrl('/api/v1/automation/status'));
+        const autoRes = await fetch(apiUrl('/api/v1/automation/status'), { cache: 'no-store' });
         const autoData = await autoRes.json();
         setAutomationStatus(autoData);
         if (autoData?.seconds_until_next_run !== undefined && autoData?.seconds_until_next_run !== null) {
@@ -254,6 +254,10 @@ export default function AdminPortal({
         body: JSON.stringify({ interval_seconds: 300, daily_target: 200 }),
       });
       if (res.ok) {
+        const resData = await res.json().catch(() => null);
+        if (resData?.automation) {
+          setAutomationStatus(resData.automation);
+        }
         setMessage({
           type: 'success',
           text: isRunning 

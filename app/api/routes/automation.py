@@ -25,13 +25,19 @@ async def start_automation(req: StartAutomationRequest):
         interval_seconds=req.interval_seconds,
         daily_target=req.daily_target
     )
-    return {"status": "started" if started else "already_running"}
+    return {
+        "status": "started" if started else "already_running",
+        "automation": automation_manager.get_status(),
+    }
 
 
 @router.post("/stop")
 async def stop_automation():
     stopped = await automation_manager.stop()
-    return {"status": "stopped" if stopped else "failed"}
+    return {
+        "status": "stopped" if stopped else "failed",
+        "automation": automation_manager.get_status(),
+    }
 
 
 @router.post("/trigger-single")
