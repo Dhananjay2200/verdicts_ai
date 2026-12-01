@@ -97,7 +97,7 @@ export default function Masthead({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden lg:flex items-center gap-2 shrink-0">
               <label htmlFor="jurisdiction-select" className="text-xs font-medium text-[#4B5563]">
                 Jurisdiction:
               </label>
@@ -179,10 +179,10 @@ export default function Masthead({
           </div>
         </div>
 
-        {/* Clean Horizontal Scrollable Navigation Strip (Desktop shows all tabs cleanly; Mobile can swipe or use 3-line sidebar) */}
+        {/* Desktop Horizontal Navigation Strip (hidden on mobile — mobile uses the 3-line sidebar) */}
         <nav
           aria-label="Courts and Legal Topics"
-          className="border-t border-[#D1D5DB] bg-[#FFFFFF]"
+          className="hidden lg:block border-t border-[#D1D5DB] bg-[#FFFFFF]"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center overflow-x-auto no-scrollbar snap-x -mb-px gap-1 sm:gap-2">
