@@ -103,22 +103,24 @@ app.include_router(workflow.router, prefix="/api/v1")
 app.include_router(automation.router, prefix="/api/v1")
 
 
-@app.get("/")
-def root():
+dist_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
+assets_dir = os.path.join(dist_dir, "assets")
+index_html_path = os.path.join(dist_dir, "index.html")
+
+
+@app.get("/api", tags=["Root"])
+def api_root():
     return {
         "message": f"Welcome to {settings.APP_NAME} API",
         "documentation": "/docs",
         "jurisdictions_coverage": 10,
         "legal_categories": 12,
         "cache_telemetry": "/api/v1/publishing/cache/stats",
-        "react_app": "/app",
+        "react_app": "/",
         "status": "operational",
     }
 
 
-# Mount compiled React SPA if built for single-container production serving
-dist_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
-assets_dir = os.path.join(dist_dir, "assets")
 if os.path.exists(dist_dir) and os.path.exists(assets_dir):
     app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
@@ -127,18 +129,23 @@ if os.path.exists(dist_dir) and os.path.exists(assets_dir):
         robots_path = os.path.join(dist_dir, "robots.txt")
         if os.path.exists(robots_path):
             return FileResponse(robots_path, media_type="text/plain")
-        return FileResponse(os.path.join(dist_dir, "index.html"))
+        return FileResponse(index_html_path)
 
     @app.get("/sitemap.xml", tags=["SEO"])
     async def serve_sitemap():
         sitemap_path = os.path.join(dist_dir, "sitemap.xml")
         if os.path.exists(sitemap_path):
             return FileResponse(sitemap_path, media_type="application/xml")
-        return FileResponse(os.path.join(dist_dir, "index.html"))
+        return FileResponse(index_html_path)
 
+    @app.get("/", tags=["Frontend"])
     @app.get("/app", tags=["Frontend"])
     @app.get("/admin", tags=["Frontend"])
     @app.get("/article/{full_path:path}", tags=["Frontend"])
     @app.get("/app/{full_path:path}", tags=["Frontend"])
     async def serve_react_app(full_path: str = ""):
-        return FileResponse(os.path.join(dist_dir, "index.html"))
+        return FileResponse(index_html_path)
+else:
+    @app.get("/")
+    def root():
+        return api_root()
