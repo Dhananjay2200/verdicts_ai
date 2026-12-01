@@ -1,5 +1,5 @@
-import React from 'react';
-import { Scale, Search, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Scale, Search, X, MoreHorizontal, ChevronDown } from 'lucide-react';
 
 export const TOPIC_TABS = [
   { id: 'all', label: 'All Rulings' },
@@ -26,6 +26,40 @@ export default function Masthead({
   totalCount = 0,
   onGoHome,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navWrapperRef = useRef(null);
+  const tabRefs = useRef({});
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    const handleOutside = (e) => {
+      if (navWrapperRef.current && !navWrapperRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    document.addEventListener('mousedown', handleOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('mousedown', handleOutside);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const activeBtn = tabRefs.current[activeTabId];
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [activeTabId]);
+
+  const handleTabClick = (tab) => {
+    onSelectTab(tab);
+    setMenuOpen(false);
+  };
+
   const formattedDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
@@ -138,22 +172,26 @@ export default function Masthead({
         </div>
       </div>
 
-      {/* Horizontal Courts & Topics Navigation Bar */}
+      {/* Horizontal Scrollable Courts & Topics Navigation Bar + All Categories Button */}
       <nav
+        ref={navWrapperRef}
         aria-label="Courts and Legal Topics"
-        className="border-t border-[#D1D5DB] bg-[#FFFFFF]"
+        className="relative border-t border-[#D1D5DB] bg-[#FFFFFF]"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center overflow-x-auto no-scrollbar -mb-px gap-1 sm:gap-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-stretch gap-2">
+          <div className="flex-1 min-w-0 flex items-center overflow-x-auto no-scrollbar snap-x -mb-px gap-1 sm:gap-2">
             {TOPIC_TABS.map((tab) => {
               const isActive = activeTabId === tab.id;
               const isWire = tab.id === 'legal-wire';
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[tab.id] = el;
+                  }}
                   type="button"
-                  onClick={() => onSelectTab(tab)}
-                  className={`whitespace-nowrap px-3 py-3 text-xs sm:text-[13px] border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  onClick={() => handleTabClick(tab)}
+                  className={`snap-start whitespace-nowrap shrink-0 px-3 py-3 text-xs sm:text-[13px] border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
                     isActive
                       ? isWire
                         ? 'border-[#991B1B] text-[#991B1B] font-semibold'
@@ -174,7 +212,79 @@ export default function Masthead({
               );
             })}
           </div>
+
+          {/* Pinned Category / More Button for quick mobile & tablet access */}
+          <div className="flex items-center border-l border-[#D1D5DB] pl-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-label="Browse all categories"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                menuOpen
+                  ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                  : 'bg-[#F8F9FA] text-[#1E3A5F] border-[#D1D5DB] hover:bg-[#FFFFFF] hover:border-[#1E3A5F]'
+              }`}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+              <span className="hidden xs:inline sm:inline">Categories</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${menuOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+          </div>
         </div>
+
+        {/* Scrollable All-Categories Drawer / Popover */}
+        {menuOpen && (
+          <div className="absolute left-0 right-0 top-full z-40 bg-[#FFFFFF] border-b-2 border-[#111827] shadow-lg">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E7EB]">
+                <span className="font-serif-headline text-xs font-bold uppercase tracking-wider text-[#111827]">
+                  All Legal Categories &amp; Dockets
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close categories menu"
+                  className="p-1 text-[#4B5563] hover:text-[#111827] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1">
+                {TOPIC_TABS.map((tab) => {
+                  const isActive = activeTabId === tab.id;
+                  const isWire = tab.id === 'legal-wire';
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleTabClick(tab)}
+                      className={`px-3 py-2 text-left text-xs border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                        isActive
+                          ? isWire
+                            ? 'bg-[#991B1B] text-white border-[#991B1B] font-semibold'
+                            : 'bg-[#1E3A5F] text-white border-[#1E3A5F] font-semibold'
+                          : 'bg-[#F8F9FA] text-[#111827] border-[#D1D5DB] hover:border-[#1E3A5F] hover:bg-[#FFFFFF]'
+                      }`}
+                    >
+                      <span className="truncate">{tab.label}</span>
+                      {isWire && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isActive ? 'bg-white' : 'bg-[#991B1B]'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </nav>
     </header>
   );
