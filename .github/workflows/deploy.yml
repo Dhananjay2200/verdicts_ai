@@ -1,0 +1,55 @@
+name: Deploy Verdicts AI to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: verdicts-ai-vps-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VPS (verdicts.in)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH to VPS
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          VPS_SERVICE_NAME: ${{ secrets.VPS_SERVICE_NAME }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          envs: VPS_APP_DIR,VPS_SERVICE_NAME
+          script: |
+            set -euo pipefail
+
+            APP_DIR="${VPS_APP_DIR:-}"
+            if [ -z "$APP_DIR" ]; then
+              for candidate in "$HOME/verdicts_ai" "/var/www/verdicts_ai" "/opt/verdicts_ai" "/root/verdicts_ai"; do
+                if [ -d "$candidate/.git" ]; then
+                  APP_DIR="$candidate"
+                  break
+                fi
+              done
+            fi
+
+            if [ -z "$APP_DIR" ] || [ ! -d "$APP_DIR" ]; then
+              echo "[-] Could not locate verdicts_ai directory on VPS. Set the VPS_APP_DIR secret."
+              exit 1
+            fi
+
+            SERVICE_NAME="${VPS_SERVICE_NAME:-verdicts-ai}"
+            echo "[*] Deploying in $APP_DIR (service: $SERVICE_NAME)..."
+            cd "$APP_DIR"
+
+            git fetch origin main
+            git checkout main
+            git pull --ff-only origin main
+
+            bash deploy.sh "$SERVICE_NAME"
