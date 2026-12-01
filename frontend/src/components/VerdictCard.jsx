@@ -65,15 +65,15 @@ export default function VerdictCard({
             </div>
 
             {/* Bottom on-image info: Citation & Region */}
-            <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-[11px] text-slate-300">
-              <span className="font-mono bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800 text-amber-300">
+            <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2 text-[11px] text-slate-300">
+              <span className="font-mono bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800 text-amber-300 truncate max-w-[46%]">
                 {article.citation || "Judicial Record"}
               </span>
-              <span className="bg-slate-950/85 px-2.5 py-0.5 rounded border border-slate-800 text-slate-200 font-medium flex items-center gap-1.5 shadow-sm">
-                <MapPin className="w-3 h-3 text-amber-400" />
-                <span className="font-semibold text-white">{displayCountry}</span>
-                <span className="text-amber-400/70">•</span>
-                <span className="text-slate-300 text-[10px]">{displayRegion}</span>
+              <span className="bg-slate-950/85 px-2.5 py-0.5 rounded border border-slate-800 text-slate-200 font-medium flex items-center gap-1.5 shadow-sm truncate max-w-[50%]">
+                <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="font-semibold text-white truncate">{displayCountry}</span>
+                <span className="text-amber-400/70 shrink-0">•</span>
+                <span className="text-slate-300 text-[10px] truncate">{displayRegion}</span>
               </span>
             </div>
           </div>

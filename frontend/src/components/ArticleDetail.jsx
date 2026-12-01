@@ -5,6 +5,9 @@ import { ArrowLeft, Check, Copy, ExternalLink, Printer } from 'lucide-react';
 import { fetchArticleBySlug } from '../services/api';
 import { ArticleDetailSkeleton, BroadsheetErrorBanner } from './States';
 
+const FALLBACK_COURTHOUSE_IMAGE =
+  'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop';
+
 export default function ArticleDetail({
   slug,
   initialArticle = null,
@@ -15,7 +18,7 @@ export default function ArticleDetail({
   const [error, setError] = useState(null);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [copiedCitation, setCopiedCitation] = useState(false);
-  const [imageBroken, setImageBroken] = useState(false);
+  const [imageStage, setImageStage] = useState('primary');
 
   // Reading progress bar listener
   useEffect(() => {
@@ -44,7 +47,7 @@ export default function ArticleDetail({
     try {
       const { article: fetched } = await fetchArticleBySlug(slug);
       setArticle(fetched);
-      setImageBroken(false);
+      setImageStage('primary');
     } catch (err) {
       // If we already have initialArticle with full content, keep showing it cleanly
       if (!initialArticle?.content) {
@@ -254,14 +257,23 @@ export default function ArticleDetail({
           </section>
         </div>
 
-        {/* Optional Lead Image */}
-        {article.primary_image_url && !imageBroken && (
+        {/* Lead Courthouse Image (auto-recovers on primary error) */}
+        {imageStage !== 'none' && (
           <div className="px-6 sm:px-10 pt-6">
             <figure className="border border-[#D1D5DB] bg-[#F8F9FA]">
               <img
-                src={article.primary_image_url}
+                src={
+                  imageStage === 'primary' && article.primary_image_url
+                    ? article.primary_image_url
+                    : FALLBACK_COURTHOUSE_IMAGE
+                }
                 alt={article.image_caption || article.title}
-                onError={() => setImageBroken(true)}
+                referrerPolicy="no-referrer"
+                onError={() =>
+                  setImageStage((prev) =>
+                    prev === 'primary' && article.primary_image_url ? 'fallback' : 'none'
+                  )
+                }
                 className="w-full max-h-[440px] object-cover block"
               />
               {(article.image_caption || article.image_attribution) && (

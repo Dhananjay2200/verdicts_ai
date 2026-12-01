@@ -61,7 +61,10 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.APP_NAME} in [{settings.APP_ENV}] mode...")
     init_models()
     flusher_task = asyncio.create_task(_periodic_view_flusher())
-    await automation_manager.ensure_running_on_startup()
+    won_leader = await automation_manager.ensure_running_on_startup()
+    if won_leader and settings.APP_ENV != "testing":
+        from app.services.image_service import repair_existing_article_images
+        asyncio.create_task(asyncio.to_thread(repair_existing_article_images))
     logger.info(f"{settings.APP_NAME} backend service initialized and ready.")
     try:
         yield
@@ -144,6 +147,7 @@ if os.path.exists(dist_dir) and os.path.exists(assets_dir):
     @app.get("/", tags=["Frontend"])
     @app.get("/app", tags=["Frontend"])
     @app.get("/admin", tags=["Frontend"])
+    @app.get("/privacy-policy", tags=["Frontend"])
     @app.get("/article/{full_path:path}", tags=["Frontend"])
     @app.get("/app/{full_path:path}", tags=["Frontend"])
     async def serve_react_app(full_path: str = ""):

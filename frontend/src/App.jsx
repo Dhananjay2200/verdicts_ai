@@ -3,6 +3,7 @@ import Masthead, { TOPIC_TABS } from './components/Masthead';
 import BroadsheetHome from './components/BroadsheetHome';
 import ArticleDetail from './components/ArticleDetail';
 import BroadsheetFooter from './components/BroadsheetFooter';
+import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import {
   BroadsheetEmptyState,
   BroadsheetErrorBanner,
@@ -60,6 +61,9 @@ export default function App() {
   const [adminSession, setAdminSession] = useState(null);
   // Newly published notice banner (auto-dismissed)
   const [liveUpdateBanner, setLiveUpdateBanner] = useState(null);
+  const [privacyOpen, setPrivacyOpen] = useState(
+    () => window.location.pathname.toLowerCase().includes('/privacy')
+  );
 
   // Refs for silent live sync without repeated 304 conditional requests or UI flicker
   const signatureRef = useRef('');
@@ -418,7 +422,19 @@ export default function App() {
         )}
       </main>
 
-      <BroadsheetFooter />
+      <BroadsheetFooter
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+        onGoHome={() => {
+          handleResetFilters();
+          handleGoHome();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      <PrivacyPolicyModal
+        isOpen={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+      />
     </div>
   );
 }

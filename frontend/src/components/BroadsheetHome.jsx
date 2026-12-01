@@ -44,8 +44,11 @@ function getSummaryExcerpt(article) {
   return 'Full judicial analysis, statutory context, and holding available in the complete opinion brief.';
 }
 
+const FALLBACK_COURTHOUSE_IMAGE =
+  'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop';
+
 export default function BroadsheetHome({ articles = [], onOpenArticle }) {
-  const [brokenImages, setBrokenImages] = useState({});
+  const [imageStage, setImageStage] = useState({});
 
   const { leadVerdict, docketsList, analysisCards, secondaryFeed } = useMemo(() => {
     if (!articles.length) {
@@ -85,7 +88,12 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
 
   if (!leadVerdict) return null;
 
-  const showLeadImage = leadVerdict.primary_image_url && !brokenImages[leadVerdict.id];
+  const leadStage = imageStage[leadVerdict.id] || 'primary';
+  const leadSrc =
+    leadStage === 'primary' && leadVerdict.primary_image_url
+      ? leadVerdict.primary_image_url
+      : FALLBACK_COURTHOUSE_IMAGE;
+  const showLeadImage = leadStage !== 'none';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -173,14 +181,20 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
               )}
             </div>
 
-            {/* Optional Image */}
+            {/* Lead Verdict Image (falls back cleanly to verified courthouse photo if primary URL fails) */}
             {showLeadImage && (
               <figure className="border border-[#D1D5DB] bg-[#F8F9FA]">
                 <img
-                  src={leadVerdict.primary_image_url}
+                  key={`${leadVerdict.id}-${leadStage}`}
+                  src={leadSrc}
                   alt={leadVerdict.image_caption || leadVerdict.title}
+                  referrerPolicy="no-referrer"
                   onError={() =>
-                    setBrokenImages((prev) => ({ ...prev, [leadVerdict.id]: true }))
+                    setImageStage((prev) => ({
+                      ...prev,
+                      [leadVerdict.id]:
+                        leadSrc !== FALLBACK_COURTHOUSE_IMAGE ? 'fallback' : 'none',
+                    }))
                   }
                   className="w-full max-h-80 object-cover block"
                 />

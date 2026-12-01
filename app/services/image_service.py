@@ -16,11 +16,11 @@ from app.utils.logging import logger
 
 SPECIFIC_COURT_IMAGES: Dict[str, Dict[str, str]] = {
     "supreme court of the united states": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg/1280px-Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg",
+        "url": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop",
         "caption": "Supreme Court of the United States — Washington D.C.",
     },
     "scotus": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg/1280px-Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg",
+        "url": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop",
         "caption": "Supreme Court of the United States — Washington D.C.",
     },
     "u.s. court of appeals": {
@@ -28,51 +28,51 @@ SPECIFIC_COURT_IMAGES: Dict[str, Dict[str, str]] = {
         "caption": "U.S. Court of Appeals for the D.C. Circuit — Appellate Chambers",
     },
     "court of justice of the european union": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Palais_de_Justice_%28Paris%29_June_2010.jpg/1280px-Palais_de_Justice_%28Paris%29_June_2010.jpg",
+        "url": "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?q=80&w=1200&auto=format&fit=crop",
         "caption": "Court of Justice of the European Union & European Civil Chambers",
     },
     "cjeu": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Palais_de_Justice_%28Paris%29_June_2010.jpg/1280px-Palais_de_Justice_%28Paris%29_June_2010.jpg",
+        "url": "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?q=80&w=1200&auto=format&fit=crop",
         "caption": "Court of Justice of the European Union & European Civil Chambers",
     },
     "european commission": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg/1280px-Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg",
-        "caption": "Berlaymont European Commission Headquarters — Digital Markets & Antitrust Directorate",
+        "url": "https://images.unsplash.com/photo-1467269204594-9661b134dd2b?q=80&w=1200&auto=format&fit=crop",
+        "caption": "European Commission Headquarters — Digital Markets & Antitrust Directorate",
     },
     "supreme court of the netherlands": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Supreme_Court_of_the_Netherlands%2C_The_Hague_06.jpg/1280px-Supreme_Court_of_the_Netherlands%2C_The_Hague_06.jpg",
+        "url": "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?q=80&w=1200&auto=format&fit=crop",
         "caption": "Supreme Court of the Netherlands (Hoge Raad) — The Hague",
     },
     "hoge raad": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Supreme_Court_of_the_Netherlands%2C_The_Hague_06.jpg/1280px-Supreme_Court_of_the_Netherlands%2C_The_Hague_06.jpg",
+        "url": "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?q=80&w=1200&auto=format&fit=crop",
         "caption": "Supreme Court of the Netherlands (Hoge Raad) — The Hague",
     },
     "house of lords": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg/1280px-Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg",
+        "url": "https://images.unsplash.com/photo-1529655683826-aba9b3e77383?q=80&w=1200&auto=format&fit=crop",
         "caption": "Palace of Westminster — Historic Appellate Committee of the House of Lords",
     },
     "supreme court of the united kingdom": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Royal_Courts_of_Justice_2019.jpg/1280px-Royal_Courts_of_Justice_2019.jpg",
-        "caption": "Royal Courts of Justice & Supreme Court — London, United Kingdom",
+        "url": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=1200&auto=format&fit=crop",
+        "caption": "Supreme Court of the United Kingdom & Common Law Chambers — London",
     },
     "royal courts of justice": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Royal_Courts_of_Justice_2019.jpg/1280px-Royal_Courts_of_Justice_2019.jpg",
+        "url": "https://images.unsplash.com/photo-1529655683826-aba9b3e77383?q=80&w=1200&auto=format&fit=crop",
         "caption": "Royal Courts of Justice — Strand, London",
     },
     "supreme court of india": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Building_of_The_Supreme_Court_of_India.jpg/1280px-Building_of_The_Supreme_Court_of_India.jpg",
+        "url": "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?q=80&w=1200&auto=format&fit=crop",
         "caption": "Supreme Court of India — Tilak Marg, New Delhi",
     },
     "international court of justice": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Friedenspalast_Den_Haag_%28100MP%29.jpg/1280px-Friedenspalast_Den_Haag_%28100MP%29.jpg",
-        "caption": "Peace Palace (Vredespaleis) — International Court of Justice, The Hague",
+        "url": "https://images.unsplash.com/photo-1526470608268-f674ce90ebd4?q=80&w=1200&auto=format&fit=crop",
+        "caption": "Peace Palace — International Court of Justice, The Hague",
     },
     "icj": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Friedenspalast_Den_Haag_%28100MP%29.jpg/1280px-Friedenspalast_Den_Haag_%28100MP%29.jpg",
-        "caption": "Peace Palace (Vredespaleis) — International Court of Justice, The Hague",
+        "url": "https://images.unsplash.com/photo-1526470608268-f674ce90ebd4?q=80&w=1200&auto=format&fit=crop",
+        "caption": "Peace Palace — International Court of Justice, The Hague",
     },
     "constitutional court of south africa": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/ConstitutionalCourtofSouthAfrica-20070622.jpg/1280px-ConstitutionalCourtofSouthAfrica-20070622.jpg",
+        "url": "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?q=80&w=1200&auto=format&fit=crop",
         "caption": "Constitutional Court of South Africa — Constitution Hill, Johannesburg",
     },
     "high court of australia": {
@@ -80,25 +80,21 @@ SPECIFIC_COURT_IMAGES: Dict[str, Dict[str, str]] = {
         "caption": "High Court of Australia & Apex Commonwealth Chambers — Canberra",
     },
     "supreme court of canada": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Justicia_Ottawa.jpg/1280px-Justicia_Ottawa.jpg",
-        "caption": "Supreme Court of Canada & Statue of Justitia — Ottawa, Ontario",
+        "url": "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?q=80&w=1200&auto=format&fit=crop",
+        "caption": "Supreme Court of Canada & Law Library — Ottawa, Ontario",
     },
     "inter-american court of human rights": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Roma_2011_08_07_Palazzo_di_Giustizia.jpg/1280px-Roma_2011_08_07_Palazzo_di_Giustizia.jpg",
-        "caption": "Palacio de Justicia & Inter-American Human Rights Tribunal Chambers",
+        "url": "https://images.unsplash.com/photo-1518638150340-f706e86654de?q=80&w=1200&auto=format&fit=crop",
+        "caption": "Inter-American Court of Human Rights — San José, Costa Rica",
     },
     "supreme court of japan": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Supreme_Court_of_Japan_%2810357245203%29.jpg/1280px-Supreme_Court_of_Japan_%2810357245203%29.jpg",
+        "url": "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=1200&auto=format&fit=crop",
         "caption": "Supreme Court of Japan — Hayabusacho, Chiyoda, Tokyo",
     },
 }
 
 REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
     "United States": [
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg/1280px-Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg",
-            "caption": "Supreme Court of the United States — Washington D.C.",
-        },
         {
             "url": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop",
             "caption": "Apex Judicial Court Chambers & Constitutional Hall — United States",
@@ -118,18 +114,6 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
     ],
     "European Union": [
         {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg/1280px-Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg",
-            "caption": "Berlaymont European Commission Headquarters — Digital Markets & Antitrust Directorate",
-        },
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Palais_de_Justice_%28Paris%29_June_2010.jpg/1280px-Palais_de_Justice_%28Paris%29_June_2010.jpg",
-            "caption": "Palais de Justice & European Civil Chambers — EU Judicial Precedents",
-        },
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Supreme_Court_of_the_Netherlands%2C_The_Hague_06.jpg/1280px-Supreme_Court_of_the_Netherlands%2C_The_Hague_06.jpg",
-            "caption": "Supreme Court of the Netherlands (Hoge Raad) — The Hague",
-        },
-        {
             "url": "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?q=80&w=1200&auto=format&fit=crop",
             "caption": "European Continental Court of Justice & Transnational Chambers",
         },
@@ -139,14 +123,6 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
         },
     ],
     "United Kingdom & Commonwealth": [
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Royal_Courts_of_Justice_2019.jpg/1280px-Royal_Courts_of_Justice_2019.jpg",
-            "caption": "Royal Courts of Justice & Supreme Court — London, United Kingdom",
-        },
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg/1280px-Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg",
-            "caption": "Palace of Westminster — Historic Appellate Committee of the House of Lords",
-        },
         {
             "url": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=1200&auto=format&fit=crop",
             "caption": "Supreme Court of the United Kingdom & Common Law Chambers — London",
@@ -158,12 +134,8 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
     ],
     "India & South Asia": [
         {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Building_of_The_Supreme_Court_of_India.jpg/1280px-Building_of_The_Supreme_Court_of_India.jpg",
-            "caption": "Supreme Court of India — Tilak Marg, New Delhi",
-        },
-        {
             "url": "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?q=80&w=1200&auto=format&fit=crop",
-            "caption": "Apex Court of India Colonnade & Constitutional Bench",
+            "caption": "Apex Court of India Colonnade & Constitutional Bench — New Delhi",
         },
         {
             "url": "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?q=80&w=1200&auto=format&fit=crop",
@@ -176,10 +148,6 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
     ],
     "International Courts & ICJ": [
         {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Friedenspalast_Den_Haag_%28100MP%29.jpg/1280px-Friedenspalast_Den_Haag_%28100MP%29.jpg",
-            "caption": "Peace Palace (Vredespaleis) — International Court of Justice, The Hague",
-        },
-        {
             "url": "https://images.unsplash.com/photo-1526470608268-f674ce90ebd4?q=80&w=1200&auto=format&fit=crop",
             "caption": "International Court of Justice (ICJ) — Transnational Judicial Chambers, The Hague",
         },
@@ -190,12 +158,8 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
     ],
     "Africa & Regional Courts": [
         {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/ConstitutionalCourtofSouthAfrica-20070622.jpg/1280px-ConstitutionalCourtofSouthAfrica-20070622.jpg",
-            "caption": "Constitutional Court of South Africa — Constitution Hill, Johannesburg",
-        },
-        {
             "url": "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?q=80&w=1200&auto=format&fit=crop",
-            "caption": "South African Supreme Court of Appeal & Constitutional Chambers",
+            "caption": "Constitutional Court & Appellate Chambers — Southern Africa",
         },
         {
             "url": "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?q=80&w=1200&auto=format&fit=crop",
@@ -218,23 +182,15 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
     ],
     "Canada": [
         {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Justicia_Ottawa.jpg/1280px-Justicia_Ottawa.jpg",
-            "caption": "Supreme Court of Canada & Statue of Justitia — Ottawa, Ontario",
+            "url": "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?q=80&w=1200&auto=format&fit=crop",
+            "caption": "Supreme Court of Canada Chambers & Law Library — Ottawa",
         },
         {
             "url": "https://images.unsplash.com/photo-1578575437130-527eed3abbec?q=80&w=1200&auto=format&fit=crop",
             "caption": "Canadian Federal Court of Appeal & Grand Judicial Hall — Ottawa",
         },
-        {
-            "url": "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?q=80&w=1200&auto=format&fit=crop",
-            "caption": "Supreme Court of Canada Chambers & Law Library — Ottawa",
-        },
     ],
     "Latin America": [
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Roma_2011_08_07_Palazzo_di_Giustizia.jpg/1280px-Roma_2011_08_07_Palazzo_di_Giustizia.jpg",
-            "caption": "Palacio de Justicia & Inter-American Human Rights Tribunal Chambers",
-        },
         {
             "url": "https://images.unsplash.com/photo-1518638150340-f706e86654de?q=80&w=1200&auto=format&fit=crop",
             "caption": "Inter-American Court of Human Rights — San José, Costa Rica",
@@ -245,10 +201,6 @@ REGIONAL_COURTHOUSE_GALLERY: Dict[str, List[Dict[str, str]]] = {
         },
     ],
     "East Asia": [
-        {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Supreme_Court_of_Japan_%2810357245203%29.jpg/1280px-Supreme_Court_of_Japan_%2810357245203%29.jpg",
-            "caption": "Supreme Court of Japan — Hayabusacho, Chiyoda, Tokyo",
-        },
         {
             "url": "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=1200&auto=format&fit=crop",
             "caption": "East Asian Apex Judicial Chambers & Constitutional Assembly",
@@ -390,3 +342,48 @@ class ImageService:
             "attribution": "",
             "source": f"{target_jur} Judicial Record",
         }
+
+
+RATE_LIMITED_WIKIMEDIA_TOKENS = (
+    "upload.wikimedia.org/wikipedia/commons/thumb/",
+)
+
+
+def repair_existing_article_images() -> int:
+    """
+    Replaces missing or rate-limited (HTTP 429) Wikimedia image URLs on existing DB articles
+    with verified reliable courthouse imagery and invalidates feed caches.
+    """
+    from app.database.session import SessionLocal
+    from app.database.models import VerdictArticle
+    from app.services.cache_service import cache_service
+
+    db = SessionLocal()
+    updated = 0
+    try:
+        rows = db.query(VerdictArticle).all()
+        for row in rows:
+            url = (row.primary_image_url or "").strip()
+            needs_repair = (not url) or any(tok in url for tok in RATE_LIMITED_WIKIMEDIA_TOKENS)
+            if not needs_repair:
+                continue
+
+            target_jur = resolve_jurisdiction(row.jurisdiction, getattr(row, "country", None), getattr(row, "region", None))
+            gallery = REGIONAL_COURTHOUSE_GALLERY.get(target_jur, REGIONAL_COURTHOUSE_GALLERY["United States"])
+            chosen = gallery[row.id % len(gallery)]
+            row.primary_image_url = chosen["url"]
+            if not row.image_caption:
+                row.image_caption = chosen["caption"]
+            updated += 1
+
+        if updated > 0:
+            db.commit()
+            cache_service.invalidate_prefix("articles:")
+            logger.info(f"[Images] Repaired {updated} missing/rate-limited article cover image(s).")
+        return updated
+    except Exception as exc:
+        db.rollback()
+        logger.warning(f"[Images] Startup image repair skipped: {exc}")
+        return 0
+    finally:
+        db.close()
