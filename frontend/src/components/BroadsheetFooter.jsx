@@ -49,8 +49,8 @@ export default function BroadsheetFooter({ onOpenPrivacy, onGoHome }) {
 
   return (
     <footer className="mt-16 bg-[#FFFFFF] border-t-2 border-[#111827] text-[#4B5563] text-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="space-y-3">
             <button
               type="button"

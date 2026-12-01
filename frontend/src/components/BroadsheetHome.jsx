@@ -114,10 +114,10 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
 
   return (
     <div className="space-y-8">
-      {/* Front-Page Balanced 3-Column Broadsheet */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN (25%): Latest Dockets & Updates */}
-        <aside className="lg:col-span-3 order-2 lg:order-1 bg-[#FFFFFF] border border-[#D1D5DB]">
+      {/* Front-Page Balanced 3-Column Broadsheet (1-col phone, 2-col tablet sidebars, 3-col desktop) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        {/* LEFT COLUMN (25% desktop, 50% tablet): Latest Dockets & Updates */}
+        <aside className="md:col-span-1 lg:col-span-3 order-2 lg:order-1 bg-[#FFFFFF] border border-[#D1D5DB] min-w-0">
           <div className="px-4 py-3 border-b-2 border-[#111827] flex items-center justify-between">
             <h2 className="font-serif-headline text-sm font-bold text-[#111827]">
               Latest Dockets &amp; Updates
@@ -162,15 +162,15 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
           )}
         </aside>
 
-        {/* CENTER COLUMN (50%): Lead Landmark Verdict + Highlighted Bench Rulings */}
-        <section className="lg:col-span-6 order-1 lg:order-2 space-y-6">
+        {/* CENTER COLUMN (50% desktop, 100% tablet/phone): Lead Landmark Verdict + Highlighted Bench Rulings */}
+        <section className="md:col-span-2 lg:col-span-6 order-1 lg:order-2 space-y-5 sm:space-y-6 min-w-0">
           <article className="bg-[#FFFFFF] border border-[#D1D5DB] border-t-4 border-t-[#1E3A5F]">
-            <div className="p-5 sm:p-7 space-y-4">
+            <div className="p-4 sm:p-7 space-y-4">
               {/* Status Pill & Citation */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                   <StatusPill article={leadVerdict} />
-                  <span className="text-xs font-medium text-[#4B5563]">
+                  <span className="text-xs font-medium text-[#4B5563] break-words">
                     {leadVerdict.category}
                   </span>
                 </div>
@@ -182,7 +182,7 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
               {/* Lead Serif Headline */}
               <h1
                 onClick={() => onOpenArticle(leadVerdict)}
-                className="font-serif-headline text-2xl sm:text-3xl font-bold text-[#111827] hover:text-[#1E3A5F] transition-colors leading-tight cursor-pointer"
+                className="font-serif-headline text-xl sm:text-3xl font-bold text-[#111827] hover:text-[#1E3A5F] transition-colors leading-tight cursor-pointer break-words"
               >
                 {leadVerdict.title}
               </h1>
@@ -195,7 +195,7 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
                 {leadVerdict.citation && (
                   <>
                     <span aria-hidden="true">/</span>
-                    <span>{leadVerdict.citation}</span>
+                    <span className="break-words">{leadVerdict.citation}</span>
                   </>
                 )}
               </div>
@@ -215,7 +215,7 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
                           leadSrc !== FALLBACK_COURTHOUSE_IMAGE ? 'fallback' : 'none',
                       }))
                     }
-                    className="w-full max-h-80 object-cover block"
+                    className="w-full h-52 sm:h-72 lg:h-80 object-cover block"
                   />
                   {leadVerdict.image_caption && (
                     <figcaption className="px-3 py-2 text-xs text-[#4B5563] border-t border-[#D1D5DB] bg-[#FFFFFF]">
@@ -300,8 +300,8 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
           )}
         </section>
 
-        {/* RIGHT COLUMN (25%): Analysis & Key Rulings */}
-        <aside className="lg:col-span-3 order-3 space-y-4">
+        {/* RIGHT COLUMN (25% desktop, 50% tablet): Analysis & Key Rulings */}
+        <aside className="md:col-span-1 lg:col-span-3 order-3 space-y-4 min-w-0">
           <div className="bg-[#FFFFFF] border border-[#D1D5DB]">
             <div className="px-4 py-3 border-b-2 border-[#111827] flex items-center justify-between">
               <h2 className="font-serif-headline text-sm font-bold text-[#111827]">
@@ -367,12 +367,12 @@ export default function BroadsheetHome({ articles = [], onOpenArticle }) {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#D1D5DB]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-[#D1D5DB]">
             {archiveGrid.map((item) => (
               <article
                 key={item.id}
                 onClick={() => onOpenArticle(item)}
-                className="bg-[#FFFFFF] p-5 hover:bg-[#F8F9FA] transition-colors cursor-pointer flex flex-col justify-between gap-3 group"
+                className="bg-[#FFFFFF] p-4 sm:p-5 hover:bg-[#F8F9FA] transition-colors cursor-pointer flex flex-col justify-between gap-3 group min-w-0"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B5563]">

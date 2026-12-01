@@ -67,7 +67,7 @@ export default function Masthead({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <label htmlFor="jurisdiction-select" className="text-xs font-medium text-[#4B5563]">
               Jurisdiction:
             </label>
@@ -75,7 +75,7 @@ export default function Masthead({
               id="jurisdiction-select"
               value={selectedJurisdiction}
               onChange={(e) => onJurisdictionChange(e.target.value)}
-              className="bg-[#FFFFFF] border border-[#D1D5DB] text-xs text-[#111827] font-medium px-2.5 py-1 focus:outline-none focus:border-[#1E3A5F]"
+              className="bg-[#FFFFFF] border border-[#D1D5DB] text-xs text-[#111827] font-medium px-2.5 py-1 max-w-[175px] sm:max-w-none truncate focus:outline-none focus:border-[#1E3A5F]"
             >
               {jurisdictionOptions.map((j) => (
                 <option key={j} value={j}>
@@ -88,17 +88,17 @@ export default function Masthead({
       </div>
 
       {/* Main Broadsheet Masthead & Search */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 min-w-0">
             <button
               type="button"
               onClick={onGoHome}
-              className="text-left group focus:outline-none"
+              className="text-left group focus:outline-none min-w-0"
             >
               <div className="flex items-center gap-2.5">
-                <Scale className="w-7 h-7 text-[#1E3A5F] shrink-0" strokeWidth={1.75} />
-                <span className="font-serif-headline text-3xl sm:text-4xl font-black tracking-tight text-[#111827] group-hover:text-[#1E3A5F] transition-colors">
+                <Scale className="w-6 h-6 sm:w-7 sm:h-7 text-[#1E3A5F] shrink-0" strokeWidth={1.75} />
+                <span className="font-serif-headline text-2xl sm:text-4xl font-black tracking-tight text-[#111827] group-hover:text-[#1E3A5F] transition-colors">
                   VERDICTS
                 </span>
               </div>

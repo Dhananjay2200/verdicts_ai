@@ -1,17 +1,23 @@
 @import "tailwindcss";
 
 @layer base {
-  html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #F8F9FA;
-    color: #111827;
-  }
-
+  html,
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     background-color: #F8F9FA;
     color: #111827;
+    overflow-x: hidden;
   }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .font-serif-headline,
@@ -28,6 +34,26 @@
 .broadsheet-prose {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   color: #111827;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+@media (max-width: 639px) {
+  .broadsheet-prose p {
+    font-size: 1rem;
+    line-height: 1.75rem;
+  }
+  .broadsheet-prose h1 {
+    font-size: 1.375rem;
+  }
+  .broadsheet-prose h2 {
+    font-size: 1.2rem;
+  }
+  .broadsheet-prose blockquote {
+    font-size: 1rem;
+    line-height: 1.65rem;
+    padding: 0.75rem 1rem;
+  }
 }
 
 .broadsheet-prose h1,

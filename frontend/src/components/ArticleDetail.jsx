@@ -117,9 +117,9 @@ export default function ArticleDetail({
         />
       </div>
 
-      <article className="max-w-4xl mx-auto bg-[#FFFFFF] border border-[#D1D5DB]">
+      <article className="max-w-4xl mx-auto bg-[#FFFFFF] border border-[#D1D5DB] overflow-hidden">
         {/* Top Utility Navigation */}
-        <div className="px-6 sm:px-10 py-4 border-b border-[#D1D5DB] bg-[#F8F9FA] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-10 py-3.5 sm:py-4 border-b border-[#D1D5DB] bg-[#F8F9FA] flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -155,8 +155,8 @@ export default function ArticleDetail({
         </div>
 
         {/* Article Header */}
-        <header className="px-6 sm:px-10 pt-8 pb-6 border-b border-[#D1D5DB] space-y-4">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <header className="px-4 sm:px-10 pt-6 sm:pt-8 pb-5 sm:pb-6 border-b border-[#D1D5DB] space-y-3.5 sm:space-y-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs">
             <span
               className={`px-2.5 py-0.5 font-semibold text-white ${
                 isBreaking ? 'bg-[#991B1B]' : 'bg-[#1E3A5F]'
@@ -172,24 +172,24 @@ export default function ArticleDetail({
             {article.citation && (
               <>
                 <span className="text-[#D1D5DB]" aria-hidden="true">/</span>
-                <span className="text-[#4B5563]">{article.citation}</span>
+                <span className="text-[#4B5563] break-words">{article.citation}</span>
               </>
             )}
           </div>
 
-          <h1 className="font-serif-headline text-3xl sm:text-4xl font-bold text-[#111827] leading-tight">
+          <h1 className="font-serif-headline text-2xl sm:text-4xl font-bold text-[#111827] leading-tight break-words">
             {article.title}
           </h1>
 
           {article.meta_description && (
-            <p className="text-base sm:text-lg text-[#4B5563] leading-relaxed">
+            <p className="text-sm sm:text-lg text-[#4B5563] leading-relaxed">
               {article.meta_description}
             </p>
           )}
         </header>
 
         {/* Verdict at a Glance Callout Box */}
-        <div className="px-6 sm:px-10 pt-6">
+        <div className="px-4 sm:px-10 pt-5 sm:pt-6">
           <section
             aria-label="Verdict at a Glance"
             className="bg-[#F1F5F9] border border-[#D1D5DB] border-l-4 border-l-[#1E3A5F] p-5 sm:p-6 space-y-4"
@@ -259,7 +259,7 @@ export default function ArticleDetail({
 
         {/* Lead Courthouse Image (auto-recovers on primary error) */}
         {imageStage !== 'none' && (
-          <div className="px-6 sm:px-10 pt-6">
+          <div className="px-4 sm:px-10 pt-5 sm:pt-6">
             <figure className="border border-[#D1D5DB] bg-[#F8F9FA]">
               <img
                 src={
@@ -274,7 +274,7 @@ export default function ArticleDetail({
                     prev === 'primary' && article.primary_image_url ? 'fallback' : 'none'
                   )
                 }
-                className="w-full max-h-[440px] object-cover block"
+                className="w-full h-52 sm:h-80 lg:h-[420px] object-cover block"
               />
               {(article.image_caption || article.image_attribution) && (
                 <figcaption className="px-4 py-2 text-xs text-[#4B5563] border-t border-[#D1D5DB] bg-[#FFFFFF] flex flex-wrap items-center justify-between gap-2">
@@ -289,9 +289,18 @@ export default function ArticleDetail({
         )}
 
         {/* High-Legibility Article Content */}
-        <div className="px-6 sm:px-10 py-8 sm:py-10">
-          <div className="max-w-2xl mx-auto text-lg leading-8 broadsheet-prose">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+        <div className="px-4 sm:px-10 py-6 sm:py-10">
+          <div className="max-w-2xl mx-auto text-base sm:text-lg leading-7 sm:leading-8 broadsheet-prose">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                table: ({ node, ...props }) => (
+                  <div className="w-full overflow-x-auto my-6">
+                    <table {...props} />
+                  </div>
+                ),
+              }}
+            >
               {article.content}
             </ReactMarkdown>
           </div>
