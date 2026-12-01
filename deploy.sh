@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Verdicts AI - VPS Deployment Script
-# Pulls are handled by CI (or run `git pull --ff-only origin main` manually before calling).
+# Verdicts AI - Fast VPS Deployment Script
 # Usage: bash deploy.sh [systemd-service-name]
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,22 +15,44 @@ if [ -f "$ROOT_DIR/.env" ]; then
   fi
 fi
 
-echo "[*] Installing Python dependencies..."
+REQ_HASH="$(sha256sum "$ROOT_DIR/requirements.txt" | awk '{print $1}')"
+REQ_STAMP="$ROOT_DIR/.deploy_req.sha256"
 if [ -x "$ROOT_DIR/venv/bin/pip" ]; then
-  "$ROOT_DIR/venv/bin/pip" install -r "$ROOT_DIR/requirements.txt"
+  PIP_BIN="$ROOT_DIR/venv/bin/pip"
 elif [ -x "$ROOT_DIR/.venv/bin/pip" ]; then
-  "$ROOT_DIR/.venv/bin/pip" install -r "$ROOT_DIR/requirements.txt"
+  PIP_BIN="$ROOT_DIR/.venv/bin/pip"
 else
-  python3 -m pip install -r "$ROOT_DIR/requirements.txt"
+  PIP_BIN="python3 -m pip"
+fi
+
+if [ ! -f "$REQ_STAMP" ] || [ "$(cat "$REQ_STAMP")" != "$REQ_HASH" ]; then
+  echo "[*] requirements.txt changed — installing Python dependencies..."
+  $PIP_BIN install -r "$ROOT_DIR/requirements.txt"
+  echo "$REQ_HASH" > "$REQ_STAMP"
+else
+  echo "[*] Python dependencies unchanged — skipping pip install."
 fi
 
 echo "[*] Building React frontend bundle..."
 cd "$ROOT_DIR/frontend"
+LOCK_FILE="package.json"
 if [ -f package-lock.json ]; then
-  npm ci
-else
-  npm install
+  LOCK_FILE="package-lock.json"
 fi
+NPM_HASH="$(sha256sum "$LOCK_FILE" | awk '{print $1}')"
+NPM_STAMP=".deploy_npm.sha256"
+
+if [ ! -d node_modules ] || [ ! -f "$NPM_STAMP" ] || [ "$(cat "$NPM_STAMP")" != "$NPM_HASH" ]; then
+  if [ -f package-lock.json ]; then
+    npm ci
+  else
+    npm install
+  fi
+  echo "$NPM_HASH" > "$NPM_STAMP"
+else
+  echo "[*] Frontend dependencies unchanged — skipping npm ci."
+fi
+
 npm run build
 cd "$ROOT_DIR"
 

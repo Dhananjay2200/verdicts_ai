@@ -31,12 +31,22 @@ jobs:
           if [ -z "${VPS_SSH_KEY:-}" ]; then echo "[-] Missing GitHub Secret: VPS_SSH_KEY"; exit 1; fi
 
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          if printf '%s' "$VPS_SSH_KEY" | grep -q "BEGIN "; then
+            printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          else
+            printf '%s' "$VPS_SSH_KEY" | tr -d '[:space:]' | base64 -d > ~/.ssh/deploy_key
+          fi
           chmod 600 ~/.ssh/deploy_key
           trap 'rm -f ~/.ssh/deploy_key' EXIT
 
+          ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null || {
+            echo "[-] VPS_SSH_KEY is invalid or truncated. Paste either the full PEM key or output of: base64 -w0 ~/.ssh/github_deploy"
+            exit 1
+          }
+
           ssh -4 -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" \
             -o StrictHostKeyChecking=no \
+            -o IdentitiesOnly=yes \
             -o ConnectTimeout=15 \
             "${VPS_USER}@${VPS_HOST}" \
             "APP_DIR='${VPS_APP_DIR:-}' SERVICE_NAME='${VPS_SERVICE_NAME:-verdicts-ai}' bash -s" << 'REMOTE_SCRIPT'
