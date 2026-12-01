@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.database.session import SessionLocal, init_models
 from app.database.models import VerdictArticle
 from app.services.cache_service import cache_service
+from app.services.scheduler_service import automation_manager
 from app.api.routes import (
     health,
     auth,
@@ -56,14 +57,16 @@ async def _periodic_view_flusher(interval_seconds: int = 15) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Lifecycle manager: initialize database tables, composite indexes, and async view flusher."""
+    """Lifecycle manager: initialize DB, view flusher, and persistent Autopilot resume."""
     logger.info(f"Starting {settings.APP_NAME} in [{settings.APP_ENV}] mode...")
     init_models()
     flusher_task = asyncio.create_task(_periodic_view_flusher())
+    await automation_manager.ensure_running_on_startup()
     logger.info(f"{settings.APP_NAME} backend service initialized and ready.")
     try:
         yield
     finally:
+        await automation_manager.release_leadership_on_shutdown()
         flusher_task.cancel()
         try:
             await flusher_task

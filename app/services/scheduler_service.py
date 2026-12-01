@@ -1,7 +1,8 @@
 """
 Verdicts AI - Autonomous Scheduler & Automation Manager Service.
 Persists automation state in PostgreSQL (system_settings) so multi-worker Uvicorn/Gunicorn
-deployments share identical live status, run telemetry, and cross-worker start/stop control.
+deployments share identical live status, enforce single-leader execution, and automatically
+keep Autopilot ON across CI/CD deploys and server restarts.
 """
 
 import asyncio
@@ -9,13 +10,14 @@ from datetime import datetime, date, timedelta, timezone
 import json
 import os
 from typing import Optional, Dict, Any, Callable
+from app.config import get_settings
 from app.database.session import SessionLocal
 from app.database.models import VerdictArticle, SystemSetting
 from app.utils.logging import logger
 
 AUTOMATION_STATE_KEY = "automation_state"
 _scheduler_task: Optional[asyncio.Task] = None
-_stop_event = asyncio.Event()
+_stop_event: Optional[asyncio.Event] = None
 
 
 def _pid_is_alive(pid: Optional[int]) -> bool:
@@ -36,10 +38,11 @@ def _pid_is_alive(pid: Optional[int]) -> bool:
 
 
 def _default_state() -> Dict[str, Any]:
+    settings = get_settings()
     return {
-        "is_running": False,
+        "is_running": bool(settings.AUTO_START_AUTOMATION),
         "interval_seconds": 300,
-        "daily_target": 200,
+        "daily_target": settings.DAILY_ARTICLE_LIMIT,
         "total_runs": 0,
         "successful_runs": 0,
         "failed_runs": 0,
@@ -70,22 +73,13 @@ class AutomationManager:
                 loaded = json.loads(row.value)
                 if isinstance(loaded, dict):
                     state.update(loaded)
-
-            # Clear stale running flag if the owning worker process restarted/exited
-            if state.get("is_running") and not _pid_is_alive(state.get("owner_pid")):
-                state["is_running"] = False
-                state["owner_pid"] = None
-                state["next_run_at"] = None
-                if row is not None:
-                    row.value = json.dumps(state, default=str)
-                    db.commit()
         except Exception as e:
             logger.warning(f"[Automation] Error reading shared state: {e}")
         finally:
             db.close()
         return state
 
-    def _mutate_state(self, mutator: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
+    def _mutate_state(self, mutator: Callable[[Dict[str, Any]], Any]) -> Dict[str, Any]:
         state = _default_state()
         db = SessionLocal()
         try:
@@ -238,33 +232,40 @@ class AutomationManager:
             logger.error(f"[Automation] Cycle failed: {e}")
             return err_res
 
-    async def start(self, interval_seconds: int = 300, daily_target: int = 200) -> bool:
+    def _spawn_worker_task(self, my_pid: int, interval_seconds: int, daily_target: int, initial_delay: int = 0) -> None:
         global _scheduler_task, _stop_event
-        current = self._read_state()
-        if current.get("is_running") and _pid_is_alive(current.get("owner_pid")):
-            return True
-
-        my_pid = os.getpid()
-
-        def _activate(s: Dict[str, Any]) -> None:
-            s["interval_seconds"] = interval_seconds
-            s["daily_target"] = daily_target
-            s["is_running"] = True
-            s["owner_pid"] = my_pid
-            s["next_run_at"] = datetime.utcnow().isoformat()
-
-        self._mutate_state(_activate)
-        _stop_event.clear()
+        stop_ev = asyncio.Event()
+        _stop_event = stop_ev
 
         if _scheduler_task and not _scheduler_task.done():
-            return True
+            return
+
+        async def _sleep_checking_state(total_wait: int) -> bool:
+            """Sleeps up to total_wait seconds in 2s increments; returns False if stopped or preempted."""
+            elapsed = 0
+            while elapsed < total_wait and not stop_ev.is_set():
+                step = min(2, total_wait - elapsed)
+                try:
+                    await asyncio.wait_for(stop_ev.wait(), timeout=step)
+                except asyncio.TimeoutError:
+                    pass
+                elapsed += step
+                live_st = self._read_state()
+                if not live_st.get("is_running") or live_st.get("owner_pid") != my_pid:
+                    return False
+            return not stop_ev.is_set()
 
         async def _worker():
             logger.info(
-                f"Verdicts AI Autonomous Publisher Engine started on PID {my_pid} (interval: {interval_seconds}s)."
+                f"Verdicts AI Autonomous Publisher Engine active on PID {my_pid} "
+                f"(interval: {interval_seconds}s, initial_delay: {initial_delay}s)."
             )
             try:
-                while not _stop_event.is_set():
+                if initial_delay > 0:
+                    if not await _sleep_checking_state(initial_delay):
+                        return
+
+                while not stop_ev.is_set():
                     st = self._read_state()
                     if not st.get("is_running") or st.get("owner_pid") != my_pid:
                         break
@@ -277,7 +278,6 @@ class AutomationManager:
                     else:
                         logger.info(f"[Automation] Daily target of {target} reached for today. Idling.")
 
-                    # Re-check in case another worker received /stop while iteration was running
                     st_after = self._read_state()
                     if not st_after.get("is_running") or st_after.get("owner_pid") != my_pid:
                         break
@@ -285,37 +285,123 @@ class AutomationManager:
                     next_dt = (datetime.utcnow() + timedelta(seconds=interval)).isoformat()
                     self._mutate_state(lambda s: s.__setitem__("next_run_at", next_dt))
 
-                    elapsed = 0
-                    while elapsed < interval and not _stop_event.is_set():
-                        step = min(2, interval - elapsed)
-                        try:
-                            await asyncio.wait_for(_stop_event.wait(), timeout=step)
-                        except asyncio.TimeoutError:
-                            pass
-                        elapsed += step
-                        live_st = self._read_state()
-                        if not live_st.get("is_running") or live_st.get("owner_pid") != my_pid:
-                            return
+                    if not await _sleep_checking_state(interval):
+                        return
             except asyncio.CancelledError:
                 pass
             finally:
-                def _cleanup_if_owner(s: Dict[str, Any]) -> None:
+                # Release worker ownership on exit/restart WITHOUT turning off desired is_running state
+                def _release_owner(s: Dict[str, Any]) -> None:
                     if s.get("owner_pid") == my_pid:
-                        s["is_running"] = False
                         s["owner_pid"] = None
-                        s["next_run_at"] = None
 
-                self._mutate_state(_cleanup_if_owner)
+                self._mutate_state(_release_owner)
 
         _scheduler_task = asyncio.create_task(_worker())
+
+    async def ensure_running_on_startup(self) -> bool:
+        """
+        Called during FastAPI lifespan startup by every worker.
+        Ensures exactly ONE worker resumes Autopilot if it is enabled/running in DB,
+        so CI/CD deploys and service restarts never leave Autopilot stopped.
+        """
+        settings = get_settings()
+        if settings.APP_ENV == "testing":
+            return False
+
+        my_pid = os.getpid()
+        claimed = {"won": False, "interval": 300, "target": settings.DAILY_ARTICLE_LIMIT, "delay": 10}
+
+        def _try_claim(s: Dict[str, Any]) -> None:
+            if not s.get("is_running"):
+                return
+            owner = s.get("owner_pid")
+            if owner and _pid_is_alive(owner):
+                return
+
+            interval = int(s.get("interval_seconds") or 300)
+            target = int(s.get("daily_target") or settings.DAILY_ARTICLE_LIMIT)
+            next_dt = _parse_iso(s.get("next_run_at"))
+            remaining = int((next_dt - datetime.utcnow()).total_seconds()) if next_dt else 10
+            delay = max(10, min(interval, remaining))
+            s["owner_pid"] = my_pid
+            s["next_run_at"] = (datetime.utcnow() + timedelta(seconds=delay)).isoformat()
+            claimed["won"] = True
+            claimed["interval"] = interval
+            claimed["target"] = target
+            claimed["delay"] = delay
+
+        self._mutate_state(_try_claim)
+        if claimed["won"]:
+            self._spawn_worker_task(
+                my_pid=my_pid,
+                interval_seconds=claimed["interval"],
+                daily_target=claimed["target"],
+                initial_delay=claimed["delay"],
+            )
+            return True
+        return False
+
+    async def release_leadership_on_shutdown(self) -> None:
+        """Stops local worker task during server restart while preserving persistent is_running state."""
+        global _scheduler_task, _stop_event
+        if _stop_event is not None:
+            _stop_event.set()
+        if _scheduler_task and not _scheduler_task.done():
+            _scheduler_task.cancel()
+            try:
+                await _scheduler_task
+            except asyncio.CancelledError:
+                pass
+        _scheduler_task = None
+        _stop_event = None
+        my_pid = os.getpid()
+
+        def _release_only(s: Dict[str, Any]) -> None:
+            if s.get("owner_pid") == my_pid:
+                s["owner_pid"] = None
+
+        self._mutate_state(_release_only)
+
+    async def start(self, interval_seconds: int = 300, daily_target: int = 200) -> bool:
+        my_pid = os.getpid()
+        state_holder = {"already_live": False}
+
+        def _activate(s: Dict[str, Any]) -> None:
+            owner = s.get("owner_pid")
+            if s.get("is_running") and owner and _pid_is_alive(owner):
+                if owner == my_pid and _scheduler_task and not _scheduler_task.done():
+                    state_holder["already_live"] = True
+                    return
+                if owner != my_pid:
+                    state_holder["already_live"] = True
+                    return
+            s["interval_seconds"] = interval_seconds
+            s["daily_target"] = daily_target
+            s["is_running"] = True
+            s["owner_pid"] = my_pid
+            s["next_run_at"] = datetime.utcnow().isoformat()
+
+        self._mutate_state(_activate)
+        if state_holder["already_live"]:
+            return True
+
+        self._spawn_worker_task(
+            my_pid=my_pid,
+            interval_seconds=interval_seconds,
+            daily_target=daily_target,
+            initial_delay=0,
+        )
         return True
 
     async def stop(self) -> bool:
         global _scheduler_task, _stop_event
-        _stop_event.set()
+        if _stop_event is not None:
+            _stop_event.set()
         if _scheduler_task and not _scheduler_task.done():
             _scheduler_task.cancel()
         _scheduler_task = None
+        _stop_event = None
 
         def _deactivate(s: Dict[str, Any]) -> None:
             s["is_running"] = False

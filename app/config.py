@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     # Production Limits & Quality Gates
     DAILY_ARTICLE_LIMIT: int = 200
     DEFAULT_QUALITY_THRESHOLD: float = 8.0
+    AUTO_START_AUTOMATION: bool = True
 
     # Admin Portal Authentication & HTTPS Cookie Settings
     ADMIN_USERNAME: str = "admin"
