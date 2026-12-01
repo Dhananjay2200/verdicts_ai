@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
-  Scale, Shield, Globe, Sparkles, Play, Pause, RefreshCw, 
+  Scale, Shield, Globe, Sparkles, Play, Pause, RefreshCw, Lock, 
   Trash2, Eye, CheckCircle2, AlertCircle, ArrowLeft, Layers, 
   BarChart3, Check, Award, Newspaper, Landmark, Search, Clock, Zap, RotateCcw
 } from 'lucide-react';
@@ -26,9 +26,28 @@ const PIPELINE_STAGES = [
 ];
 
 export default function AdminPortal({ 
+  adminSession,
+  onLockAdmin,
+  onAuthExpired,
   onExitToUserPortal, 
   onSelectArticle 
 }) {
+  const adminFetch = useCallback(async (path, options = {}) => {
+    const res = await fetch(apiUrl(path), {
+      credentials: 'include',
+      cache: 'no-store',
+      ...options,
+      headers: {
+        ...(adminSession?.token ? { Authorization: `Bearer ${adminSession.token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    if (res.status === 401 && onAuthExpired) {
+      onAuthExpired();
+      throw new Error('Administrative session expired. Please sign in again.');
+    }
+    return res;
+  }, [adminSession?.token, onAuthExpired]);
   const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'articles' | 'trigger'
   const [articles, setArticles] = useState([]);
   const [stats, setStats] = useState(null);
@@ -229,7 +248,7 @@ export default function AdminPortal({
     if (!window.confirm("Are you sure you want to reset today's published article counter back to 0/200?")) return;
     setResettingCounter(true);
     try {
-      const res = await fetch(apiUrl('/api/v1/automation/reset-counter'), { method: 'POST' });
+      const res = await adminFetch('/api/v1/automation/reset-counter', { method: 'POST' });
       const data = await res.json();
       setAutomationStatus(data.status);
       setMessage({
@@ -246,9 +265,9 @@ export default function AdminPortal({
 
   const handleToggleAutopilot = async () => {
     const isRunning = automationStatus?.is_running;
-    const endpoint = apiUrl(isRunning ? '/api/v1/automation/stop' : '/api/v1/automation/start');
+    const endpoint = isRunning ? '/api/v1/automation/stop' : '/api/v1/automation/start';
     try {
-      const res = await fetch(endpoint, {
+      const res = await adminFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interval_seconds: 300, daily_target: 200 }),
@@ -278,7 +297,7 @@ export default function AdminPortal({
         type: 'info',
         text: '⚡ Autonomous cycle dispatched! AI is randomly selecting a new worldwide jurisdiction, legal domain, and case...',
       });
-      const res = await fetch(apiUrl('/api/v1/automation/trigger-single'), { method: 'POST' });
+      const res = await adminFetch('/api/v1/automation/trigger-single', { method: 'POST' });
       const data = await res.json();
       if (data.result?.success) {
         setMessage({
@@ -301,7 +320,7 @@ export default function AdminPortal({
 
   const handleToggleArticleStatus = async (id) => {
     try {
-      await fetch(apiUrl(`/api/v1/publishing/articles/${id}/toggle-status`), { method: 'POST' });
+      await adminFetch(`/api/v1/publishing/articles/${id}/toggle-status`, { method: 'POST' });
       await loadAllData({ silent: true });
       notifyCatalogUpdated('toggle_status');
     } catch (e) {
@@ -312,7 +331,7 @@ export default function AdminPortal({
   const handleDeleteArticle = async (id) => {
     if (!window.confirm("Are you sure you want to delete this legal dossier permanently?")) return;
     try {
-      await fetch(apiUrl(`/api/v1/publishing/articles/${id}`), { method: 'DELETE' });
+      await adminFetch(`/api/v1/publishing/articles/${id}`, { method: 'DELETE' });
       setMessage({ type: 'success', text: `Article #${id} deleted successfully.` });
       await loadAllData({ silent: true });
       notifyCatalogUpdated('delete');
@@ -323,7 +342,7 @@ export default function AdminPortal({
 
   const handleBatchPublish = async () => {
     try {
-      const res = await fetch(apiUrl('/api/v1/publishing/batch-publish'), { method: 'POST' });
+      const res = await adminFetch('/api/v1/publishing/batch-publish', { method: 'POST' });
       const data = await res.json();
       setMessage({ type: 'success', text: `Published all ${data.published_count} in-review articles!` });
       await loadAllData({ silent: true });
@@ -367,7 +386,7 @@ export default function AdminPortal({
     }, 4000);
 
     try {
-      const res = await fetch(apiUrl('/api/v1/workflow/run'), {
+      const res = await adminFetch('/api/v1/workflow/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -418,7 +437,7 @@ export default function AdminPortal({
             article_type: customType,
           };
 
-      const res = await fetch(apiUrl('/api/v1/workflow/run'), {
+      const res = await adminFetch('/api/v1/workflow/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -529,6 +548,17 @@ export default function AdminPortal({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span>Live Sync</span>
             </span>
+
+            {onLockAdmin && (
+              <button
+                onClick={onLockAdmin}
+                className="px-3.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-200 text-xs font-bold border border-amber-500/30 flex items-center gap-1.5 transition-all cursor-pointer"
+                title={`Signed in as ${adminSession?.username || 'admin'} — lock Admin Suite`}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock</span>
+              </button>
+            )}
 
             <button
               onClick={onExitToUserPortal}

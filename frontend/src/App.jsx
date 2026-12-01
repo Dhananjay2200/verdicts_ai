@@ -9,12 +9,14 @@ import {
   BroadsheetSkeleton,
 } from './components/States';
 import AdminPortal from './views/AdminPortal';
+import AdminLoginGate from './components/AdminLoginGate';
 import {
   API_BASE_URL,
   computeArticlesSignature,
   fetchArticles,
   fetchPublishingStats,
   fetchTopics,
+  logoutAdmin,
   subscribeCatalogUpdates,
 } from './services/api';
 
@@ -54,6 +56,8 @@ export default function App() {
   const [activeArticle, setActiveArticle] = useState(null);
   // Preview article when inspecting from AdminPortal
   const [adminPreviewArticle, setAdminPreviewArticle] = useState(null);
+  // Ephemeral Admin session (never persisted; always requires login on every /admin visit)
+  const [adminSession, setAdminSession] = useState(null);
   // Newly published notice banner (auto-dismissed)
   const [liveUpdateBanner, setLiveUpdateBanner] = useState(null);
 
@@ -79,6 +83,14 @@ export default function App() {
       window.removeEventListener('hashchange', handleLocationChange);
     };
   }, []);
+
+  // Clear admin session whenever navigating outside /admin so re-entry always prompts for login
+  useEffect(() => {
+    if (route.view !== 'admin') {
+      setAdminSession(null);
+      setAdminPreviewArticle(null);
+    }
+  }, [route.view]);
 
   // Debounce search input
   useEffect(() => {
@@ -266,8 +278,25 @@ export default function App() {
     setSelectedJurisdiction('All Jurisdictions');
   };
 
-  // Hidden /admin route (no public admin button anywhere on the broadsheet)
+  // Hidden /admin route (always prompts for username & password on every visit)
   if (route.view === 'admin') {
+    const exitAdminToHome = () => {
+      logoutAdmin();
+      setAdminSession(null);
+      setAdminPreviewArticle(null);
+      window.history.pushState({}, '', '/');
+      setRoute({ view: 'home', slug: null });
+    };
+
+    if (!adminSession) {
+      return (
+        <AdminLoginGate
+          onSuccess={(session) => setAdminSession(session)}
+          onBackToSite={exitAdminToHome}
+        />
+      );
+    }
+
     if (adminPreviewArticle) {
       return (
         <div className="min-h-screen bg-[#F8F9FA] text-[#111827] py-8 px-4 sm:px-6 lg:px-8">
@@ -282,10 +311,13 @@ export default function App() {
 
     return (
       <AdminPortal
-        onExitToUserPortal={() => {
-          window.history.pushState({}, '', '/');
-          setRoute({ view: 'home', slug: null });
+        adminSession={adminSession}
+        onLockAdmin={() => {
+          logoutAdmin();
+          setAdminSession(null);
         }}
+        onAuthExpired={() => setAdminSession(null)}
+        onExitToUserPortal={exitAdminToHome}
         onSelectArticle={(art) => setAdminPreviewArticle(art)}
       />
     );

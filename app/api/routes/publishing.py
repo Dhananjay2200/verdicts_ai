@@ -11,6 +11,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database.session import get_db, SessionLocal
 from app.database.models import VerdictArticle
+from app.api.routes.auth import require_admin
 from app.services.cache_service import cache_service
 from app.utils.logging import logger
 
@@ -35,7 +36,11 @@ def _cache_headers(etag: str, is_gzip: bool = False) -> dict:
 
 
 @router.post("/update-status")
-def update_article_status(req: UpdateStatusRequest, db: Session = Depends(get_db)):
+def update_article_status(
+    req: UpdateStatusRequest,
+    db: Session = Depends(get_db),
+    _admin: dict = Depends(require_admin),
+):
     article = db.query(VerdictArticle).filter(VerdictArticle.id == req.article_id).first()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found.")
@@ -46,7 +51,11 @@ def update_article_status(req: UpdateStatusRequest, db: Session = Depends(get_db
 
 
 @router.post("/articles/{article_id}/toggle-status")
-def toggle_article_status(article_id: int, db: Session = Depends(get_db)):
+def toggle_article_status(
+    article_id: int,
+    db: Session = Depends(get_db),
+    _admin: dict = Depends(require_admin),
+):
     article = db.query(VerdictArticle).filter(VerdictArticle.id == article_id).first()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found.")
@@ -57,7 +66,11 @@ def toggle_article_status(article_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/articles/{article_id}")
-def delete_article(article_id: int, db: Session = Depends(get_db)):
+def delete_article(
+    article_id: int,
+    db: Session = Depends(get_db),
+    _admin: dict = Depends(require_admin),
+):
     article = db.query(VerdictArticle).filter(VerdictArticle.id == article_id).first()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found.")
@@ -69,7 +82,10 @@ def delete_article(article_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/batch-publish")
-def batch_publish_in_review(db: Session = Depends(get_db)):
+def batch_publish_in_review(
+    db: Session = Depends(get_db),
+    _admin: dict = Depends(require_admin),
+):
     updated = db.query(VerdictArticle).filter(VerdictArticle.status == "IN_REVIEW").update(
         {"status": "PUBLISHED"}
     )
@@ -132,7 +148,7 @@ def get_cache_telemetry():
 
 
 @router.post("/cache/flush")
-def flush_cache():
+def flush_cache(_admin: dict = Depends(require_admin)):
     """Manually invalidates the high-concurrency memory cache."""
     cache_service.invalidate()
     return {"message": "Memory cache successfully flushed.", "stats": cache_service.get_stats()}

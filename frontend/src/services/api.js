@@ -269,6 +269,34 @@ export async function checkBackendHealth() {
   return res.data;
 }
 
+/**
+ * Authenticates administrator credentials via POST /api/v1/auth/login.
+ */
+export async function loginAdmin(username, password) {
+  const res = await requestJson('/api/v1/auth/login', {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify({ username, password }),
+  });
+  return res.data;
+}
+
+/**
+ * Clears any server-side admin session cookie via POST /api/v1/auth/logout.
+ */
+export async function logoutAdmin() {
+  try {
+    await requestJson('/api/v1/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+  } catch {
+    // Best-effort cookie cleanup
+  }
+}
+
 const SYNC_CHANNEL_NAME = 'verdicts_live_sync';
 const SYNC_STORAGE_KEY = 'verdicts_live_sync_ping';
 
