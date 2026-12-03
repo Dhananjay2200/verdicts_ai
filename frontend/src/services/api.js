@@ -164,7 +164,7 @@ export async function fetchArticles({
   if (year && year !== 'All Years') params.set('year', year);
   if (search && search.trim()) params.set('search', search.trim());
   if (status) params.set('status', status);
-  params.set('limit', String(Math.min(limit, 100)));
+  params.set('limit', String(Math.min(limit, 1000)));
   params.set('offset', String(Math.max(offset, 0)));
 
   const headers = knownEtag ? { 'If-None-Match': knownEtag } : {};
