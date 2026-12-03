@@ -19,11 +19,12 @@ export function buildApiUrl(path) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status = 0, isNetworkError = false) {
+  constructor(message, status = 0, isNetworkError = false, retryAfter = 0) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.isNetworkError = isNetworkError;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -62,7 +63,8 @@ async function requestJson(path, options = {}) {
     } catch {
       // Ignore non-JSON error body
     }
-    throw new ApiError(detail, response.status, false);
+    const retryAfter = Number(response.headers.get('Retry-After')) || 0;
+    throw new ApiError(detail, response.status, false, retryAfter);
   }
 
   const data = await response.json();
@@ -266,6 +268,16 @@ export async function fetchPublishingStats({ knownEtag = null, bypassCache = fal
  */
 export async function checkBackendHealth() {
   const res = await requestJson('/api/v1/health');
+  return res.data;
+}
+
+/**
+ * Checks admin login lockout status via GET /api/v1/auth/lockout-status.
+ */
+export async function getAuthLockoutStatus() {
+  const res = await requestJson('/api/v1/auth/lockout-status', {
+    cache: 'no-store',
+  });
   return res.data;
 }
 
