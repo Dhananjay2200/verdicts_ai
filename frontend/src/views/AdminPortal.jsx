@@ -966,8 +966,8 @@ export default function AdminPortal({
                         <div className="font-bold text-white truncate">{art.case_name || art.title}</div>
                         <div className="text-[11px] text-amber-300/80 font-mono mt-0.5">{art.citation || "Record"}</div>
                       </td>
-                      <td className="p-3.5">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      <td className="p-3.5 whitespace-nowrap">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold ${
                           art.article_type === 'LEGAL_NEWS'
                             ? 'bg-red-500/20 text-red-300 border border-red-500/30'
                             : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
