@@ -67,7 +67,7 @@ export default function Footer({ onGoHome, onOpenPrivacy }) {
               </svg>
             </a>
             <a
-              href="https://www.instagram.com/"
+              href="https://www.instagram.com/verdicts.ai/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
