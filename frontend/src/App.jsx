@@ -539,14 +539,21 @@ export default function App() {
                     ))}
                   </div>
 
-                  {hasMoreOnHome && (
+                  {!isFilteredView && sourceArticles.length > HOME_RULINGS_LIMIT && (
                     <div className="pt-4 flex justify-center">
                       <button
                         type="button"
-                        onClick={() => setShowAllRulings(true)}
+                        onClick={() => {
+                          if (showAllRulings) {
+                            setShowAllRulings(false);
+                            document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+                          } else {
+                            setShowAllRulings(true);
+                          }
+                        }}
                         className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:border-[var(--accent-brass)] transition-all cursor-pointer"
                       >
-                        View More ({sourceArticles.length})
+                        {showAllRulings ? 'View Less' : `View More (${sourceArticles.length})`}
                       </button>
                     </div>
                   )}
