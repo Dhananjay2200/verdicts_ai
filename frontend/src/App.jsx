@@ -198,7 +198,7 @@ export default function App() {
           jurisdiction: selectedJurisdiction,
           search: debouncedSearch,
           status: 'PUBLISHED',
-          limit: 50,
+          limit: 1000,
           offset: 0,
           bypassCache: true,
         });
