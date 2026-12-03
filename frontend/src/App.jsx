@@ -25,7 +25,7 @@ import {
   subscribeCatalogUpdates,
   trackVisit,
 } from './services/api';
-import { Bookmark, Trash2, X } from 'lucide-react';
+import { Bookmark, Trash2, X, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const THEME_KEY = 'verdicts_ai_theme';
 const BOOKMARKS_KEY = 'verdicts_ai_bookmarks';
@@ -63,6 +63,10 @@ function parseRoute() {
     return { view: 'article', slug: decodeURIComponent(articleMatch[1]) };
   }
 
+  if (path === '/rulings' || path.endsWith('/rulings')) {
+    return { view: 'rulings', slug: null };
+  }
+
   return { view: 'home', slug: null };
 }
 
@@ -71,7 +75,7 @@ export default function App() {
   const [theme, setTheme] = useState(loadInitialTheme);
   const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
-  const [showAllRulings, setShowAllRulings] = useState(false);
+  const [rulingsPage, setRulingsPage] = useState(1);
 
   // Public broadsheet state
   const [articles, setArticles] = useState([]);
@@ -331,12 +335,18 @@ export default function App() {
     navigateTo('/', { view: 'home', slug: null });
   };
 
+  const handleOpenRulingsArchive = () => {
+    setRulingsPage(1);
+    navigateTo('/rulings', { view: 'rulings', slug: null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleResetFilters = () => {
     setRailCategory('All');
     setSearchQuery('');
     setDebouncedSearch('');
     setSelectedJurisdiction('All Jurisdictions');
-    setShowAllRulings(false);
+    setRulingsPage(1);
   };
 
   // Hidden /admin route (always prompts for username & password on every visit)
@@ -414,12 +424,21 @@ export default function App() {
     Boolean(debouncedSearch) ||
     selectedJurisdiction !== 'All Jurisdictions';
   const HOME_RULINGS_LIMIT = 6;
-  const visibleArticles =
-    !isFilteredView && !showAllRulings
-      ? sourceArticles.slice(0, HOME_RULINGS_LIMIT)
-      : sourceArticles;
-  const hasMoreOnHome =
-    !isFilteredView && !showAllRulings && sourceArticles.length > HOME_RULINGS_LIMIT;
+  const RULINGS_PER_PAGE = 100;
+  const visibleArticles = !isFilteredView
+    ? sourceArticles.slice(0, HOME_RULINGS_LIMIT)
+    : sourceArticles;
+
+  const totalArchivePages = Math.max(1, Math.ceil(sourceArticles.length / RULINGS_PER_PAGE));
+  const safeRulingsPage = Math.min(rulingsPage, totalArchivePages);
+  const archiveStart = (safeRulingsPage - 1) * RULINGS_PER_PAGE;
+  const archiveArticles = sourceArticles.slice(archiveStart, archiveStart + RULINGS_PER_PAGE);
+
+  const changeRulingsPage = (nextPage) => {
+    const clamped = Math.max(1, Math.min(nextPage, totalArchivePages));
+    setRulingsPage(clamped);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const leadArticle = sourceArticles[0] || SAMPLE_VERDICTS[0];
   const featuredArticle =
@@ -455,21 +474,25 @@ export default function App() {
         activeCategory={railCategory}
         onSelectCategory={(cat) => {
           setRailCategory(cat);
-          setShowAllRulings(false);
-          if (route.view !== 'home') handleGoHome();
-          setTimeout(() => {
-            document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
-          }, 80);
+          setRulingsPage(1);
+          if (route.view === 'article') handleGoHome();
+          if (route.view === 'home') {
+            setTimeout(() => {
+              document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+            }, 80);
+          }
         }}
         isLegalNewsActive={railCategory === 'Legal News'}
         onSelectLegalNews={() => {
           const next = railCategory === 'Legal News' ? 'All' : 'Legal News';
           setRailCategory(next);
-          setShowAllRulings(false);
-          if (route.view !== 'home') handleGoHome();
-          setTimeout(() => {
-            document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
-          }, 80);
+          setRulingsPage(1);
+          if (route.view === 'article') handleGoHome();
+          if (route.view === 'home') {
+            setTimeout(() => {
+              document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+            }, 80);
+          }
         }}
         onGoHome={() => {
           handleResetFilters();
@@ -486,6 +509,102 @@ export default function App() {
             isBookmarked={isBookmarked(route.slug)}
             onToggleBookmark={toggleBookmark}
           />
+        ) : route.view === 'rulings' ? (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] pb-4">
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={handleGoHome}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-brass)] hover:underline cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Home</span>
+                </button>
+                <h1 className="font-editorial text-2xl sm:text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
+                  {railCategory === 'Legal News' ? 'All Legal News' : 'All Court Rulings'}
+                </h1>
+              </div>
+
+              <span className="text-xs sm:text-sm text-[var(--text-muted)]">
+                Showing {sourceArticles.length === 0 ? 0 : archiveStart + 1}–{Math.min(archiveStart + RULINGS_PER_PAGE, sourceArticles.length)} of {sourceArticles.length} rulings · Page {safeRulingsPage} of {totalArchivePages}
+              </span>
+            </div>
+
+            <CategoryRail
+              activeCategory={railCategory}
+              onSelectCategory={(cat) => {
+                setRailCategory(cat);
+                setRulingsPage(1);
+              }}
+            />
+
+            {loading && articles.length === 0 ? (
+              <BroadsheetSkeleton />
+            ) : archiveArticles.length === 0 ? (
+              <BroadsheetEmptyState onResetFilters={handleResetFilters} />
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {archiveArticles.map((art, idx) => (
+                    <VerdictCard
+                      key={art.id || art.slug}
+                      article={art}
+                      index={idx % 12}
+                      isBookmarked={isBookmarked(art.slug)}
+                      onToggleBookmark={toggleBookmark}
+                      onOpenArticle={handleOpenArticle}
+                      onOpenComments={(a) => {
+                        handleOpenArticle(a);
+                        setTimeout(() => {
+                          document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                        }, 220);
+                      }}
+                    />
+                  ))}
+                </div>
+
+                {totalArchivePages > 1 && (
+                  <nav aria-label="Rulings Pagination" className="pt-6 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => changeRulingsPage(safeRulingsPage - 1)}
+                      disabled={safeRulingsPage <= 1}
+                      className="inline-flex items-center gap-1 px-4 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Prev</span>
+                    </button>
+
+                    {Array.from({ length: totalArchivePages }, (_, i) => i + 1).map((pageNum) => (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => changeRulingsPage(pageNum)}
+                        className={`w-9 h-9 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                          pageNum === safeRulingsPage
+                            ? 'bg-[var(--accent-brass)] text-[#0E1730]'
+                            : 'spatial-pill text-[var(--text-primary)] hover:border-[var(--accent-brass)]'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => changeRulingsPage(safeRulingsPage + 1)}
+                      disabled={safeRulingsPage >= totalArchivePages}
+                      className="inline-flex items-center gap-1 px-4 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </nav>
+                )}
+              </>
+            )}
+          </div>
         ) : (
           <div className="space-y-8">
             <Hero
@@ -499,7 +618,7 @@ export default function App() {
               activeCategory={railCategory}
               onSelectCategory={(cat) => {
                 setRailCategory(cat);
-                setShowAllRulings(false);
+                setRulingsPage(1);
               }}
             />
 
@@ -543,17 +662,10 @@ export default function App() {
                     <div className="pt-4 flex justify-center">
                       <button
                         type="button"
-                        onClick={() => {
-                          if (showAllRulings) {
-                            setShowAllRulings(false);
-                            document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
-                          } else {
-                            setShowAllRulings(true);
-                          }
-                        }}
+                        onClick={handleOpenRulingsArchive}
                         className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:border-[var(--accent-brass)] transition-all cursor-pointer"
                       >
-                        {showAllRulings ? 'View Less' : `View More (${sourceArticles.length})`}
+                        View More ({sourceArticles.length})
                       </button>
                     </div>
                   )}
