@@ -25,7 +25,7 @@ import {
   subscribeCatalogUpdates,
   trackVisit,
 } from './services/api';
-import { Bookmark, Trash2, X, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Bookmark, Trash2, X, ArrowLeft, ChevronLeft, ChevronRight, ArrowUp } from 'lucide-react';
 
 const THEME_KEY = 'verdicts_ai_theme';
 const BOOKMARKS_KEY = 'verdicts_ai_bookmarks';
@@ -76,6 +76,14 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [rulingsPage, setRulingsPage] = useState(1);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop((window.scrollY || 0) > 360);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Public broadsheet state
   const [articles, setArticles] = useState([]);
@@ -763,6 +771,17 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll to top"
+          title="Back to top"
+          className="fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full spatial-glass-elevated border border-[var(--accent-brass)]/45 text-[var(--accent-brass)] flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer"
+        >
+          <ArrowUp className="w-5 h-5" />
+        </button>
       )}
     </div>
   );
