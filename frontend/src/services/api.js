@@ -368,3 +368,88 @@ export function computeArticlesSignature(articles = [], total = 0) {
   const parts = articles.map((a) => `${a.id}:${a.status}:${a.updated_at || a.published_at || ''}`);
   return `${total}|${parts.join(',')}`;
 }
+
+export async function likeArticle(articleId, action = 'like') {
+  const res = await requestJson(`/api/v1/engagement/articles/${articleId}/like`, {
+    method: 'POST',
+    cache: 'no-store',
+    body: JSON.stringify({ action }),
+  });
+  return res.data;
+}
+
+export async function shareArticle(articleId) {
+  const res = await requestJson(`/api/v1/engagement/articles/${articleId}/share`, {
+    method: 'POST',
+    cache: 'no-store',
+  });
+  return res.data;
+}
+
+export async function getArticleComments(articleId) {
+  const res = await requestJson(`/api/v1/engagement/articles/${articleId}/comments`, {
+    cache: 'no-store',
+  });
+  return res.data;
+}
+
+export async function postArticleComment(articleId, authorName, content) {
+  const res = await requestJson(`/api/v1/engagement/articles/${articleId}/comments`, {
+    method: 'POST',
+    cache: 'no-store',
+    body: JSON.stringify({ author_name: authorName, content }),
+  });
+  return res.data;
+}
+
+export async function getAdminComments(token = null) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await requestJson('/api/v1/engagement/admin/comments', {
+    credentials: 'include',
+    cache: 'no-store',
+    headers,
+  });
+  return res.data;
+}
+
+export async function setCommentVisibility(commentId, isHidden, token = null) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await requestJson(`/api/v1/engagement/admin/comments/${commentId}/visibility`, {
+    method: 'PATCH',
+    credentials: 'include',
+    cache: 'no-store',
+    headers,
+    body: JSON.stringify({ is_hidden: Boolean(isHidden) }),
+  });
+  return res.data;
+}
+
+export async function deleteAdminComment(commentId, token = null) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await requestJson(`/api/v1/engagement/admin/comments/${commentId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    cache: 'no-store',
+    headers,
+  });
+  return res.data;
+}
+
+export async function trackVisit(payload) {
+  const res = await requestJson('/api/v1/analytics/track', {
+    method: 'POST',
+    cache: 'no-store',
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
+export async function getTrafficAnalytics(days = 30, limit = 80, token = null) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await requestJson(`/api/v1/analytics/traffic?days=${days}&limit=${limit}`, {
+    credentials: 'include',
+    cache: 'no-store',
+    headers,
+  });
+  return res.data;
+}

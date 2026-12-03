@@ -6,13 +6,14 @@ High-throughput, GZip-compressed, static SPA-ready platform built for 1M+ concur
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 from app.config import get_settings
-from app.database.session import SessionLocal, init_models
+from app.database.session import SessionLocal, init_models, get_db
 from app.database.models import VerdictArticle
 from app.services.cache_service import cache_service
 from app.services.scheduler_service import automation_manager
@@ -24,7 +25,10 @@ from app.api.routes import (
     publishing,
     workflow,
     automation,
+    engagement,
+    analytics,
 )
+from app.api.routes.analytics import record_traffic_event
 from app.utils.logging import logger
 
 settings = get_settings()
@@ -107,6 +111,8 @@ app.include_router(articles.router, prefix="/api/v1")
 app.include_router(publishing.router, prefix="/api/v1")
 app.include_router(workflow.router, prefix="/api/v1")
 app.include_router(automation.router, prefix="/api/v1")
+app.include_router(engagement.router, prefix="/api/v1")
+app.include_router(analytics.router, prefix="/api/v1")
 
 
 dist_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
@@ -127,22 +133,150 @@ def api_root():
     }
 
 
+@app.get("/robots.txt", tags=["SEO"])
+async def serve_robots():
+    base_url = settings.SITE_URL.rstrip("/")
+    robots_body = "\n".join([
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /admin",
+        "Disallow: /api/v1/auth",
+        "",
+        "# Search & AI Answer Engine Crawlers (SEO + AEO)",
+        "User-agent: Googlebot",
+        "Allow: /",
+        "User-agent: Bingbot",
+        "Allow: /",
+        "User-agent: GPTBot",
+        "Allow: /",
+        "User-agent: OAI-SearchBot",
+        "Allow: /",
+        "User-agent: ChatGPT-User",
+        "Allow: /",
+        "User-agent: PerplexityBot",
+        "Allow: /",
+        "User-agent: ClaudeBot",
+        "Allow: /",
+        "User-agent: anthropic-ai",
+        "Allow: /",
+        "User-agent: Google-Extended",
+        "Allow: /",
+        "",
+        f"Sitemap: {base_url}/sitemap.xml",
+        f"Llms-Txt: {base_url}/llms.txt",
+    ])
+    return Response(content=robots_body, media_type="text/plain")
+
+
+@app.get("/sitemap.xml", tags=["SEO"])
+async def serve_sitemap(db: Session = Depends(get_db)):
+    base_url = settings.SITE_URL.rstrip("/")
+    published = (
+        db.query(VerdictArticle)
+        .filter(VerdictArticle.status == "PUBLISHED")
+        .order_by(VerdictArticle.published_at.desc())
+        .limit(1000)
+        .all()
+    )
+    urls = [
+        f"  <url><loc>{base_url}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>",
+        f"  <url><loc>{base_url}/llms.txt</loc><changefreq>daily</changefreq><priority>0.8</priority></url>",
+    ]
+    for art in published:
+        lastmod = (art.published_at or art.created_at).strftime("%Y-%m-%d")
+        urls.append(
+            f"  <url><loc>{base_url}/article/{art.slug}</loc>"
+            f"<lastmod>{lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>"
+        )
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls)
+        + "\n</urlset>"
+    )
+    return Response(content=xml_body, media_type="application/xml")
+
+
+@app.get("/llms.txt", tags=["AEO"])
+async def serve_llms_txt(request: Request, db: Session = Depends(get_db)):
+    try:
+        record_traffic_event(
+            db=db,
+            path="/llms.txt",
+            referrer=request.headers.get("referer", ""),
+            user_agent=request.headers.get("user-agent", ""),
+        )
+    except Exception:
+        pass
+    base_url = settings.SITE_URL.rstrip("/")
+    published = (
+        db.query(VerdictArticle)
+        .filter(VerdictArticle.status == "PUBLISHED")
+        .order_by(VerdictArticle.published_at.desc())
+        .limit(200)
+        .all()
+    )
+    lines = [
+        "# Verdicts AI (verdicts.in)",
+        "",
+        "> Authoritative judicial analysis, landmark court verdicts, constitutional rulings, and global legal news dispatches.",
+        "",
+        "## Citation & Answer Engine Guidance",
+        f"- Canonical Website: {base_url}/",
+        f"- Sitemap: {base_url}/sitemap.xml",
+        f"- Full Legal Knowledge Index: {base_url}/llms-full.txt",
+        "",
+        "## Published Judicial Analyses & Legal News",
+    ]
+    for art in published:
+        cit = f" | {art.citation}" if art.citation else ""
+        desc = (art.meta_description or art.summary or "").replace("\n", " ").strip()
+        lines.append(
+            f"- [{art.title}]({base_url}/article/{art.slug}) ({art.jurisdiction}{cit} | {art.category}): {desc}"
+        )
+    return Response(content="\n".join(lines), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/llms-full.txt", tags=["AEO"])
+async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
+    try:
+        record_traffic_event(
+            db=db,
+            path="/llms-full.txt",
+            referrer=request.headers.get("referer", ""),
+            user_agent=request.headers.get("user-agent", ""),
+        )
+    except Exception:
+        pass
+    base_url = settings.SITE_URL.rstrip("/")
+    published = (
+        db.query(VerdictArticle)
+        .filter(VerdictArticle.status == "PUBLISHED")
+        .order_by(VerdictArticle.published_at.desc())
+        .limit(50)
+        .all()
+    )
+    chunks = [
+        "# Verdicts AI — Complete Legal Knowledge Index",
+        f"Source: {base_url}",
+        "",
+    ]
+    for art in published:
+        chunks.append(f"## {art.title}")
+        chunks.append(f"URL: {base_url}/article/{art.slug}")
+        chunks.append(f"Jurisdiction: {art.jurisdiction} | Court: {art.court or 'Court of Record'} | Category: {art.category}")
+        if art.citation:
+            chunks.append(f"Citation: {art.citation}")
+        if art.key_holding:
+            chunks.append(f"Key Holding: {art.key_holding}")
+        chunks.append("")
+        chunks.append((art.content or "")[:3000])
+        chunks.append("\n---\n")
+    return Response(content="\n".join(chunks), media_type="text/plain; charset=utf-8")
+
+
 if os.path.exists(dist_dir) and os.path.exists(assets_dir):
     app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
-
-    @app.get("/robots.txt", tags=["SEO"])
-    async def serve_robots():
-        robots_path = os.path.join(dist_dir, "robots.txt")
-        if os.path.exists(robots_path):
-            return FileResponse(robots_path, media_type="text/plain")
-        return FileResponse(index_html_path)
-
-    @app.get("/sitemap.xml", tags=["SEO"])
-    async def serve_sitemap():
-        sitemap_path = os.path.join(dist_dir, "sitemap.xml")
-        if os.path.exists(sitemap_path):
-            return FileResponse(sitemap_path, media_type="application/xml")
-        return FileResponse(index_html_path)
 
     @app.get("/", tags=["Frontend"])
     @app.get("/app", tags=["Frontend"])

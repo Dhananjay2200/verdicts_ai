@@ -47,6 +47,8 @@ def init_models() -> None:
         Base.metadata.create_all(bind=engine)
         if "postgresql" in settings.DATABASE_URL:
             with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN IF NOT EXISTS likes_count INTEGER NOT NULL DEFAULT 0;"))
+                conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;"))
                 conn.execute(text(
                     "CREATE INDEX IF NOT EXISTS idx_verdict_feed_status_created "
                     "ON verdict_articles (status, created_at DESC);"

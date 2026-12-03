@@ -1,151 +1,148 @@
-import React from 'react';
-import { Bookmark, ArrowRight, Eye, Newspaper, Landmark, MapPin, Calendar } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from 'framer-motion';
+import { Clock, Calendar, Gavel } from 'lucide-react';
+import { formatVerdictDate } from '../services/api';
+import { computeReadTime, deriveOutcome } from '../data/sampleVerdicts';
+import PostEngagementBar from './PostEngagementBar';
+
+const OUTCOME_STYLES = {
+  Upheld: 'bg-[var(--accent-brass)]/20 text-[var(--accent-brass)] border-[var(--accent-brass)]/45',
+  Overturned: 'bg-[var(--accent-red)]/20 text-[var(--accent-red)] border-[var(--accent-red)]/45',
+  Acquitted: 'bg-sky-400/15 text-sky-300 border-sky-400/40',
+};
 
 export default function VerdictCard({
   article,
-  onRead,
+  index = 0,
   isBookmarked,
   onToggleBookmark,
+  onOpenArticle,
+  onOpenComments,
 }) {
-  const isNews = article.article_type === "LEGAL_NEWS";
+  const cardRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
+  const [spot, setSpot] = useState({ x: 50, y: 50, active: false });
 
-  // Format date helper
-  const displayDate = article.decision_date || (article.published_at ? new Date(article.published_at).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  }) : "November 2026");
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [6, -6]), { stiffness: 220, damping: 24 });
+  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-7, 7]), { stiffness: 220, damping: 24 });
 
-  // Format country & region
-  const displayCountry = article.country || article.jurisdiction || "Global";
-  const displayRegion = article.region || (article.jurisdiction !== displayCountry ? article.jurisdiction : "Apex Jurisdiction");
+  const outcome = deriveOutcome(article);
+  const isLegalNews =
+    article.article_type === 'LEGAL_NEWS' ||
+    (article.category || '').toLowerCase() === 'legal news';
+  const badgeStyle = OUTCOME_STYLES[outcome] || OUTCOME_STYLES.Upheld;
+  const dateStr = formatVerdictDate(article);
+  const readTime = computeReadTime(article);
+
+  const handleMouseMove = (e) => {
+    if (shouldReduceMotion || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    mouseX.set(px - 0.5);
+    mouseY.set(py - 0.5);
+    setSpot({ x: px * 100, y: py * 100, active: true });
+  };
+
+  const handleMouseLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+    setSpot((s) => ({ ...s, active: false }));
+  };
 
   return (
-    <div className="rounded-xl bg-[#0b132b]/90 border border-slate-800 hover:border-amber-500/50 transition-all duration-300 flex flex-col justify-between overflow-hidden group shadow-lg hover:shadow-amber-500/10">
-      <div>
-        {/* Card Header & Lead Thumbnail */}
-        {article.primary_image_url && (
-          <div className="relative h-44 w-full overflow-hidden bg-slate-950">
-            <img
-              src={article.primary_image_url}
-              alt={article.image_caption || article.title}
-              title={article.image_caption || article.court || article.jurisdiction}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-95"
-              onError={(e) => {
-                e.target.src = "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop";
-              }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0b132b] via-[#0b132b]/40 to-transparent" />
-            
-            {/* Top Badges */}
-            <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border flex items-center gap-1 ${
-                isNews 
-                  ? "bg-red-500/20 text-red-300 border-red-500/40"
-                  : "bg-amber-500/20 text-amber-300 border-amber-500/40"
-              }`}>
-                {isNews ? <Newspaper className="w-3 h-3" /> : <Landmark className="w-3 h-3" />}
-                {isNews ? "Legal News" : "Landmark Precedent"}
-              </span>
-
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleBookmark(article);
-                }}
-                className={`p-1.5 rounded-lg backdrop-blur-md transition-all ${
-                  isBookmarked
-                    ? "bg-amber-500 text-slate-950"
-                    : "bg-slate-900/80 text-slate-300 hover:text-white"
-                }`}
-                title={isBookmarked ? "Remove bookmark" : "Save precedent"}
-              >
-                <Bookmark className="w-3.5 h-3.5 fill-current" />
-              </button>
-            </div>
-
-            {/* Bottom on-image info: Citation & Region */}
-            <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2 text-[11px] text-slate-300">
-              <span className="font-mono bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800 text-amber-300 truncate max-w-[46%]">
-                {article.citation || "Judicial Record"}
-              </span>
-              <span className="bg-slate-950/85 px-2.5 py-0.5 rounded border border-slate-800 text-slate-200 font-medium flex items-center gap-1.5 shadow-sm truncate max-w-[50%]">
-                <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
-                <span className="font-semibold text-white truncate">{displayCountry}</span>
-                <span className="text-amber-400/70 shrink-0">•</span>
-                <span className="text-slate-300 text-[10px] truncate">{displayRegion}</span>
-              </span>
-            </div>
-          </div>
+    <motion.div
+      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: Math.min(0.45 + index * 0.06, 0.9), ease: [0.22, 1, 0.36, 1] }}
+      className="perspective-[1000px] h-full"
+    >
+      <article
+        ref={cardRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onClick={() => onOpenArticle?.(article)}
+        style={
+          shouldReduceMotion
+            ? undefined
+            : {
+                rotateX,
+                rotateY,
+                transformStyle: 'preserve-3d',
+              }
+        }
+        className="relative spatial-card rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full cursor-pointer transition-transform duration-200 hover:-translate-y-1.5 overflow-hidden"
+      >
+        {/* Moving specular highlight following cursor */}
+        {!shouldReduceMotion && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+            style={{
+              opacity: spot.active ? 1 : 0,
+              background: `radial-gradient(280px circle at ${spot.x}% ${spot.y}%, rgba(255,255,255,0.14), transparent 65%)`,
+            }}
+          />
         )}
 
-        <div className="p-5 space-y-3">
-          {/* Geographic Region & Date Row */}
-          <div className="flex items-center justify-between gap-2 text-xs pb-2 border-b border-slate-800/60">
-            {/* Region with Country */}
-            <div className="flex items-center gap-1.5 text-amber-300 font-medium min-w-0">
-              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="font-semibold text-slate-100 truncate">{displayCountry}</span>
-              <span className="text-amber-500/80">•</span>
-              <span className="text-slate-400 text-[11px] truncate">{displayRegion}</span>
+        <div className="relative z-10 space-y-3.5">
+          {/* Outcome Badge + News Tag + Docket */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold uppercase tracking-wider ${badgeStyle}`}>
+                {outcome}
+              </span>
+              {isLegalNews && (
+                <span className="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold uppercase tracking-wider bg-sky-500/15 text-sky-400 border-sky-400/40">
+                  Legal News
+                </span>
+              )}
             </div>
-
-            {/* Date with Calendar Icon */}
-            <div className="flex items-center gap-1.5 text-slate-200 font-mono text-[11px] shrink-0 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-800 shadow-sm">
-              <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="font-medium text-slate-100">{displayDate}</span>
-            </div>
-          </div>
-
-          {/* Court of Record */}
-          <div className="text-xs text-slate-400 font-medium truncate">
-            {article.court || "Apex Court of Record"}
-          </div>
-
-          {/* Title */}
-          <h3 
-            onClick={() => onRead(article)}
-            className="font-serif-title text-lg font-bold text-slate-100 group-hover:text-amber-300 transition-colors line-clamp-2 cursor-pointer leading-snug"
-          >
-            {article.case_name || article.title}
-          </h3>
-
-          {/* Holding Quote Callout */}
-          {article.key_holding && (
-            <div className="p-2.5 rounded bg-slate-950/70 border-l-2 border-amber-500 text-xs text-slate-300 font-serif-body italic line-clamp-2">
-              "{article.key_holding}"
-            </div>
-          )}
-
-          {/* Metadata pill row */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-            <span className="px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700/60">
-              {article.category}
-            </span>
-            {article.vote_split && (
-              <span className="px-2 py-0.5 rounded bg-slate-900 text-amber-300/90 border border-slate-800 font-mono">
-                {article.vote_split}
+            {article.citation && (
+              <span className="text-[11px] font-mono text-[var(--text-muted)] truncate max-w-[140px]">
+                {article.citation}
               </span>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* Card Footer Action */}
-      <div className="p-5 pt-0 mt-2 border-t border-slate-800/80 flex items-center justify-between">
-        <div className="flex items-center gap-1 text-slate-400 text-xs">
-          <Eye className="w-3.5 h-3.5" />
-          <span>{article.view_count || 1} reads</span>
+          {/* Newsreader Serif Headline */}
+          <h3 className="font-editorial text-xl sm:text-[22px] font-semibold leading-[1.2] tracking-[-0.015em] text-[var(--text-primary)] line-clamp-3">
+            {article.title}
+          </h3>
+
+          {/* Plain-English Summary (< 70ch) */}
+          <p className="prose-measure text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+            {article.key_holding || article.summary || article.meta_description}
+          </p>
         </div>
 
-        <button
-          onClick={() => onRead(article)}
-          className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5 py-1 px-2.5 rounded bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all"
-        >
-          <span>Read Dossier</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
-      </div>
-    </div>
+        <div className="relative z-10 mt-5 pt-3.5 border-t border-[var(--divider)] space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-brass)] truncate">
+            <Gavel className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{article.court || article.jurisdiction}</span>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="w-3 h-3" />
+              {dateStr}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              {readTime}
+            </span>
+          </div>
+
+          <PostEngagementBar
+            article={article}
+            isBookmarked={isBookmarked}
+            onToggleBookmark={onToggleBookmark}
+            onOpenComments={onOpenComments}
+          />
+        </div>
+      </article>
+    </motion.div>
   );
 }

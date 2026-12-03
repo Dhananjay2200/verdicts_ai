@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Scale, Shield, Globe, Sparkles, Play, Pause, RefreshCw, Lock, 
   Trash2, Eye, CheckCircle2, AlertCircle, ArrowLeft, Layers, 
-  BarChart3, Check, Award, Newspaper, Landmark, Search, Clock, Zap, RotateCcw
+  BarChart3, Check, Award, Newspaper, Landmark, Search, Clock, Zap, RotateCcw,
+  Heart, Share2, MessageSquare, EyeOff, BarChart2
 } from 'lucide-react';
 import { JURISDICTIONS_LIST, CATEGORIES_LIST } from '../components/Filters';
 import { apiUrl } from '../config';
@@ -13,6 +14,10 @@ import {
   fetchPublishingStats,
   notifyCatalogUpdated,
   subscribeCatalogUpdates,
+  getAdminComments,
+  setCommentVisibility,
+  deleteAdminComment,
+  getTrafficAnalytics,
 } from '../services/api';
 
 const PIPELINE_STAGES = [
@@ -61,6 +66,12 @@ export default function AdminPortal({
   // Articles manager state
   const [articleSearch, setArticleSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [articlePage, setArticlePage] = useState(0);
+  const ARTICLES_PER_PAGE = 100;
+
+  // Comments & Traffic Analytics State
+  const [adminComments, setAdminComments] = useState([]);
+  const [trafficData, setTrafficData] = useState(null);
 
   // Trigger studio state
   const [mode, setMode] = useState('auto'); // 'auto' (AI random selection) | 'custom'
@@ -107,7 +118,7 @@ export default function AdminPortal({
       }
 
       const artRes = await fetchArticles({
-        limit: 100,
+        limit: 1000,
         status: 'ALL',
         bypassCache: true,
       });
@@ -118,6 +129,15 @@ export default function AdminPortal({
           articlesSigRef.current = sig;
           setArticles(artRes.articles);
         }
+      }
+
+      if (!silent) {
+        const [cmts, traffic] = await Promise.all([
+          getAdminComments(adminSession?.token).catch(() => []),
+          getTrafficAnalytics(30, 80, adminSession?.token).catch(() => null),
+        ]);
+        setAdminComments(cmts || []);
+        if (traffic) setTrafficData(traffic);
       }
     } catch (e) {
       if (!silent) {
@@ -537,6 +557,30 @@ export default function AdminPortal({
               <Sparkles className="w-3.5 h-3.5" />
               AI Workflow Studio
             </button>
+
+            <button
+              onClick={() => setAdminTab('comments')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                adminTab === 'comments'
+                  ? 'bg-amber-500 text-slate-950 shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              Comments ({adminComments.length})
+            </button>
+
+            <button
+              onClick={() => setAdminTab('traffic')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                adminTab === 'traffic'
+                  ? 'bg-amber-500 text-slate-950 shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <BarChart2 className="w-3.5 h-3.5" />
+              Traffic &amp; AI
+            </button>
           </nav>
 
           {/* Exit to Public Portal + Live Sync Indicator */}
@@ -906,13 +950,16 @@ export default function AdminPortal({
                     <th className="p-3.5">Type</th>
                     <th className="p-3.5">Region & Country</th>
                     <th className="p-3.5">Date</th>
+                    <th className="p-3.5">Likes / Shares</th>
                     <th className="p-3.5">Audit Score</th>
                     <th className="p-3.5">Status</th>
                     <th className="p-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                  {filteredArticles.map((art) => (
+                  {filteredArticles
+                    .slice(articlePage * ARTICLES_PER_PAGE, (articlePage + 1) * ARTICLES_PER_PAGE)
+                    .map((art) => (
                     <tr key={art.id} className="hover:bg-slate-900/40 transition-colors">
                       <td className="p-3.5 font-mono text-slate-400">#{art.id}</td>
                       <td className="p-3.5 max-w-[280px]">
@@ -934,6 +981,18 @@ export default function AdminPortal({
                       </td>
                       <td className="p-3.5 font-mono text-[11px] text-slate-300">
                         {art.decision_date || (art.published_at ? new Date(art.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "Nov 2026")}
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-3 text-[11px] font-semibold">
+                          <span className="inline-flex items-center gap-1 text-rose-400">
+                            <Heart className="w-3.5 h-3.5" />
+                            {Number(art.likes_count || 0)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-teal-400">
+                            <Share2 className="w-3.5 h-3.5" />
+                            {Number(art.shares_count || 0)}
+                          </span>
+                        </div>
                       </td>
                       <td className="p-3.5 font-mono text-amber-300 font-bold">
                         {art.score ? art.score.toFixed(1) : "9.0"}/10
@@ -969,6 +1028,47 @@ export default function AdminPortal({
                   ))}
                 </tbody>
               </table>
+
+              <div className="px-4 py-3 border-t border-slate-800 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                <div>
+                  Showing{' '}
+                  <span className="font-bold text-white">
+                    {filteredArticles.length === 0 ? 0 : articlePage * ARTICLES_PER_PAGE + 1}
+                    –
+                    {Math.min((articlePage + 1) * ARTICLES_PER_PAGE, filteredArticles.length)}
+                  </span>{' '}
+                  of <span className="font-bold text-white">{filteredArticles.length}</span> rulings
+                  {' · '}Total Likes:{' '}
+                  <span className="text-rose-400 font-bold">
+                    {articles.reduce((s, a) => s + Number(a.likes_count || 0), 0)}
+                  </span>
+                  {' · '}Total Shares:{' '}
+                  <span className="text-teal-400 font-bold">
+                    {articles.reduce((s, a) => s + Number(a.shares_count || 0), 0)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={articlePage === 0}
+                    onClick={() => setArticlePage((p) => Math.max(0, p - 1))}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    Prev 100
+                  </button>
+                  <span className="font-mono text-slate-300">
+                    Page {articlePage + 1} / {Math.max(1, Math.ceil(filteredArticles.length / ARTICLES_PER_PAGE))}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={(articlePage + 1) * ARTICLES_PER_PAGE >= filteredArticles.length}
+                    onClick={() => setArticlePage((p) => p + 1)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    Next 100
+                  </button>
+                </div>
+              </div>
             </div>
 
           </div>
@@ -1294,6 +1394,176 @@ export default function AdminPortal({
               )}
             </div>
 
+          </div>
+        )}
+
+        {/* ==================== TAB 4: COMMENTS MODERATION ==================== */}
+        {adminTab === 'comments' && (
+          <div className="space-y-6">
+            <div className="p-6 rounded-2xl bg-[#0b132b] border border-slate-800 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-amber-400" />
+                    <span>Reader Comments Moderation ({adminComments.length})</span>
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Hide inappropriate comments from public view or delete them permanently
+                  </p>
+                </div>
+                <button
+                  onClick={() => loadAllData({ silent: false })}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {adminComments.length === 0 ? (
+                <p className="py-10 text-center text-xs text-slate-500">No reader comments submitted yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-800/70">
+                  {adminComments.map((c) => (
+                    <div key={c.id} className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-bold text-white">{c.author_name}</span>
+                          <span className="text-slate-500">•</span>
+                          <span className="text-teal-400 truncate max-w-md">
+                            {c.article_title || `Ruling #${c.article_id}`}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              c.is_hidden
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            }`}
+                          >
+                            {c.is_hidden ? 'Hidden' : 'Visible'}
+                          </span>
+                          <span className="text-slate-500 text-[11px]">
+                            {new Date(c.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 whitespace-pre-line">{c.content}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const updated = await setCommentVisibility(c.id, !c.is_hidden, adminSession?.token);
+                              setAdminComments((prev) =>
+                                prev.map((x) => (x.id === c.id ? { ...x, is_hidden: updated.is_hidden } : x))
+                              );
+                            } catch {}
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 text-xs font-semibold cursor-pointer"
+                        >
+                          {c.is_hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                          {c.is_hidden ? 'Show' : 'Hide'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete comment #${c.id} permanently?`)) return;
+                            try {
+                              await deleteAdminComment(c.id, adminSession?.token);
+                              setAdminComments((prev) => prev.filter((x) => x.id !== c.id));
+                            } catch {}
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-slate-950 text-xs font-semibold cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 5: TRAFFIC & AI SOURCES ==================== */}
+        {adminTab === 'traffic' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-5 rounded-2xl bg-[#0b132b] border border-slate-800">
+                <div className="text-xs text-slate-400">Total Tracked Visits (30d)</div>
+                <div className="text-2xl font-bold text-white mt-1">{trafficData?.total_visits ?? 0}</div>
+              </div>
+              <div className="p-5 rounded-2xl bg-[#0b132b] border border-slate-800">
+                <div className="text-xs text-slate-400">AI Tools (ChatGPT, Perplexity, Gemini, Claude)</div>
+                <div className="text-2xl font-bold text-amber-400 mt-1">{trafficData?.ai_visits ?? 0}</div>
+              </div>
+              <div className="p-5 rounded-2xl bg-[#0b132b] border border-slate-800">
+                <div className="text-xs text-slate-400">Search Engines (Google, Bing, DDG)</div>
+                <div className="text-2xl font-bold text-teal-400 mt-1">{trafficData?.search_visits ?? 0}</div>
+              </div>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-[#0b132b] border border-slate-800 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <BarChart2 className="w-4 h-4 text-teal-400" />
+                    <span>Where Verdicts AI Is Accessed From</span>
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Tracks ChatGPT, Perplexity, Gemini, Claude, Google, Bing, Social, and Direct visits
+                  </p>
+                </div>
+                <button
+                  onClick={() => loadAllData({ silent: false })}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {(trafficData?.sources || []).map((src) => (
+                  <div key={`${src.source_name}-${src.source_type}`} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                    <div className="text-xs font-bold text-white truncate">{src.source_name}</div>
+                    <div className="text-[10px] uppercase text-slate-500 mt-0.5">{src.source_type}</div>
+                    <div className="text-lg font-bold text-teal-400 mt-1">{src.count}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-slate-800">
+                <h4 className="text-xs font-bold uppercase text-slate-400 mb-3">Recent Access Log</h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="text-[10px] uppercase text-slate-500 border-b border-slate-800">
+                      <tr>
+                        <th className="py-2 pr-4">Time</th>
+                        <th className="py-2 pr-4">Source</th>
+                        <th className="py-2 pr-4">Type</th>
+                        <th className="py-2 pr-4">Path / Ruling</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                      {(trafficData?.recent_events || []).map((ev) => (
+                        <tr key={ev.id}>
+                          <td className="py-2 pr-4 text-slate-400 whitespace-nowrap">
+                            {new Date(ev.created_at).toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-4 font-semibold text-white">{ev.source_name}</td>
+                          <td className="py-2 pr-4 text-[10px] uppercase text-amber-300">{ev.source_type}</td>
+                          <td className="py-2 pr-4 font-mono text-teal-400 truncate max-w-xs">{ev.path}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

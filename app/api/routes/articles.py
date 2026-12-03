@@ -83,7 +83,7 @@ async def get_articles(
     year: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     status: Optional[str] = Query("PUBLISHED"),
-    limit: int = Query(20, le=100),
+    limit: int = Query(20, le=1000),
     offset: int = Query(0, ge=0),
 ):
     """

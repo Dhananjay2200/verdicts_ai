@@ -1,16 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Masthead, { TOPIC_TABS } from './components/Masthead';
-import BroadsheetHome from './components/BroadsheetHome';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Navbar from './components/Navbar';
+import Hero from './components/Hero';
+import CategoryRail from './components/CategoryRail';
+import VerdictCard from './components/VerdictCard';
+import FeaturedVerdict from './components/FeaturedVerdict';
+import Timeline from './components/Timeline';
+import Footer from './components/Footer';
 import ArticleDetail from './components/ArticleDetail';
-import BroadsheetFooter from './components/BroadsheetFooter';
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import {
   BroadsheetEmptyState,
-  BroadsheetErrorBanner,
   BroadsheetSkeleton,
 } from './components/States';
 import AdminPortal from './views/AdminPortal';
 import AdminLoginGate from './components/AdminLoginGate';
+import { SAMPLE_VERDICTS, mapToRailCategory } from './data/sampleVerdicts';
 import {
   API_BASE_URL,
   computeArticlesSignature,
@@ -19,7 +23,32 @@ import {
   fetchTopics,
   logoutAdmin,
   subscribeCatalogUpdates,
+  trackVisit,
 } from './services/api';
+import { Bookmark, Trash2, X } from 'lucide-react';
+
+const THEME_KEY = 'verdicts_ai_theme';
+const BOOKMARKS_KEY = 'verdicts_ai_bookmarks';
+
+function loadInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function loadSavedBookmarks() {
+  try {
+    const raw = localStorage.getItem(BOOKMARKS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
 
 function parseRoute() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -39,6 +68,10 @@ function parseRoute() {
 
 export default function App() {
   const [route, setRoute] = useState(parseRoute);
+  const [theme, setTheme] = useState(loadInitialTheme);
+  const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [showAllRulings, setShowAllRulings] = useState(false);
 
   // Public broadsheet state
   const [articles, setArticles] = useState([]);
@@ -48,7 +81,7 @@ export default function App() {
   const [error, setError] = useState(null);
 
   // Active filters
-  const [activeTabId, setActiveTabId] = useState('all');
+  const [railCategory, setRailCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedJurisdiction, setSelectedJurisdiction] = useState('All Jurisdictions');
@@ -64,6 +97,40 @@ export default function App() {
   const [privacyOpen, setPrivacyOpen] = useState(
     () => window.location.pathname.toLowerCase().includes('/privacy')
   );
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {}
+  }, [theme]);
+
+  useEffect(() => {
+    if (route.view === 'admin') return;
+    const slug = route.view === 'article' ? route.slug : null;
+    const path = slug ? `/article/${slug}` : window.location.pathname || '/';
+    trackVisit({
+      path,
+      referrer: document.referrer || '',
+      article_slug: slug,
+    }).catch(() => {});
+  }, [route.view, route.slug]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+
+  const isBookmarked = (slug) => bookmarks.some((b) => b.slug === slug);
+
+  const toggleBookmark = (article) => {
+    if (!article?.slug) return;
+    setBookmarks((prev) => {
+      const exists = prev.some((b) => b.slug === article.slug);
+      const next = exists ? prev.filter((b) => b.slug !== article.slug) : [article, ...prev];
+      try {
+        localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Refs for silent live sync without repeated 304 conditional requests or UI flicker
   const signatureRef = useRef('');
@@ -126,12 +193,8 @@ export default function App() {
         setError(null);
       }
 
-      const activeTab = TOPIC_TABS.find((t) => t.id === activeTabId) || TOPIC_TABS[0];
-
       try {
         const data = await fetchArticles({
-          category: activeTab.category,
-          articleType: activeTab.articleType,
           jurisdiction: selectedJurisdiction,
           search: debouncedSearch,
           status: 'PUBLISHED',
@@ -177,7 +240,7 @@ export default function App() {
         }
       }
     },
-    [activeTabId, selectedJurisdiction, debouncedSearch]
+    [selectedJurisdiction, debouncedSearch]
   );
 
   // Initial & filter-driven load
@@ -268,18 +331,12 @@ export default function App() {
     navigateTo('/', { view: 'home', slug: null });
   };
 
-  const handleSelectTab = (tab) => {
-    setActiveTabId(tab.id);
-    if (route.view !== 'home') {
-      handleGoHome();
-    }
-  };
-
   const handleResetFilters = () => {
-    setActiveTabId('all');
+    setRailCategory('All');
     setSearchQuery('');
     setDebouncedSearch('');
     setSelectedJurisdiction('All Jurisdictions');
+    setShowAllRulings(false);
   };
 
   // Hidden /admin route (always prompts for username & password on every visit)
@@ -327,27 +384,93 @@ export default function App() {
     );
   }
 
+  // Combine live backend articles with sample verdicts fallback if DB/backend is empty
+  const sourceArticles = useMemo(() => {
+    const list = articles.length > 0 ? articles : SAMPLE_VERDICTS;
+    return list.filter((art) => {
+      const rCat = art.railCategory || mapToRailCategory(art.category);
+      const matchesRail =
+        railCategory === 'All' ||
+        (railCategory === 'Legal News'
+          ? art.article_type === 'LEGAL_NEWS' || (art.category || '').toLowerCase() === 'legal news'
+          : rCat === railCategory);
+      const matchesJur =
+        selectedJurisdiction === 'All Jurisdictions' ||
+        art.jurisdiction === selectedJurisdiction;
+      const q = debouncedSearch.toLowerCase();
+      const matchesQ =
+        !q ||
+        (art.title || '').toLowerCase().includes(q) ||
+        (art.case_name || '').toLowerCase().includes(q) ||
+        (art.court || '').toLowerCase().includes(q) ||
+        (art.citation || '').toLowerCase().includes(q) ||
+        (art.summary || '').toLowerCase().includes(q);
+      return matchesRail && matchesJur && matchesQ;
+    });
+  }, [articles, railCategory, selectedJurisdiction, debouncedSearch]);
+
+  const isFilteredView =
+    railCategory !== 'All' ||
+    Boolean(debouncedSearch) ||
+    selectedJurisdiction !== 'All Jurisdictions';
+  const HOME_RULINGS_LIMIT = 6;
+  const visibleArticles =
+    !isFilteredView && !showAllRulings
+      ? sourceArticles.slice(0, HOME_RULINGS_LIMIT)
+      : sourceArticles;
+  const hasMoreOnHome =
+    !isFilteredView && !showAllRulings && sourceArticles.length > HOME_RULINGS_LIMIT;
+
+  const leadArticle = sourceArticles[0] || SAMPLE_VERDICTS[0];
+  const featuredArticle =
+    sourceArticles.find((a) => a.is_landmark && a.slug !== leadArticle?.slug) ||
+    sourceArticles.find((a) => a.is_landmark) ||
+    [...sourceArticles].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0))[0] ||
+    sourceArticles[0] ||
+    SAMPLE_VERDICTS[0];
+
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex flex-col">
-      <Masthead
-        activeTabId={activeTabId}
-        onSelectTab={handleSelectTab}
-        searchQuery={searchQuery}
-        onSearchChange={(val) => {
-          setSearchQuery(val);
-          if (route.view !== 'home') {
-            handleGoHome();
-          }
-        }}
+    <div className="relative min-h-screen text-[var(--text-primary)] flex flex-col overflow-x-hidden">
+      {/* Layer 1: Quiet Courtroom Atmospheric Backdrop (mesh, spotlight, film grain, floating orbs) */}
+      <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div className="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full blur-[110px] animate-mesh" style={{ background: 'var(--orb-1)' }} />
+        <div className="absolute top-1/4 -right-28 w-[460px] h-[460px] rounded-full blur-[110px] animate-mesh" style={{ background: 'var(--orb-2)' }} />
+        <div className="absolute -bottom-32 left-1/3 w-[500px] h-[500px] rounded-full blur-[120px]" style={{ background: 'var(--orb-3)' }} />
+        <div className="absolute inset-0 film-grain" />
+      </div>
+
+      {/* Layer 3: Foreground Floating Shrinking Glass Navbar */}
+      <Navbar
+        theme={theme}
+        onToggleTheme={toggleTheme}
         selectedJurisdiction={selectedJurisdiction}
         onJurisdictionChange={(jur) => {
           setSelectedJurisdiction(jur);
-          if (route.view !== 'home') {
-            handleGoHome();
-          }
+          if (route.view !== 'home') handleGoHome();
         }}
         jurisdictions={jurisdictions}
-        totalCount={totalRecords}
+        bookmarkCount={bookmarks.length}
+        onOpenBookmarks={() => setBookmarksOpen(true)}
+        totalCount={totalRecords || sourceArticles.length}
+        activeCategory={railCategory}
+        onSelectCategory={(cat) => {
+          setRailCategory(cat);
+          setShowAllRulings(false);
+          if (route.view !== 'home') handleGoHome();
+          setTimeout(() => {
+            document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+          }, 80);
+        }}
+        isLegalNewsActive={railCategory === 'Legal News'}
+        onSelectLegalNews={() => {
+          const next = railCategory === 'Legal News' ? 'All' : 'Legal News';
+          setRailCategory(next);
+          setShowAllRulings(false);
+          if (route.view !== 'home') handleGoHome();
+          setTimeout(() => {
+            document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+          }, 80);
+        }}
         onGoHome={() => {
           handleResetFilters();
           handleGoHome();
@@ -360,69 +483,91 @@ export default function App() {
             slug={route.slug}
             initialArticle={activeArticle}
             onBack={handleGoHome}
+            isBookmarked={isBookmarked(route.slug)}
+            onToggleBookmark={toggleBookmark}
           />
         ) : (
-          <>
-            {loading && <BroadsheetSkeleton />}
+          <div className="space-y-8">
+            <Hero
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              leadArticle={leadArticle}
+              onInspectLead={handleOpenArticle}
+            />
 
-            {!loading && error && (
-              <BroadsheetErrorBanner
-                message={error}
-                apiBaseUrl={API_BASE_URL || window.location.origin}
-                onRetry={loadArticles}
-              />
-            )}
+            <CategoryRail
+              activeCategory={railCategory}
+              onSelectCategory={(cat) => {
+                setRailCategory(cat);
+                setShowAllRulings(false);
+              }}
+            />
 
-            {!loading && !error && articles.length === 0 && (
-              <BroadsheetEmptyState onReset={handleResetFilters} />
-            )}
-
-            {!loading && !error && articles.length > 0 && (
+            {loading && articles.length === 0 ? (
+              <BroadsheetSkeleton />
+            ) : visibleArticles.length === 0 ? (
+              <BroadsheetEmptyState onResetFilters={handleResetFilters} />
+            ) : (
               <>
-                {liveUpdateBanner && (
-                  <div className="mb-5 bg-[#FFFFFF] border border-[#D1D5DB] border-l-4 border-l-[#991B1B] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs sm:text-sm text-[#111827] flex items-center gap-2 min-w-0">
-                      <span className="px-2 py-0.5 bg-[#991B1B] text-white text-[11px] font-semibold shrink-0">
-                        New Ruling Published
-                      </span>
-                      <span className="font-serif-headline font-bold truncate">
-                        {liveUpdateBanner.case_name || liveUpdateBanner.title}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const target = liveUpdateBanner;
-                          setLiveUpdateBanner(null);
-                          handleOpenArticle(target);
-                        }}
-                        className="text-xs font-semibold text-[#1E3A5F] hover:underline cursor-pointer"
-                      >
-                        Read Ruling
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLiveUpdateBanner(null)}
-                        className="text-xs text-[#4B5563] hover:text-[#111827] cursor-pointer"
-                        aria-label="Dismiss update banner"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
+                <section id="verdicts-section" aria-label="Latest Verdicts" className="space-y-6">
+                  <div className="flex items-baseline justify-between border-b border-[var(--divider)] pb-3">
+                    <h2 className="font-editorial text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+                      {railCategory === 'Legal News' ? 'Latest Legal News' : 'Latest Verdicts'}
+                    </h2>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Showing {visibleArticles.length} of {sourceArticles.length} rulings
+                    </span>
                   </div>
-                )}
-                <BroadsheetHome
-                  articles={articles}
+
+                  {/* Responsive 1 -> 2 -> 3 column grid across 360px / 768px / 1280px+ */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {visibleArticles.map((art, idx) => (
+                      <VerdictCard
+                        key={art.id || art.slug}
+                        article={art}
+                        index={idx}
+                        isBookmarked={isBookmarked(art.slug)}
+                        onToggleBookmark={toggleBookmark}
+                        onOpenArticle={handleOpenArticle}
+                        onOpenComments={(a) => {
+                          handleOpenArticle(a);
+                          setTimeout(() => {
+                            document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' });
+                          }, 220);
+                        }}
+                      />
+                    ))}
+                  </div>
+
+                  {hasMoreOnHome && (
+                    <div className="pt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllRulings(true)}
+                        className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:border-[var(--accent-brass)] transition-all cursor-pointer"
+                      >
+                        View More ({sourceArticles.length})
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                <FeaturedVerdict
+                  article={featuredArticle}
+                  onOpenArticle={handleOpenArticle}
+                />
+
+                <Timeline
+                  articles={sourceArticles}
                   onOpenArticle={handleOpenArticle}
                 />
               </>
             )}
-          </>
+          </div>
         )}
       </main>
 
-      <BroadsheetFooter
+      <Footer
         onOpenPrivacy={() => setPrivacyOpen(true)}
         onGoHome={() => {
           handleResetFilters();
@@ -435,6 +580,71 @@ export default function App() {
         isOpen={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
       />
+
+      {bookmarksOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs" onClick={() => setBookmarksOpen(false)}>
+          <div className="w-full max-w-md spatial-glass h-full flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-[var(--divider)] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Bookmark className="w-5 h-5 text-[var(--accent)]" />
+                <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+                  Saved Rulings ({bookmarks.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBookmarksOpen(false)}
+                className="p-1.5 rounded-full hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {bookmarks.length === 0 ? (
+                <div className="text-center py-14 px-4 spatial-card rounded-2xl">
+                  <Bookmark className="w-8 h-8 text-[var(--accent)]/50 mx-auto mb-3" />
+                  <p className="font-editorial text-lg font-semibold text-[var(--text-primary)] mb-1">
+                    No saved rulings yet
+                  </p>
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Tap the bookmark icon on any ruling to save it for later reading.
+                  </p>
+                </div>
+              ) : (
+                bookmarks.map((item) => (
+                  <div
+                    key={item.slug}
+                    onClick={() => {
+                      setBookmarksOpen(false);
+                      handleOpenArticle(item);
+                    }}
+                    className="spatial-card rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-editorial text-sm font-bold text-[var(--text-primary)] line-clamp-2">
+                        {item.title}
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-1 truncate">
+                        {item.court || item.jurisdiction}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleBookmark(item);
+                      }}
+                      className="p-1.5 rounded-full text-rose-500 hover:bg-rose-500/15 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

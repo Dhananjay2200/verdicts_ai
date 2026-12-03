@@ -1,34 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { Gavel, MapPin, Calendar, ArrowUpRight, Scale } from 'lucide-react';
+import { formatVerdictDate } from '../services/api';
+import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
+import PostEngagementBar from './PostEngagementBar';
 
 const FALLBACK_COURTHOUSE_IMAGE =
   'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop';
-
-function StatusPill({ article }) {
-  const isNews = article.article_type === 'LEGAL_NEWS';
-  const isLandmark = Boolean(article.is_landmark) && !isNews;
-
-  if (isNews) {
-    return (
-      <span className="inline-block px-2 py-0.5 text-[11px] font-semibold bg-[#991B1B] text-white">
-        Breaking Verdict &amp; Wire
-      </span>
-    );
-  }
-
-  if (isLandmark) {
-    return (
-      <span className="inline-block px-2 py-0.5 text-[11px] font-semibold bg-[#991B1B] text-white">
-        Landmark Ruling
-      </span>
-    );
-  }
-
-  return (
-    <span className="inline-block px-2 py-0.5 text-[11px] font-semibold bg-[#1E3A5F] text-white">
-      {article.status || 'Published'}
-    </span>
-  );
-}
 
 function stripInlineMarkdown(text) {
   return String(text || '')
@@ -52,352 +29,326 @@ function getSummaryExcerpt(article) {
   return 'Full judicial analysis, statutory context, and holding available in the complete opinion brief.';
 }
 
-export default function BroadsheetHome({ articles = [], onOpenArticle }) {
-  const [imageStage, setImageStage] = useState({});
+function VerdictSpatialCard({
+  article,
+  isBookmarked,
+  onToggleBookmark,
+  onOpenArticle,
+  onOpenComments,
+  compact = false,
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const catStyle = getCategoryStyle(article.category);
+  const imgSrc = !imgFailed && article.primary_image_url ? article.primary_image_url : FALLBACK_COURTHOUSE_IMAGE;
+  const dateStr = formatVerdictDate(article);
+  const excerpt = getSummaryExcerpt(article);
+  const isNews = article.article_type === 'LEGAL_NEWS';
 
-  const { leadVerdict, docketsList, analysisCards, featuredGrid, archiveGrid } = useMemo(() => {
+  if (compact) {
+    return (
+      <article
+        onClick={() => onOpenArticle(article)}
+        className={`group spatial-card rounded-3xl p-3.5 sm:p-4 flex items-stretch gap-4 cursor-pointer ${catStyle.card}`}
+      >
+        <div className="w-28 sm:w-32 h-24 sm:h-28 rounded-2xl overflow-hidden bg-slate-900/10 shrink-0">
+          <img
+            src={imgSrc}
+            alt={article.title}
+            onError={() => setImgFailed(true)}
+            loading="lazy"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        </div>
+
+        <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+              {article.category && (
+                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold truncate ${catStyle.badge}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${catStyle.dot}`} />
+                  <span className="truncate">{getShortCategoryLabel(article.category)}</span>
+                </span>
+              )}
+              {isNews && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                  Legal Wire
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
+              {article.title}
+            </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] mt-2">
+            {article.jurisdiction && (
+              <span className="inline-flex items-center gap-1 truncate">
+                <MapPin className="w-3 h-3 text-[#F2B84B] shrink-0" />
+                <span className="truncate">{article.jurisdiction}</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 shrink-0">
+              <Calendar className="w-3 h-3" />
+              {dateStr}
+            </span>
+          </div>
+
+          <PostEngagementBar
+            article={article}
+            isBookmarked={isBookmarked}
+            onToggleBookmark={onToggleBookmark}
+            onOpenComments={onOpenComments}
+          />
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      onClick={() => onOpenArticle(article)}
+      className={`group spatial-card rounded-3xl overflow-hidden flex flex-col justify-between cursor-pointer h-full ${catStyle.card}`}
+    >
+      <div>
+        <div className="relative h-56 sm:h-64 m-2.5 rounded-2xl overflow-hidden bg-slate-900/10">
+          <img
+            src={imgSrc}
+            alt={article.title}
+            onError={() => setImgFailed(true)}
+            loading="lazy"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+            {isNews ? (
+              <span className="px-2.5 py-1 rounded-full bg-rose-600/90 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-wider">
+                Breaking Wire
+              </span>
+            ) : article.is_landmark ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#26102F]/85 backdrop-blur-sm text-[#F2B84B] border border-[#F2B84B]/40 text-[10px] font-bold uppercase tracking-wider">
+                Landmark Ruling
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6 pt-3">
+          <div className="flex flex-wrap items-center gap-2 mb-2.5">
+            {article.category && (
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${catStyle.badge}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${catStyle.dot}`} />
+                {getShortCategoryLabel(article.category)}
+              </span>
+            )}
+            {article.citation && (
+              <span className="px-2.5 py-1 rounded-full spatial-pill text-[11px] font-mono text-[var(--text-secondary)] truncate max-w-[160px]">
+                {article.citation}
+              </span>
+            )}
+          </div>
+
+          <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug mb-2 group-hover:text-[var(--accent)] transition-colors">
+            {article.title}
+          </h3>
+
+          {article.court && (
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] mb-2">
+              <Gavel className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{article.court}</span>
+            </div>
+          )}
+
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+            {excerpt}
+          </p>
+        </div>
+      </div>
+
+      <div className="px-5 sm:px-6 pb-4 pt-2 flex flex-col border-t border-[var(--divider)]">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
+          {article.jurisdiction && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[#F2B84B]" />
+              {article.jurisdiction}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 ml-auto">
+            <Calendar className="w-3.5 h-3.5" />
+            {dateStr}
+          </span>
+        </div>
+
+        <PostEngagementBar
+          article={article}
+          isBookmarked={isBookmarked}
+          onToggleBookmark={onToggleBookmark}
+          onOpenComments={onOpenComments}
+        />
+      </div>
+    </article>
+  );
+}
+
+export default function BroadsheetHome({
+  articles = [],
+  onOpenArticle,
+  onOpenComments,
+  isBookmarked,
+  onToggleBookmark,
+}) {
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+
+  const { leadVerdict, leadCard, sideStack, remaining } = useMemo(() => {
     if (!articles.length) {
-      return {
-        leadVerdict: null,
-        docketsList: [],
-        analysisCards: [],
-        featuredGrid: [],
-        archiveGrid: [],
-      };
+      return { leadVerdict: null, leadCard: null, sideStack: [], remaining: [] };
     }
-
-    // Lead verdict: prefer landmark VERDICT_BRIEF, otherwise first article
-    const lead =
+    const hero =
       articles.find((a) => a.article_type === 'VERDICT_BRIEF' && a.is_landmark) ||
       articles.find((a) => a.article_type === 'VERDICT_BRIEF') ||
       articles[0];
-
-    const remaining = articles.filter((a) => a.id !== lead.id);
-
-    // Keep Left, Center, and Right front-page columns height-balanced so no empty column voids appear:
-    // Left column: up to 7 Latest Dockets & Updates
-    const newsItems = remaining.filter((a) => a.article_type === 'LEGAL_NEWS');
-    const nonNewsItems = remaining.filter((a) => a.article_type !== 'LEGAL_NEWS');
-    const leftPool = [...newsItems, ...nonNewsItems];
-    const dockets = leftPool.slice(0, Math.min(7, Math.ceil(remaining.length / 2) || 0));
-    const usedIds = new Set(dockets.map((d) => d.id));
-
-    // Right column: up to 6 Analysis & Key Rulings
-    const rightPool = remaining.filter((a) => !usedIds.has(a.id));
-    const analysis = rightPool.slice(0, 6);
-    analysis.forEach((a) => usedIds.add(a.id));
-
-    // Center below Lead Verdict: up to 4 cards (clean 2x2 paired with the sidebars)
-    const afterSidebars = remaining.filter((a) => !usedIds.has(a.id));
-    const featured = afterSidebars.slice(0, 4);
-
-    // Overflow Archive: full-width 4-column broadsheet section below (fills 100% width with zero empty space)
-    const archive = afterSidebars.slice(4);
-
+    const rest = articles.filter((a) => a.id !== hero.id);
     return {
-      leadVerdict: lead,
-      docketsList: dockets,
-      analysisCards: analysis,
-      featuredGrid: featured,
-      archiveGrid: archive,
+      leadVerdict: hero,
+      leadCard: rest[0] || null,
+      sideStack: rest.slice(1, 4),
+      remaining: rest.slice(4),
     };
   }, [articles]);
 
   if (!leadVerdict) return null;
 
-  const leadStage = imageStage[leadVerdict.id] || 'primary';
-  const leadSrc =
-    leadStage === 'primary' && leadVerdict.primary_image_url
-      ? leadVerdict.primary_image_url
-      : FALLBACK_COURTHOUSE_IMAGE;
-  const showLeadImage = leadStage !== 'none';
+  const heroSrc = !heroImgFailed && leadVerdict.primary_image_url ? leadVerdict.primary_image_url : FALLBACK_COURTHOUSE_IMAGE;
+  const heroCatStyle = getCategoryStyle(leadVerdict.category);
+  const heroDate = formatVerdictDate(leadVerdict);
+  const heroExcerpt = getSummaryExcerpt(leadVerdict);
 
   return (
-    <div className="space-y-8">
-      {/* Front-Page Balanced 3-Column Broadsheet (1-col phone, 2-col tablet sidebars, 3-col desktop) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-        {/* LEFT COLUMN (25% desktop, 50% tablet): Latest Dockets & Updates */}
-        <aside className="md:col-span-1 lg:col-span-3 order-2 lg:order-1 bg-[#FFFFFF] border border-[#D1D5DB] min-w-0">
-          <div className="px-4 py-3 border-b-2 border-[#111827] flex items-center justify-between">
-            <h2 className="font-serif-headline text-sm font-bold text-[#111827]">
-              Latest Dockets &amp; Updates
-            </h2>
-            <span className="text-[11px] font-semibold text-[#991B1B]">
-              {docketsList.length}
-            </span>
-          </div>
+    <div className="space-y-10">
+      {/* Spatial Hero Featured Ruling */}
+      <section aria-label="Featured Ruling">
+        <article className="group relative w-full min-h-[410px] sm:min-h-[490px] rounded-[28px] overflow-hidden border border-white/80 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] bg-slate-900">
+          <img
+            src={heroSrc}
+            alt={leadVerdict.title}
+            onError={() => setHeroImgFailed(true)}
+            onClick={() => onOpenArticle(leadVerdict)}
+            className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-700 cursor-pointer"
+          />
 
-          {docketsList.length === 0 ? (
-            <div className="p-4 text-xs text-[#4B5563]">
-              Additional filings will appear here as new dockets are published.
-            </div>
-          ) : (
-            <div className="divide-y divide-[#D1D5DB]">
-              {docketsList.map((item) => (
-                <article
-                  key={item.id}
-                  onClick={() => onOpenArticle(item)}
-                  className="p-4 hover:bg-[#F8F9FA] transition-colors cursor-pointer group"
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B5563] mb-1.5">
-                    <span className="font-semibold text-[#1E3A5F] truncate">
-                      {item.jurisdiction}
-                    </span>
-                    <span className="shrink-0">{item.decision_date}</span>
-                  </div>
+          <div
+            onClick={() => onOpenArticle(leadVerdict)}
+            className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-900/40 to-transparent cursor-pointer"
+          />
 
-                  <h3 className="font-serif-headline text-[15px] font-bold text-[#111827] group-hover:text-[#1E3A5F] leading-snug">
-                    {item.case_name || item.title}
-                  </h3>
-
-                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#4B5563]">
-                    <span className="truncate">{item.court}</span>
-                    {item.article_type === 'LEGAL_NEWS' && (
-                      <span className="text-[#991B1B] font-semibold shrink-0">Breaking</span>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </aside>
-
-        {/* CENTER COLUMN (50% desktop, 100% tablet/phone): Lead Landmark Verdict + Highlighted Bench Rulings */}
-        <section className="md:col-span-2 lg:col-span-6 order-1 lg:order-2 space-y-5 sm:space-y-6 min-w-0">
-          <article className="bg-[#FFFFFF] border border-[#D1D5DB] border-t-4 border-t-[#1E3A5F]">
-            <div className="p-4 sm:p-7 space-y-4">
-              {/* Status Pill & Citation */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  <StatusPill article={leadVerdict} />
-                  <span className="text-xs font-medium text-[#4B5563] break-words">
-                    {leadVerdict.category}
+          <div className="relative z-10 flex flex-col justify-end min-h-[410px] sm:min-h-[490px] p-4 sm:p-7">
+            <div
+              onClick={() => onOpenArticle(leadVerdict)}
+              className="spatial-glass-dark rounded-3xl p-5 sm:p-7 max-w-3xl cursor-pointer"
+            >
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                {leadVerdict.category && (
+                  <span className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide ${heroCatStyle.solid}`}>
+                    {getShortCategoryLabel(leadVerdict.category)}
                   </span>
-                </div>
-                <span className="text-xs font-medium text-[#4B5563]">
-                  {leadVerdict.decision_date}
-                </span>
-              </div>
-
-              {/* Lead Serif Headline */}
-              <h1
-                onClick={() => onOpenArticle(leadVerdict)}
-                className="font-serif-headline text-xl sm:text-3xl font-bold text-[#111827] hover:text-[#1E3A5F] transition-colors leading-tight cursor-pointer break-words"
-              >
-                {leadVerdict.title}
-              </h1>
-
-              {/* Court & Citation Subline */}
-              <div className="text-xs sm:text-sm text-[#4B5563] flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-semibold text-[#111827]">{leadVerdict.court}</span>
-                <span aria-hidden="true">/</span>
-                <span>{leadVerdict.jurisdiction}</span>
-                {leadVerdict.citation && (
-                  <>
-                    <span aria-hidden="true">/</span>
-                    <span className="break-words">{leadVerdict.citation}</span>
-                  </>
+                )}
+                {leadVerdict.jurisdiction && (
+                  <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white text-xs font-medium">
+                    {leadVerdict.jurisdiction}
+                  </span>
+                )}
+                {leadVerdict.vote_split && (
+                  <span className="px-3 py-1 rounded-full bg-[#F2B84B]/20 text-[#F2B84B] border border-[#F2B84B]/40 text-xs font-semibold">
+                    {leadVerdict.vote_split}
+                  </span>
                 )}
               </div>
 
-              {/* Lead Verdict Image (falls back cleanly to verified courthouse photo if primary URL fails) */}
-              {showLeadImage && (
-                <figure className="border border-[#D1D5DB] bg-[#F8F9FA]">
-                  <img
-                    key={`${leadVerdict.id}-${leadStage}`}
-                    src={leadSrc}
-                    alt={leadVerdict.image_caption || leadVerdict.title}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setImageStage((prev) => ({
-                        ...prev,
-                        [leadVerdict.id]:
-                          leadSrc !== FALLBACK_COURTHOUSE_IMAGE ? 'fallback' : 'none',
-                      }))
-                    }
-                    className="w-full h-52 sm:h-72 lg:h-80 object-cover block"
-                  />
-                  {leadVerdict.image_caption && (
-                    <figcaption className="px-3 py-2 text-xs text-[#4B5563] border-t border-[#D1D5DB] bg-[#FFFFFF]">
-                      {leadVerdict.image_caption}
-                    </figcaption>
-                  )}
-                </figure>
-              )}
+              <h1 className="font-editorial text-2xl sm:text-4xl lg:text-[42px] font-bold text-[#FFF8F1] leading-[1.15] mb-3 group-hover:text-[#F2B84B] transition-colors">
+                {leadVerdict.title}
+              </h1>
 
-              {/* 2-3 Line Summary */}
-              <p className="text-base text-[#4B5563] leading-relaxed line-clamp-3">
-                {getSummaryExcerpt(leadVerdict)}
+              <p className="text-white/85 text-sm sm:text-base leading-relaxed max-w-2xl mb-4 line-clamp-2">
+                {heroExcerpt}
               </p>
 
-              {/* Footer Action */}
-              <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-4">
-                <div className="text-xs text-[#4B5563]">
-                  {leadVerdict.vote_split ? (
-                    <span>
-                      Bench Decision:{' '}
-                      <strong className="font-semibold text-[#111827]">
-                        {leadVerdict.vote_split}
-                      </strong>
-                    </span>
-                  ) : (
-                    <span>Full Judicial Brief</span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenArticle(leadVerdict)}
-                  className="px-4 py-2 bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Read Full Ruling
-                </button>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-white/80">
+                {leadVerdict.court && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Scale className="w-3.5 h-3.5 text-[#F2B84B]" />
+                    {leadVerdict.court}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#F2B84B]" />
+                  {heroDate}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#F2B84B] font-semibold ml-auto">
+                  Read Ruling
+                  <ArrowUpRight className="w-4 h-4" />
+                </span>
               </div>
+
+              <PostEngagementBar
+                article={leadVerdict}
+                isBookmarked={isBookmarked?.(leadVerdict.slug)}
+                onToggleBookmark={onToggleBookmark}
+                onOpenComments={onOpenComments}
+                variant="dark"
+              />
             </div>
-          </article>
+          </div>
+        </article>
+      </section>
 
-          {/* Highlighted Bench Rulings (sized to stay aligned with sidebars) */}
-          {featuredGrid.length > 0 && (
-            <div className="bg-[#FFFFFF] border border-[#D1D5DB]">
-              <div className="px-5 py-3 border-b border-[#D1D5DB] bg-[#F8F9FA]">
-                <h2 className="font-serif-headline text-sm font-bold text-[#111827]">
-                  Highlighted Bench Rulings
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:gap-px bg-[#D1D5DB]">
-                {featuredGrid.map((item) => (
-                  <article
-                    key={item.id}
-                    onClick={() => onOpenArticle(item)}
-                    className="bg-[#FFFFFF] p-5 hover:bg-[#F8F9FA] transition-colors cursor-pointer flex flex-col justify-between gap-3 group"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B5563]">
-                        <span className="font-semibold text-[#1E3A5F] truncate">
-                          {item.category}
-                        </span>
-                        <span className="shrink-0">{item.decision_date}</span>
-                      </div>
-
-                      <h3 className="font-serif-headline text-base font-bold text-[#111827] group-hover:text-[#1E3A5F] leading-snug">
-                        {item.case_name || item.title}
-                      </h3>
-
-                      <p className="text-xs text-[#4B5563] leading-relaxed line-clamp-3">
-                        {getSummaryExcerpt(item)}
-                      </p>
-                    </div>
-
-                    <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between gap-2 text-[11px] text-[#4B5563]">
-                      <span className="truncate">{item.court}</span>
-                      <span className="font-semibold text-[#1E3A5F] shrink-0">Read brief</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* RIGHT COLUMN (25% desktop, 50% tablet): Analysis & Key Rulings */}
-        <aside className="md:col-span-1 lg:col-span-3 order-3 space-y-4 min-w-0">
-          <div className="bg-[#FFFFFF] border border-[#D1D5DB]">
-            <div className="px-4 py-3 border-b-2 border-[#111827] flex items-center justify-between">
-              <h2 className="font-serif-headline text-sm font-bold text-[#111827]">
-                Analysis &amp; Key Rulings
-              </h2>
-              <span className="text-[11px] font-semibold text-[#1E3A5F]">
-                {analysisCards.length}
-              </span>
+      {/* Bento Grid: Lead Card + Side Compact Stack */}
+      {leadCard && (
+        <section aria-label="Latest Judicial Dispatches" className="space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className={`${sideStack.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0`}>
+              <VerdictSpatialCard
+                article={leadCard}
+                isBookmarked={isBookmarked?.(leadCard.slug)}
+                onToggleBookmark={onToggleBookmark}
+                onOpenArticle={onOpenArticle}
+                onOpenComments={onOpenComments}
+              />
             </div>
 
-            {analysisCards.length === 0 ? (
-              <div className="p-4 text-xs text-[#4B5563]">
-                Select another topic or clear filters to explore additional precedent analyses.
-              </div>
-            ) : (
-              <div className="divide-y divide-[#D1D5DB]">
-                {analysisCards.map((item) => (
-                  <article
-                    key={item.id}
-                    onClick={() => onOpenArticle(item)}
-                    className="p-4 hover:bg-[#F8F9FA] transition-colors cursor-pointer space-y-2 group"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#1E3A5F] truncate">
-                        {item.category}
-                      </span>
-                      {item.is_landmark && (
-                        <span className="text-[10px] font-semibold text-[#991B1B] shrink-0">
-                          Precedent
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="font-serif-headline text-[15px] font-bold text-[#111827] group-hover:text-[#1E3A5F] leading-snug">
-                      {item.case_name || item.title}
-                    </h3>
-
-                    <p className="text-xs text-[#4B5563] leading-relaxed line-clamp-2">
-                      {getSummaryExcerpt(item)}
-                    </p>
-
-                    <div className="pt-1 flex items-center justify-between gap-2 text-[11px] text-[#6B7280]">
-                      <span className="truncate">{item.court}</span>
-                      <span className="shrink-0">{item.decision_date}</span>
-                    </div>
-                  </article>
+            {sideStack.length > 0 && (
+              <div className="lg:col-span-5 flex flex-col justify-between gap-4 min-w-0">
+                {sideStack.map((item) => (
+                  <VerdictSpatialCard
+                    key={item.id || item.slug}
+                    article={item}
+                    compact
+                    isBookmarked={isBookmarked?.(item.slug)}
+                    onToggleBookmark={onToggleBookmark}
+                    onOpenArticle={onOpenArticle}
+                    onOpenComments={onOpenComments}
+                  />
                 ))}
               </div>
             )}
           </div>
-        </aside>
-      </div>
 
-      {/* Full-Width Broadsheet Archive Grid (uses 100% width with zero side voids) */}
-      {archiveGrid.length > 0 && (
-        <section className="bg-[#FFFFFF] border border-[#D1D5DB]">
-          <div className="px-5 py-3.5 border-b-2 border-[#111827] bg-[#F8F9FA] flex items-center justify-between gap-3">
-            <h2 className="font-serif-headline text-base font-bold text-[#111827]">
-              Additional Archive Rulings &amp; Global Dispatches
-            </h2>
-            <span className="text-xs font-medium text-[#4B5563]">
-              {archiveGrid.length} {archiveGrid.length === 1 ? 'record' : 'records'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-[#D1D5DB]">
-            {archiveGrid.map((item) => (
-              <article
-                key={item.id}
-                onClick={() => onOpenArticle(item)}
-                className="bg-[#FFFFFF] p-4 sm:p-5 hover:bg-[#F8F9FA] transition-colors cursor-pointer flex flex-col justify-between gap-3 group min-w-0"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B5563]">
-                    <span className="font-semibold text-[#1E3A5F] truncate">
-                      {item.category}
-                    </span>
-                    <span className="shrink-0">{item.decision_date}</span>
-                  </div>
-
-                  <h3 className="font-serif-headline text-base font-bold text-[#111827] group-hover:text-[#1E3A5F] leading-snug">
-                    {item.case_name || item.title}
-                  </h3>
-
-                  <p className="text-xs text-[#4B5563] leading-relaxed line-clamp-3">
-                    {getSummaryExcerpt(item)}
-                  </p>
+          {remaining.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {remaining.map((item, idx) => (
+                <div
+                  key={item.id || item.slug}
+                  className={idx % 5 === 0 ? 'md:col-span-2 lg:col-span-2 min-w-0' : 'md:col-span-1 min-w-0'}
+                >
+                  <VerdictSpatialCard
+                    article={item}
+                    isBookmarked={isBookmarked?.(item.slug)}
+                    onToggleBookmark={onToggleBookmark}
+                    onOpenArticle={onOpenArticle}
+                    onOpenComments={onOpenComments}
+                  />
                 </div>
-
-                <div className="pt-2.5 border-t border-[#E5E7EB] flex items-center justify-between gap-2 text-[11px] text-[#4B5563]">
-                  <span className="truncate">{item.court}</span>
-                  <span className="font-semibold text-[#1E3A5F] shrink-0">Read brief</span>
-                </div>
-              </article>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

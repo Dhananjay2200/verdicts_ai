@@ -59,6 +59,8 @@ class VerdictArticle(Base):
     score = Column(Float, default=0.0, index=True)
     status = Column(String(50), default="PUBLISHED", index=True)  # PUBLISHED, IN_REVIEW, DRAFT
     view_count = Column(Integer, default=0)
+    likes_count = Column(Integer, default=0, nullable=False)
+    shares_count = Column(Integer, default=0, nullable=False)
     
     primary_image_url = Column(String(1000), nullable=True)
     image_caption = Column(String(500), nullable=True)
@@ -70,6 +72,7 @@ class VerdictArticle(Base):
 
     topic = relationship("VerdictTopic", back_populates="articles")
     audits = relationship("QualityAudit", back_populates="article", cascade="all, delete-orphan")
+    comments = relationship("VerdictComment", back_populates="article", cascade="all, delete-orphan")
 
 
 class QualityAudit(Base):
@@ -120,3 +123,31 @@ class SystemSetting(Base):
     key = Column(String(100), unique=True, index=True, nullable=False)
     value = Column(Text, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class VerdictComment(Base):
+    """Reader comments on legal verdicts and news with admin hide/delete moderation."""
+    __tablename__ = "verdict_comments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    article_id = Column(Integer, ForeignKey("verdict_articles.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_name = Column(String(120), nullable=False)
+    content = Column(Text, nullable=False)
+    is_hidden = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    article = relationship("VerdictArticle", back_populates="comments")
+
+
+class TrafficEvent(Base):
+    """Tracks website and AI-engine visits (ChatGPT, Perplexity, Gemini, Claude, Google, Direct)."""
+    __tablename__ = "traffic_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    source_name = Column(String(100), nullable=False, index=True)
+    source_type = Column(String(50), nullable=False, index=True)
+    referrer = Column(String(1000), nullable=True)
+    user_agent = Column(String(500), nullable=True)
+    path = Column(String(500), nullable=False)
+    article_slug = Column(String(500), nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)

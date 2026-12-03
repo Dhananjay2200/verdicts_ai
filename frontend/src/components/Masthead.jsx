@@ -1,18 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Scale, Search, X, Menu } from 'lucide-react';
+import {
+  Scale,
+  Search,
+  X,
+  Menu,
+  Globe2,
+  Layers,
+  ChevronDown,
+  Sun,
+  Moon,
+  Bookmark,
+} from 'lucide-react';
+import { getShortCategoryLabel, getCategoryStyle } from '../utils/categories';
 
 export const TOPIC_TABS = [
   { id: 'all', label: 'All Rulings' },
   { id: 'supreme-court', label: 'Supreme Court', articleType: 'VERDICT_BRIEF' },
-  { id: 'constitutional', label: 'Constitutional', category: 'Constitutional & Democratic Law' },
-  { id: 'corporate', label: 'Corporate', category: 'Corporate, Securities & Financial Regulation' },
-  { id: 'tech-law', label: 'Tech Law', category: 'Tech, AI & Digital Privacy' },
-  { id: 'international', label: 'International', category: 'International Sovereignty & Arbitration' },
+  { id: 'legal-wire', label: 'Legal News', articleType: 'LEGAL_NEWS' },
+  { id: 'constitutional', label: 'Constitutional Law', category: 'Constitutional & Democratic Law' },
+  { id: 'tech-law', label: 'Tech & AI Law', category: 'Tech, AI & Digital Privacy' },
   { id: 'antitrust', label: 'Antitrust', category: 'Antitrust, Monopolies & Competition' },
   { id: 'human-rights', label: 'Human Rights', category: 'Human Rights & Civil Liberties' },
-  { id: 'climate', label: 'Environment', category: 'Environmental & Climate Justice' },
-  { id: 'criminal', label: 'Criminal', category: 'Criminal Justice & Due Process' },
-  { id: 'legal-wire', label: 'Legal News', articleType: 'LEGAL_NEWS' },
+  { id: 'climate', label: 'Climate & Environment', category: 'Environmental & Climate Justice' },
+  { id: 'corporate', label: 'Corporate & Finance', category: 'Corporate, Securities & Financial Regulation' },
+  { id: 'criminal', label: 'Criminal Justice', category: 'Criminal Justice & Due Process' },
+  { id: 'ip-law', label: 'IP & Patents', category: 'Intellectual Property & Patent Law' },
+  { id: 'international', label: 'International Law', category: 'International Sovereignty & Arbitration' },
+  { id: 'labor', label: 'Labor Rights', category: 'Labor & Employment Rights' },
+  { id: 'healthcare', label: 'Health & Bioethics', category: 'Healthcare & Bioethics' },
+  { id: 'media-law', label: 'Free Speech & Media', category: 'Free Speech, Defamation & Media Law' },
 ];
 
 export default function Masthead({
@@ -25,9 +41,36 @@ export default function Masthead({
   jurisdictions = [],
   totalCount = 0,
   onGoHome,
+  theme = 'light',
+  onToggleTheme,
+  bookmarkCount = 0,
+  onOpenBookmarks,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const tabRefs = useRef({});
+  const [jurDropdownOpen, setJurDropdownOpen] = useState(false);
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
+  const jurRef = useRef(null);
+  const catRef = useRef(null);
+
+  useEffect(() => {
+    if (!jurDropdownOpen && !catDropdownOpen) return;
+    const handleOutside = (e) => {
+      if (jurRef.current && !jurRef.current.contains(e.target)) setJurDropdownOpen(false);
+      if (catRef.current && !catRef.current.contains(e.target)) setCatDropdownOpen(false);
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setJurDropdownOpen(false);
+        setCatDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [jurDropdownOpen, catDropdownOpen]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -43,277 +86,307 @@ export default function Masthead({
     };
   }, [sidebarOpen]);
 
-  useEffect(() => {
-    const activeBtn = tabRefs.current[activeTabId];
-    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    }
-  }, [activeTabId]);
-
   const handleTabClick = (tab) => {
     onSelectTab(tab);
+    setCatDropdownOpen(false);
     setSidebarOpen(false);
   };
-
-  const formattedDate = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
 
   const jurisdictionOptions = [
     'All Jurisdictions',
     ...jurisdictions.filter((j) => j && j !== 'All Jurisdictions'),
   ];
 
+  const activeTabObj = TOPIC_TABS.find((t) => t.id === activeTabId) || TOPIC_TABS[0];
+
   return (
     <>
-      <header className="bg-[#FFFFFF] border-t-4 border-[#1E3A5F] border-b border-[#D1D5DB]">
-        {/* Edition Date & Jurisdiction Selector Strip */}
-        <div className="border-b border-[#E5E7EB] bg-[#F8F9FA]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5563]">
-            <div className="flex items-center gap-3 min-w-0">
-              <time dateTime={new Date().toISOString().slice(0, 10)} className="font-medium text-[#111827]">
-                {formattedDate}
-              </time>
-              <span className="hidden sm:inline text-[#D1D5DB]" aria-hidden="true">|</span>
-              <span className="hidden sm:inline">Global Judicial &amp; Legal Edition</span>
-              {totalCount > 0 && (
-                <>
-                  <span className="hidden sm:inline text-[#D1D5DB]" aria-hidden="true">|</span>
-                  <span className="hidden sm:inline font-medium text-[#1E3A5F]">
-                    {totalCount} Published {totalCount === 1 ? 'Record' : 'Records'}
-                  </span>
-                </>
-              )}
-              <span className="hidden md:inline text-[#D1D5DB]" aria-hidden="true">|</span>
-              <span
-                className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1E3A5F]"
-                title="Automatically displays newly published rulings without manual refresh"
-              >
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#1E3A5F] animate-pulse" aria-hidden="true" />
-                <span>Live Edition</span>
+      <header className="sticky top-3 z-40 px-3 sm:px-6 lg:px-8 pt-2">
+        <div className="max-w-7xl mx-auto spatial-glass rounded-3xl px-4 sm:px-6 py-3 lg:py-0 lg:h-18 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+          {/* Brand + Mobile Controls */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0 min-w-0"
+            >
+              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#6A3483] to-[#4A2160] text-[#F2B84B] flex items-center justify-center shadow-md shadow-[#26102F]/25 group-hover:scale-105 transition-transform shrink-0">
+                <Scale className="w-5 h-5" />
               </span>
-            </div>
+              <div className="min-w-0">
+                <span className="font-editorial text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] block leading-none">
+                  Verdicts AI
+                </span>
+                <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-semibold hidden sm:block mt-0.5">
+                  Rulings &amp; Precedents{totalCount > 0 ? ` · ${totalCount}` : ''}
+                </span>
+              </div>
+            </button>
 
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
-              <label htmlFor="jurisdiction-select" className="text-xs font-medium text-[#4B5563]">
-                Jurisdiction:
-              </label>
-              <select
-                id="jurisdiction-select"
-                value={selectedJurisdiction}
-                onChange={(e) => onJurisdictionChange(e.target.value)}
-                className="bg-[#FFFFFF] border border-[#D1D5DB] text-xs text-[#111827] font-medium px-2.5 py-1 max-w-[165px] sm:max-w-none truncate focus:outline-none focus:border-[#1E3A5F]"
-              >
-                {jurisdictionOptions.map((j) => (
-                  <option key={j} value={j}>
-                    {j}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
+            <div className="flex items-center gap-2 lg:hidden shrink-0">
+              {onToggleTheme && (
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full spatial-pill text-[var(--text-primary)] cursor-pointer"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F2B84B]" /> : <Moon className="w-4 h-4 text-[#6A3483]" />}
+                </button>
+              )}
 
-        {/* Main Broadsheet Masthead & Search */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="flex items-start justify-between gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={onGoHome}
-                className="text-left group focus:outline-none min-w-0"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Scale className="w-6 h-6 sm:w-7 sm:h-7 text-[#1E3A5F] shrink-0" strokeWidth={1.75} />
-                  <span className="font-serif-headline text-2xl sm:text-4xl font-black tracking-tight text-[#111827] group-hover:text-[#1E3A5F] transition-colors">
-                    VERDICTS
-                  </span>
-                </div>
-                <p className="mt-1 text-xs sm:text-sm text-[#4B5563] font-normal">
-                  Authoritative Court Rulings, Judicial Precedents &amp; Justice News
-                </p>
-              </button>
+              {onOpenBookmarks && (
+                <button
+                  type="button"
+                  onClick={onOpenBookmarks}
+                  aria-label="Saved rulings"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full spatial-pill text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+                >
+                  <Bookmark className="w-4 h-4 text-[var(--accent)]" />
+                  {bookmarkCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#6A3483] text-white leading-none">
+                      {bookmarkCount}
+                    </span>
+                  )}
+                </button>
+              )}
 
-              {/* Mobile-only 3-line Hamburger Button (hidden on PC lg+) */}
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                aria-label="Open categories sidebar"
+                aria-label="Open navigation menu"
                 aria-expanded={sidebarOpen}
-                className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-[#D1D5DB] bg-[#F8F9FA] hover:bg-[#FFFFFF] hover:border-[#1E3A5F] text-[#111827] shrink-0 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-2xl spatial-pill text-[var(--text-primary)] cursor-pointer"
               >
                 <Menu className="w-5 h-5" />
               </button>
             </div>
+          </div>
 
-            {/* Search Bar */}
-            <div className="w-full md:w-96">
-              <label htmlFor="verdicts-search" className="sr-only">
-                Search court rulings, citations, or courts
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-[#4B5563] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="verdicts-search"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Search cases, citations, courts, or holdings..."
-                  className="w-full bg-[#F8F9FA] border border-[#D1D5DB] pl-9 pr-9 py-2 text-sm text-[#111827] placeholder-[#6B7280] focus:bg-[#FFFFFF] focus:outline-none focus:border-[#1E3A5F] transition-colors"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => onSearchChange('')}
-                    aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#4B5563] hover:text-[#111827] p-0.5"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
+          {/* Search Input */}
+          <div className="w-full lg:flex-1 lg:max-w-md">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search case names, courts, citations…"
+                aria-label="Search rulings"
+                style={{ background: 'var(--input-bg)' }}
+                className="w-full pl-10 pr-9 py-2 rounded-full border border-[var(--pill-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#6A3483] focus:ring-2 focus:ring-[#6A3483]/20 transition-all"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
-        </div>
 
-        {/* Desktop Horizontal Navigation Strip (hidden on mobile — mobile uses the 3-line sidebar) */}
-        <nav
-          aria-label="Courts and Legal Topics"
-          className="hidden lg:block border-t border-[#D1D5DB] bg-[#FFFFFF]"
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center overflow-x-auto no-scrollbar snap-x -mb-px gap-1 sm:gap-2">
-              {TOPIC_TABS.map((tab) => {
-                const isActive = activeTabId === tab.id;
-                const isWire = tab.id === 'legal-wire';
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[tab.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => handleTabClick(tab)}
-                    className={`snap-start whitespace-nowrap shrink-0 px-3 py-3 text-xs sm:text-[13px] border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                      isActive
-                        ? isWire
-                          ? 'border-[#991B1B] text-[#991B1B] font-semibold'
-                          : 'border-[#1E3A5F] text-[#1E3A5F] font-semibold'
-                        : 'border-transparent text-[#4B5563] hover:text-[#111827] hover:border-[#D1D5DB] font-medium'
-                    }`}
-                  >
-                    {isWire && (
-                      <span
-                        className={`inline-block w-1.5 h-1.5 rounded-full ${
-                          isActive ? 'bg-[#991B1B]' : 'bg-[#991B1B]/60'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </nav>
-      </header>
-
-      {/* Mobile Slide-Over Categories Sidebar */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex justify-end bg-[#111827]/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Categories Navigation Sidebar"
-          onClick={() => setSidebarOpen(false)}
-        >
-          <aside
-            className="w-72 max-w-[85vw] h-full bg-[#FFFFFF] border-l-2 border-[#111827] shadow-2xl flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Sidebar Header */}
-            <div className="px-5 py-4 border-b border-[#D1D5DB] bg-[#F8F9FA] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Scale className="w-4 h-4 text-[#1E3A5F]" />
-                <span className="font-serif-headline text-base font-bold text-[#111827]">
-                  Categories
-                </span>
-              </div>
+          {/* Desktop Jurisdictions Dropdown + Categories Dropdown + Saved + Theme Toggle */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <div className="relative" ref={jurRef}>
               <button
                 type="button"
-                onClick={() => setSidebarOpen(false)}
-                aria-label="Close categories sidebar"
-                className="w-8 h-8 border border-[#D1D5DB] bg-[#FFFFFF] text-[#4B5563] hover:text-[#111827] flex items-center justify-center cursor-pointer"
+                onClick={() => {
+                  setJurDropdownOpen((v) => !v);
+                  setCatDropdownOpen(false);
+                }}
+                aria-expanded={jurDropdownOpen}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                  selectedJurisdiction && selectedJurisdiction !== 'All Jurisdictions'
+                    ? 'bg-[#6A3483] text-white border-[#6A3483]'
+                    : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
+                }`}
               >
-                <X className="w-4 h-4" />
+                <Globe2 className="w-3.5 h-3.5" />
+                <span className="max-w-[130px] truncate">
+                  {selectedJurisdiction && selectedJurisdiction !== 'All Jurisdictions'
+                    ? selectedJurisdiction
+                    : 'Jurisdictions'}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${jurDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
+
+              {jurDropdownOpen && (
+                <div className="absolute right-0 mt-3 w-64 rounded-3xl spatial-glass py-2 z-50 max-h-96 overflow-y-auto">
+                  {jurisdictionOptions.map((jur) => {
+                    const selected = selectedJurisdiction === jur;
+                    return (
+                      <button
+                        key={jur}
+                        type="button"
+                        onClick={() => {
+                          onJurisdictionChange(jur);
+                          setJurDropdownOpen(false);
+                        }}
+                        className={`w-full px-4 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[#6A3483] text-white font-semibold'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {jur}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            {/* Scrollable Categories List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-5">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-2">
-                  Courts &amp; Legal Topics
-                </p>
-                <div className="space-y-1.5">
+            <div className="relative" ref={catRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatDropdownOpen((v) => !v);
+                  setJurDropdownOpen(false);
+                }}
+                aria-expanded={catDropdownOpen}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                  activeTabId !== 'all'
+                    ? 'bg-[#6A3483] text-white border-[#6A3483]'
+                    : 'spatial-pill text-[var(--text-primary)] hover:border-[#6A3483]'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>{activeTabId !== 'all' ? activeTabObj.label : 'Categories'}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${catDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {catDropdownOpen && (
+                <div className="absolute right-0 mt-3 w-64 rounded-3xl spatial-glass py-2 z-50 max-h-96 overflow-y-auto">
                   {TOPIC_TABS.map((tab) => {
-                    const isActive = activeTabId === tab.id;
-                    const isWire = tab.id === 'legal-wire';
+                    const selected = activeTabId === tab.id;
+                    const catStyle = tab.category ? getCategoryStyle(tab.category) : null;
                     return (
                       <button
                         key={tab.id}
                         type="button"
                         onClick={() => handleTabClick(tab)}
-                        className={`w-full px-3.5 py-2.5 text-left text-sm border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                          isActive
-                            ? isWire
-                              ? 'bg-[#991B1B] text-white border-[#991B1B] font-semibold'
-                              : 'bg-[#1E3A5F] text-white border-[#1E3A5F] font-semibold'
-                            : 'bg-[#F8F9FA] text-[#111827] border-[#D1D5DB] hover:border-[#1E3A5F] hover:bg-[#FFFFFF]'
+                        className={`w-full px-4 py-2 text-left text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                          selected
+                            ? 'bg-[#6A3483] text-white font-semibold'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
                         }`}
                       >
-                        <span className="truncate">{tab.label}</span>
-                        {isWire && (
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              isActive ? 'bg-white' : 'bg-[#991B1B]'
-                            }`}
-                          />
+                        {catStyle && (
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${selected ? 'bg-white' : catStyle.dot}`} />
                         )}
+                        <span>{tab.category ? getShortCategoryLabel(tab.category) : tab.label}</span>
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* Jurisdiction Quick Filter inside Sidebar */}
-              <div className="pt-4 border-t border-[#E5E7EB]">
-                <label
-                  htmlFor="mobile-sidebar-jurisdiction"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-2"
-                >
-                  Filter Jurisdiction
-                </label>
-                <select
-                  id="mobile-sidebar-jurisdiction"
-                  value={selectedJurisdiction}
-                  onChange={(e) => {
-                    onJurisdictionChange(e.target.value);
-                    setSidebarOpen(false);
-                  }}
-                  className="w-full bg-[#F8F9FA] border border-[#D1D5DB] text-sm text-[#111827] font-medium px-3 py-2 focus:outline-none focus:border-[#1E3A5F]"
-                >
-                  {jurisdictionOptions.map((j) => (
-                    <option key={j} value={j}>
-                      {j}
-                    </option>
-                  ))}
-                </select>
+            {onOpenBookmarks && (
+              <button
+                type="button"
+                onClick={onOpenBookmarks}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--text-primary)] hover:border-[#6A3483] transition-colors shrink-0 cursor-pointer"
+              >
+                <Bookmark className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span>Saved</span>
+                {bookmarkCount > 0 && (
+                  <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#6A3483] text-white leading-none">
+                    {bookmarkCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full spatial-pill text-[var(--text-primary)] hover:border-[#F2B84B] transition-colors shrink-0 cursor-pointer"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F2B84B]" /> : <Moon className="w-4 h-4 text-[#6A3483]" />}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex justify-end bg-black/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <aside
+            className="w-80 max-w-[85vw] h-full spatial-glass flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[var(--divider)] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Scale className="w-5 h-5 text-[var(--accent)]" />
+                <span className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                  Explore Rulings
+                </span>
               </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close sidebar"
+                className="w-8 h-8 rounded-full spatial-pill text-[var(--text-secondary)] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-4 pt-4 pb-2">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] block mb-1.5">
+                Jurisdiction
+              </label>
+              <select
+                value={selectedJurisdiction}
+                onChange={(e) => {
+                  onJurisdictionChange(e.target.value);
+                  setSidebarOpen(false);
+                }}
+                style={{ background: 'var(--input-bg)' }}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--pill-border)] text-xs text-[var(--text-primary)]"
+              >
+                {jurisdictionOptions.map((j) => (
+                  <option key={j} value={j}>{j}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 pb-6 pt-2 space-y-1.5">
+              {TOPIC_TABS.map((tab) => {
+                const selected = activeTabId === tab.id;
+                const catStyle = tab.category ? getCategoryStyle(tab.category) : null;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleTabClick(tab)}
+                    className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2 border transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[#6A3483] text-white border-[#6A3483]'
+                        : 'spatial-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {catStyle && (
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${selected ? 'bg-white' : catStyle.dot}`} />
+                    )}
+                    <span>{tab.category ? getShortCategoryLabel(tab.category) : tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </aside>
         </div>
