@@ -70,6 +70,7 @@ jobs:
           cd "$APP_DIR"
           git fetch origin main
           git checkout main
+          rm -f frontend/package-lock.json
           git pull --ff-only origin main
           bash deploy.sh "$SERVICE_NAME"
           REMOTE_SCRIPT
