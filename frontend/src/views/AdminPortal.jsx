@@ -788,7 +788,21 @@ export default function AdminPortal({
                     />
                     <Gauge
                       label="Published Today"
-                      value={automationStatus?.today_articles_count || 0}
+                      value={
+                        automationStatus?.articles_generated_today ??
+                        articles.filter((a) => {
+                          const raw = a.created_at || a.published_at;
+                          if (!raw) return false;
+                          const norm =
+                            typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(raw) && !/(Z|[+-]\d{2}:\d{2})$/i.test(raw)
+                              ? `${raw}Z`
+                              : raw;
+                          const d = new Date(norm);
+                          if (Number.isNaN(d.getTime())) return false;
+                          const fmt = (dt) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt);
+                          return fmt(d) === fmt(new Date());
+                        }).length
+                      }
                       max={automationStatus?.daily_target || 200}
                       unit="rulings"
                     />
