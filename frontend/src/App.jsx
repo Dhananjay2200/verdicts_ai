@@ -559,6 +559,7 @@ export default function App() {
                       key={art.id || art.slug}
                       article={art}
                       index={idx % 12}
+                      isFeatured={safeRulingsPage === 1 && idx === 0}
                       isBookmarked={isBookmarked(art.slug)}
                       onToggleBookmark={toggleBookmark}
                       onOpenArticle={handleOpenArticle}
@@ -653,6 +654,7 @@ export default function App() {
                         key={art.id || art.slug}
                         article={art}
                         index={idx}
+                        isFeatured={idx === 0}
                         isBookmarked={isBookmarked(art.slug)}
                         onToggleBookmark={toggleBookmark}
                         onOpenArticle={handleOpenArticle}
