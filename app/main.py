@@ -28,6 +28,12 @@ from app.api.routes import (
     engagement,
     analytics,
 )
+from app.api.routes.analytics import (
+    classify_traffic_source,
+    detect_device_name,
+    detect_location,
+    record_traffic_event,
+)
 from app.api.routes.analytics import record_traffic_event
 from app.utils.logging import logger
 
@@ -113,6 +119,36 @@ app.include_router(workflow.router, prefix="/api/v1")
 app.include_router(automation.router, prefix="/api/v1")
 app.include_router(engagement.router, prefix="/api/v1")
 app.include_router(analytics.router, prefix="/api/v1")
+
+
+@app.middleware("http")
+async def track_ai_crawler_fetches(request: Request, call_next):
+    response = await call_next(request)
+    try:
+        path = request.url.path or "/"
+        if (
+            request.method == "GET"
+            and path not in ("/llms.txt", "/llms-full.txt")
+            and not path.startswith(("/assets/", "/api/v1/analytics", "/api/v1/auth", "/api/v1/automation", "/favicon"))
+        ):
+            ua = request.headers.get("user-agent", "")
+            _, stype = classify_traffic_source(user_agent=ua, path=path)
+            if stype in ("ai_crawler", "search_crawler"):
+                db = SessionLocal()
+                try:
+                    record_traffic_event(
+                        db=db,
+                        path=path,
+                        referrer=request.headers.get("referer", ""),
+                        user_agent=ua,
+                        device_name=detect_device_name(ua),
+                        location=detect_location(request),
+                    )
+                finally:
+                    db.close()
+    except Exception:
+        pass
+    return response
 
 
 dist_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
@@ -205,6 +241,7 @@ async def serve_llms_txt(request: Request, db: Session = Depends(get_db)):
             path="/llms.txt",
             referrer=request.headers.get("referer", ""),
             user_agent=request.headers.get("user-agent", ""),
+            location=detect_location(request),
         )
     except Exception:
         pass
@@ -245,6 +282,7 @@ async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
             path="/llms-full.txt",
             referrer=request.headers.get("referer", ""),
             user_agent=request.headers.get("user-agent", ""),
+            location=detect_location(request),
         )
     except Exception:
         pass
