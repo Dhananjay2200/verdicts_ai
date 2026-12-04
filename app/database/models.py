@@ -152,4 +152,7 @@ class TrafficEvent(Base):
     article_slug = Column(String(500), nullable=True, index=True)
     device_name = Column(String(120), nullable=True)
     location = Column(String(200), nullable=True)
+    session_id = Column(String(100), nullable=True, index=True)
+    duration_seconds = Column(Integer, default=0, nullable=False)
+    last_seen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)

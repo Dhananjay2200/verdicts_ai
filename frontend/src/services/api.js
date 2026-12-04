@@ -447,15 +447,30 @@ export async function deleteAdminComment(commentId, token = null) {
   return res.data;
 }
 
+function getVisitSessionId() {
+  try {
+    let sid = sessionStorage.getItem('verdicts_visit_sid');
+    if (!sid) {
+      sid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem('verdicts_visit_sid', sid);
+    }
+    return sid;
+  } catch {
+    return null;
+  }
+}
+
 export async function trackVisit(payload) {
   let timezone = '';
   try {
     timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   } catch {}
+  const session_id = getVisitSessionId();
   const res = await requestJson('/api/v1/analytics/track', {
     method: 'POST',
     cache: 'no-store',
-    body: JSON.stringify({ timezone, ...payload }),
+    keepalive: Boolean(payload?.is_heartbeat),
+    body: JSON.stringify({ timezone, session_id, ...payload }),
   });
   return res.data;
 }

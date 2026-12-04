@@ -51,6 +51,9 @@ def init_models() -> None:
                 conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;"))
                 conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS device_name VARCHAR(120);"))
                 conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS location VARCHAR(200);"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS session_id VARCHAR(100);"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS duration_seconds INTEGER NOT NULL DEFAULT 0;"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMP;"))
                 conn.execute(text(
                     "CREATE INDEX IF NOT EXISTS idx_verdict_feed_status_created "
                     "ON verdict_articles (status, created_at DESC);"
