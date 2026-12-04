@@ -120,7 +120,8 @@ export default function App() {
   useEffect(() => {
     if (route.view === 'admin') return;
     const slug = route.view === 'article' ? route.slug : null;
-    const path = slug ? `/article/${slug}` : window.location.pathname || '/';
+    const qs = window.location.search || '';
+    const path = `${slug ? `/article/${slug}` : window.location.pathname || '/'}${qs}`;
     trackVisit({
       path,
       referrer: document.referrer || '',
