@@ -11,7 +11,6 @@ import Odometer from '../components/console/Odometer';
 import Keycap from '../components/console/Keycap';
 import LedLamp from '../components/console/LedLamp';
 import ScopeChart from '../components/console/ScopeChart';
-import SiteKnob from '../components/console/SiteKnob';
 import { JURISDICTIONS_LIST, CATEGORIES_LIST } from '../components/Filters';
 import { apiUrl } from '../config';
 import {
@@ -62,7 +61,6 @@ export default function AdminPortal({
   }, [adminSession?.token, onAuthExpired]);
   const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'articles' | 'trigger'
   const [consoleMode, setConsoleMode] = useState('dark');
-  const [consoleSiteSkin, setConsoleSiteSkin] = useState('verdict');
   const [articles, setArticles] = useState([]);
   const [stats, setStats] = useState(null);
   const [automationStatus, setAutomationStatus] = useState(null);
@@ -576,7 +574,7 @@ export default function AdminPortal({
   return (
     <div
       className="skeuo-console chassis-texture min-h-screen flex flex-col material-fade p-2 sm:p-4 pb-24 md:pb-6"
-      data-site={consoleSiteSkin}
+      data-site="verdict"
       data-mode={consoleMode}
     >
       <div className="max-w-[1440px] w-full mx-auto flex gap-4 lg:gap-5 items-stretch flex-1">
@@ -596,19 +594,14 @@ export default function AdminPortal({
           <div className="space-y-4">
             <div className="hidden xl:flex items-center justify-between px-2 pb-3 border-b border-white/10">
               <div>
-                <div className="engraved-label text-xs font-bold uppercase">
-                  {consoleSiteSkin === 'tourist' ? 'Flight Deck' : 'Bench Console'}
-                </div>
+                <div className="engraved-label text-xs font-bold uppercase">Bench Console</div>
                 <div className="text-xs text-[var(--text-sub)] mt-0.5">verdicts.in</div>
               </div>
               <span
                 aria-hidden="true"
                 className="w-5 h-5 rounded-full shadow-md"
                 style={{
-                  background:
-                    consoleSiteSkin === 'verdict'
-                      ? 'radial-gradient(circle at 35% 30%, #ef6666 0%, #b52424 65%, #691010 100%)'
-                      : 'radial-gradient(circle at 35% 30%, #ffba6b 0%, #ea7815 65%, #8a3f04 100%)',
+                  background: 'radial-gradient(circle at 35% 30%, #ef6666 0%, #b52424 65%, #691010 100%)',
                   boxShadow: '0 2px 6px rgba(0,0,0,0.65), inset 0 1px 2px rgba(255,255,255,0.45)',
                 }}
               />
@@ -704,7 +697,24 @@ export default function AdminPortal({
         <div className="flex-1 min-w-0 flex flex-col space-y-5">
           {/* Skeuomorphic Top Bar */}
           <header className="console-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-4 material-fade">
-            <SiteKnob site={consoleSiteSkin} onToggleSite={setConsoleSiteSkin} />
+            <div className="flex items-center gap-3">
+              <div
+                className="p-[2.5px] rounded-full shadow-md"
+                style={{ background: 'var(--bezel-metal)' }}
+              >
+                <div className="w-10 h-10 rounded-full bg-[#111829] flex items-center justify-center">
+                  <Scale className="w-5 h-5 text-[var(--accent)]" />
+                </div>
+              </div>
+              <div>
+                <div className="engraved-label text-base sm:text-lg font-bold uppercase leading-tight">
+                  Verdict Desk · Admin
+                </div>
+                <div className="text-xs text-[var(--text-sub)]">
+                  Judicial Operations &amp; Publishing Console
+                </div>
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -804,7 +814,7 @@ export default function AdminPortal({
                 {/* Quick Actions Keycaps + Oscilloscope + Status Bank */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   <div className="lg:col-span-7">
-                    <ScopeChart series={skeuoScopeSeries} site={consoleSiteSkin} />
+                    <ScopeChart series={skeuoScopeSeries} site="verdict" />
                   </div>
                   <div className="lg:col-span-5 console-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
                     <div>
