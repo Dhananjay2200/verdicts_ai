@@ -494,18 +494,22 @@ export default function AdminPortal({
     if (adminDateFilter !== 'all') {
       const rawDate = a.created_at || a.published_at;
       if (!rawDate) return false;
-      const d = new Date(rawDate);
+      const normalized =
+        typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(rawDate) && !/(Z|[+-]\d{2}:\d{2})$/i.test(rawDate)
+          ? `${rawDate}Z`
+          : rawDate;
+      const d = new Date(normalized);
       if (Number.isNaN(d.getTime())) return false;
       const now = new Date();
+      const toIstYmd = (dt) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt);
       if (adminDateFilter === 'today') {
-        if (d.toDateString() !== now.toDateString()) return false;
+        if (toIstYmd(d) !== toIstYmd(now)) return false;
       } else if (adminDateFilter === 'week') {
         if ((now - d) / (1000 * 60 * 60 * 24) > 7) return false;
       } else if (adminDateFilter === 'month') {
         if ((now - d) / (1000 * 60 * 60 * 24) > 30) return false;
       } else if (adminDateFilter === 'custom' && adminCustomDate) {
-        const localYmd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        if (localYmd !== adminCustomDate) return false;
+        if (toIstYmd(d) !== adminCustomDate) return false;
       }
     }
 
@@ -1640,7 +1644,20 @@ export default function AdminPortal({
                       {(trafficData?.recent_events || []).map((ev) => (
                         <tr key={ev.id}>
                           <td className="py-2 pr-4 text-slate-400 whitespace-nowrap">
-                            {new Date(ev.created_at).toLocaleString()}
+                            {new Date(
+                              typeof ev.created_at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(ev.created_at) && !/(Z|[+-]\d{2}:\d{2})$/i.test(ev.created_at)
+                                ? `${ev.created_at}Z`
+                                : ev.created_at
+                            ).toLocaleString('en-IN', {
+                              timeZone: 'Asia/Kolkata',
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true,
+                            })}{' '}
+                            IST
                           </td>
                           <td className="py-2 pr-4 font-semibold text-white">{ev.source_name}</td>
                           <td className="py-2 pr-4 text-[10px] uppercase text-amber-300">{ev.source_type}</td>
