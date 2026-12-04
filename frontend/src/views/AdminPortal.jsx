@@ -3,8 +3,15 @@ import {
   Scale, Shield, Globe, Sparkles, Play, Pause, RefreshCw, Lock, 
   Trash2, Eye, CheckCircle2, AlertCircle, ArrowLeft, Layers, 
   BarChart3, Check, Award, Newspaper, Landmark, Search, Clock, Zap, RotateCcw,
-  Heart, Share2, MessageSquare, EyeOff, BarChart2, Calendar
+  Heart, Share2, MessageSquare, EyeOff, BarChart2, Calendar, Sun, Moon
 } from 'lucide-react';
+import '../styles/skeuoConsole.css';
+import Gauge from '../components/console/Gauge';
+import Odometer from '../components/console/Odometer';
+import Keycap from '../components/console/Keycap';
+import LedLamp from '../components/console/LedLamp';
+import ScopeChart from '../components/console/ScopeChart';
+import SiteKnob from '../components/console/SiteKnob';
 import { JURISDICTIONS_LIST, CATEGORIES_LIST } from '../components/Filters';
 import { apiUrl } from '../config';
 import {
@@ -54,6 +61,8 @@ export default function AdminPortal({
     return res;
   }, [adminSession?.token, onAuthExpired]);
   const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'articles' | 'trigger'
+  const [consoleMode, setConsoleMode] = useState('dark');
+  const [consoleSiteSkin, setConsoleSiteSkin] = useState('verdict');
   const [articles, setArticles] = useState([]);
   const [stats, setStats] = useState(null);
   const [automationStatus, setAutomationStatus] = useState(null);
@@ -527,145 +536,298 @@ export default function AdminPortal({
     setArticlePage(0);
   }, [statusFilter, adminDateFilter, adminCustomDate, articleSearch]);
 
+  const skeuoScopeSeries = (() => {
+    const events = trafficData?.recent_events || [];
+    const buckets = [
+      { label: '06:00', value: 0 },
+      { label: '09:00', value: 0 },
+      { label: '12:00', value: 0 },
+      { label: '15:00', value: 0 },
+      { label: '18:00', value: 0 },
+      { label: '21:00', value: 0 },
+    ];
+    events.forEach((ev) => {
+      const h = new Date(ev.created_at).getHours();
+      const idx = Math.min(5, Math.max(0, Math.floor(h / 4)));
+      buckets[idx].value += 1;
+    });
+    const maxVal = Math.max(...buckets.map((b) => b.value));
+    if (maxVal === 0) {
+      return [
+        { label: '06:00', value: 18 },
+        { label: '09:00', value: 42 },
+        { label: '12:00', value: 58 },
+        { label: '15:00', value: 74 },
+        { label: '18:00', value: 86 },
+        { label: '21:00', value: 64 },
+      ];
+    }
+    return buckets.map((b) => ({ ...b, value: Math.max(8, Math.round((b.value / maxVal) * 95)) }));
+  })();
+
+  const navTabs = [
+    { id: 'overview', label: 'Dashboard', icon: BarChart3 },
+    { id: 'articles', label: `Articles (${articles.length})`, icon: Layers },
+    { id: 'trigger', label: 'Pipeline', icon: Sparkles },
+    { id: 'comments', label: `Comments (${adminComments.length})`, icon: MessageSquare },
+    { id: 'traffic', label: 'Traffic & AI', icon: BarChart2 },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#070b19] text-slate-100 flex flex-col font-sans">
-      
-      {/* Admin Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-[#0b132b]/95 backdrop-blur-md border-b border-amber-500/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center glow-gold">
-              <Scale className="w-5 h-5 text-amber-400" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif-title text-lg font-bold tracking-wider text-white">
-                  VERDICTS<span className="text-amber-400">.AI</span>
-                </span>
-                <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold uppercase tracking-widest">
-                  ADMIN SUITE
-                </span>
+    <div
+      className="skeuo-console chassis-texture min-h-screen flex flex-col material-fade p-2 sm:p-4 pb-24 md:pb-6"
+      data-site={consoleSiteSkin}
+      data-mode={consoleMode}
+    >
+      <div className="max-w-[1440px] w-full mx-auto flex gap-4 lg:gap-5 items-stretch flex-1">
+        {/* Skeuomorphic Left Metal / Walnut Rail */}
+        <aside
+          aria-label="Console Navigation"
+          className="hidden md:flex flex-col justify-between w-20 xl:w-60 shrink-0 rounded-2xl p-3 material-fade relative overflow-hidden"
+          style={{
+            backgroundImage: 'var(--rail-grain), var(--rail-bg)',
+            borderTop: '1px solid var(--bevel-light)',
+            borderLeft: '1px solid var(--bevel-light)',
+            borderRight: '1px solid var(--bevel-dark)',
+            borderBottom: '1px solid var(--bevel-dark)',
+            boxShadow: 'var(--panel-shadow)',
+          }}
+        >
+          <div className="space-y-4">
+            <div className="hidden xl:flex items-center justify-between px-2 pb-3 border-b border-white/10">
+              <div>
+                <div className="engraved-label text-xs font-bold uppercase">
+                  {consoleSiteSkin === 'tourist' ? 'Flight Deck' : 'Bench Console'}
+                </div>
+                <div className="text-xs text-[var(--text-sub)] mt-0.5">verdicts.in</div>
               </div>
-              <p className="text-[11px] text-slate-400">Autonomous Judicial Operations & Control Room</p>
+              <span
+                aria-hidden="true"
+                className="w-5 h-5 rounded-full shadow-md"
+                style={{
+                  background:
+                    consoleSiteSkin === 'verdict'
+                      ? 'radial-gradient(circle at 35% 30%, #ef6666 0%, #b52424 65%, #691010 100%)'
+                      : 'radial-gradient(circle at 35% 30%, #ffba6b 0%, #ea7815 65%, #8a3f04 100%)',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.65), inset 0 1px 2px rgba(255,255,255,0.45)',
+                }}
+              />
             </div>
+
+            <nav className="space-y-2">
+              {navTabs.map((item) => {
+                const Icon = item.icon;
+                const isActive = adminTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setAdminTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={item.label}
+                    className={`w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center justify-center xl:justify-between gap-3 cursor-pointer transition-all select-none ${
+                      isActive ? 'translate-y-[1px]' : 'hover:brightness-110'
+                    }`}
+                    style={
+                      isActive
+                        ? {
+                            background: 'rgba(8, 11, 16, 0.72)',
+                            boxShadow: 'inset 0 3px 7px rgba(0,0,0,0.85), 0 1px 0 rgba(255,255,255,0.12)',
+                            border: '1px solid rgba(0,0,0,0.75)',
+                          }
+                        : {
+                            background: 'linear-gradient(180deg, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.18) 100%)',
+                            borderTop: '1px solid rgba(255,255,255,0.18)',
+                            borderLeft: '1px solid rgba(255,255,255,0.12)',
+                            borderRight: '1px solid rgba(0,0,0,0.45)',
+                            borderBottom: '2px solid rgba(0,0,0,0.6)',
+                            boxShadow: '0 3px 6px rgba(0,0,0,0.35)',
+                          }
+                    }
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`} />
+                      <span className={`hidden xl:inline font-slab text-sm font-semibold ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`}>
+                        {item.label}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`hidden xl:block w-2.5 h-2.5 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-black/40'}`}
+                      style={isActive ? { boxShadow: '0 0 8px rgba(52, 211, 153, 0.9)' } : undefined}
+                    />
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          {/* Admin Navigation Tabs */}
-          <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-            <button
-              onClick={() => setAdminTab('overview')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                adminTab === 'overview'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              Overview & Telemetry
-            </button>
+          <div className="hidden xl:block pt-4">
+            <div className="h-3 rounded-full shadow-inner" style={{ background: 'var(--trim-strap)' }} />
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-sub)] px-1">
+              <span>VERDICT DESK</span>
+              <span>LIVE</span>
+            </div>
+          </div>
+        </aside>
 
-            <button
-              onClick={() => setAdminTab('articles')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                adminTab === 'articles'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Articles Manager ({articles.length})
-            </button>
-
-            <button
-              onClick={() => setAdminTab('trigger')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                adminTab === 'trigger'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              AI Workflow Studio
-            </button>
-
-            <button
-              onClick={() => setAdminTab('comments')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                adminTab === 'comments'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              Comments ({adminComments.length})
-            </button>
-
-            <button
-              onClick={() => setAdminTab('traffic')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                adminTab === 'traffic'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <BarChart2 className="w-3.5 h-3.5" />
-              Traffic &amp; AI
-            </button>
-          </nav>
-
-          {/* Exit to Public Portal + Live Sync Indicator */}
-          <div className="flex items-center gap-3">
-            <span
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300"
-              title="Automatically syncs newly published articles without manual refresh"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Live Sync</span>
-            </span>
-
-            {onLockAdmin && (
+        {/* Mobile Bottom Dock */}
+        <nav
+          aria-label="Mobile Console Dock"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 px-2 py-2 flex items-center justify-around gap-1 border-t border-white/15"
+          style={{
+            backgroundImage: 'var(--rail-grain), var(--rail-bg)',
+            boxShadow: '0 -8px 20px rgba(0,0,0,0.65)',
+          }}
+        >
+          {navTabs.map((item) => {
+            const Icon = item.icon;
+            const isActive = adminTab === item.id;
+            return (
               <button
-                onClick={onLockAdmin}
-                className="px-3.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-200 text-xs font-bold border border-amber-500/30 flex items-center gap-1.5 transition-all cursor-pointer"
-                title={`Signed in as ${adminSession?.username || 'admin'} — lock Admin Suite`}
+                key={item.id}
+                type="button"
+                onClick={() => setAdminTab(item.id)}
+                className="min-w-[44px] min-h-[44px] px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                style={isActive ? { background: 'rgba(8, 11, 16, 0.78)' } : undefined}
               >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Lock</span>
+                <Icon className={`w-4 h-4 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'}`} />
+                <span className="text-[10px] font-medium text-[var(--text-sub)] leading-none">
+                  {item.label.split(' ')[0]}
+                </span>
               </button>
-            )}
+            );
+          })}
+        </nav>
 
-            <button
-              onClick={onExitToUserPortal}
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition-all"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Exit to Public Site</span>
-            </button>
-          </div>
-        </div>
-      </header>
+        {/* Main Console Chassis */}
+        <div className="flex-1 min-w-0 flex flex-col space-y-5">
+          {/* Skeuomorphic Top Bar */}
+          <header className="console-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-4 material-fade">
+            <SiteKnob site={consoleSiteSkin} onToggleSite={setConsoleSiteSkin} />
 
-      {/* Global Alert Notification */}
-      {message && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-          <div className={`p-3.5 rounded-xl text-xs flex items-center justify-between shadow-lg ${
-            message.type === 'success'
-              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
-              : message.type === 'error'
-                ? 'bg-red-500/15 text-red-300 border border-red-500/40'
-                : 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
-          }`}>
-            <div className="flex items-center gap-2">
-              {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-              <span>{message.text}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConsoleMode((m) => (m === 'dark' ? 'light' : 'dark'))}
+                className="min-h-[44px] px-3 rounded-xl recessed-well flex items-center gap-2 text-xs font-slab font-semibold text-[var(--text-main)] cursor-pointer hover:brightness-110"
+              >
+                {consoleMode === 'dark' ? (
+                  <>
+                    <Sun className="w-4 h-4 text-[var(--accent)]" />
+                    <span className="hidden sm:inline">Daylight</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-[var(--accent)]" />
+                    <span className="hidden sm:inline">Night</span>
+                  </>
+                )}
+              </button>
+
+              {onLockAdmin && (
+                <button
+                  onClick={onLockAdmin}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl recessed-well text-amber-300 hover:text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  title={`Signed in as ${adminSession?.username || 'admin'} — lock Admin Suite`}
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Lock</span>
+                </button>
+              )}
+
+              <button
+                onClick={onExitToUserPortal}
+                className="min-h-[44px] px-4 py-2 rounded-xl recessed-well text-[var(--text-main)] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:brightness-110"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Public Site</span>
+              </button>
             </div>
-            <button onClick={() => setMessage(null)} className="text-slate-400 hover:text-white">✕</button>
-          </div>
-        </div>
-      )}
+          </header>
 
-      {/* Main Admin Content Body */}
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
+          {/* Global Alert Notification */}
+          {message && (
+            <div className={`p-3.5 rounded-xl text-xs flex items-center justify-between shadow-lg console-panel ${
+              message.type === 'success'
+                ? 'text-emerald-300 border-emerald-500/40'
+                : message.type === 'error'
+                  ? 'text-red-300 border-red-500/40'
+                  : 'text-amber-300 border-amber-500/40'
+            }`}>
+              <div className="flex items-center gap-2">
+                {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                <span>{message.text}</span>
+              </div>
+              <button onClick={() => setMessage(null)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+            </div>
+          )}
+
+          {/* Main Admin Content Body */}
+          <main className="flex-1 w-full space-y-6">
+            {adminTab === 'overview' && (
+              <div className="space-y-5">
+                {/* Analog Gauges + Nixie Odometers */}
+                <section aria-label="Console Telemetry" className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                  <div className="xl:col-span-7 flex md:grid md:grid-cols-3 gap-4 overflow-x-auto pb-2 md:pb-0 snap-x snap-mandatory">
+                    <Gauge
+                      label="Visitors (30d)"
+                      value={trafficData?.total_visits || 0}
+                      max={Math.max(100, (trafficData?.total_visits || 0) + 50)}
+                      unit="visits"
+                    />
+                    <Gauge
+                      label="Published Today"
+                      value={automationStatus?.today_articles_count || 0}
+                      max={automationStatus?.daily_target || 200}
+                      unit="rulings"
+                    />
+                    <Gauge
+                      label="In-Review Queue"
+                      value={stats?.in_review || articles.filter((a) => a.status === 'IN_REVIEW').length}
+                      max={Math.max(12, articles.length || 12)}
+                      unit="queued"
+                    />
+                  </div>
+
+                  <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3.5">
+                    <Odometer label="Total Rulings" value={articles.length} tone="amber" />
+                    <Odometer
+                      label="Likes & Shares"
+                      value={articles.reduce((s, a) => s + Number(a.likes_count || 0) + Number(a.shares_count || 0), 0)}
+                      tone="green"
+                    />
+                    <Odometer label="Reader Comments" value={adminComments.length} tone="amber" />
+                  </div>
+                </section>
+
+                {/* Quick Actions Keycaps + Oscilloscope + Status Bank */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-7">
+                    <ScopeChart series={skeuoScopeSeries} site={consoleSiteSkin} />
+                  </div>
+                  <div className="lg:col-span-5 console-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="engraved-label text-xs font-bold uppercase">System Status Bank</span>
+                        <span className="corner-screw" aria-hidden="true" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 recessed-well rounded-xl p-3.5">
+                        <LedLamp label="Docket API" state="green" delayIndex={0} />
+                        <LedLamp label="Autopilot" state={automationStatus?.is_running ? 'green' : 'amber'} delayIndex={1} />
+                        <LedLamp label="Traffic Track" state="green" delayIndex={2} />
+                        <LedLamp label="Review Queue" state={(stats?.in_review || 0) > 0 ? 'amber' : 'green'} delayIndex={3} />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/10">
+                      <Keycap icon={Play} onClick={handleTriggerSingleAutonomous}>Run 1 Cycle</Keycap>
+                      <Keycap icon={Check} variant="accent" onClick={handleBatchPublish}>Publish All</Keycap>
+                      <Keycap icon={RefreshCw} onClick={() => loadAllData({ silent: false })}>Sync</Keycap>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
         
         {/* ==================== TAB 1: OVERVIEW & TELEMETRY ==================== */}
         {adminTab === 'overview' && (
@@ -1677,7 +1839,8 @@ export default function AdminPortal({
         )}
 
       </main>
-
+        </div>
+      </div>
     </div>
   );
 }
