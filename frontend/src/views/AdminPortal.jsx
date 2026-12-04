@@ -3,7 +3,7 @@ import {
   Scale, Shield, Globe, Sparkles, Play, Pause, RefreshCw, Lock, 
   Trash2, Eye, CheckCircle2, AlertCircle, ArrowLeft, Layers, 
   BarChart3, Check, Award, Newspaper, Landmark, Search, Clock, Zap, RotateCcw,
-  Heart, Share2, MessageSquare, EyeOff, BarChart2
+  Heart, Share2, MessageSquare, EyeOff, BarChart2, Calendar
 } from 'lucide-react';
 import { JURISDICTIONS_LIST, CATEGORIES_LIST } from '../components/Filters';
 import { apiUrl } from '../config';
@@ -66,8 +66,11 @@ export default function AdminPortal({
   // Articles manager state
   const [articleSearch, setArticleSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [adminDateFilter, setAdminDateFilter] = useState('all');
+  const [adminCustomDate, setAdminCustomDate] = useState('');
   const [articlePage, setArticlePage] = useState(0);
   const ARTICLES_PER_PAGE = 100;
+  const adminDateInputRef = useRef(null);
 
   // Comments & Traffic Analytics State
   const [adminComments, setAdminComments] = useState([]);
@@ -487,6 +490,25 @@ export default function AdminPortal({
     if (statusFilter === 'IN_REVIEW' && a.status !== 'IN_REVIEW') return false;
     if (statusFilter === 'VERDICTS' && a.article_type !== 'VERDICT_BRIEF') return false;
     if (statusFilter === 'NEWS' && a.article_type !== 'LEGAL_NEWS') return false;
+
+    if (adminDateFilter !== 'all') {
+      const rawDate = a.created_at || a.published_at;
+      if (!rawDate) return false;
+      const d = new Date(rawDate);
+      if (Number.isNaN(d.getTime())) return false;
+      const now = new Date();
+      if (adminDateFilter === 'today') {
+        if (d.toDateString() !== now.toDateString()) return false;
+      } else if (adminDateFilter === 'week') {
+        if ((now - d) / (1000 * 60 * 60 * 24) > 7) return false;
+      } else if (adminDateFilter === 'month') {
+        if ((now - d) / (1000 * 60 * 60 * 24) > 30) return false;
+      } else if (adminDateFilter === 'custom' && adminCustomDate) {
+        const localYmd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (localYmd !== adminCustomDate) return false;
+      }
+    }
+
     if (articleSearch.trim()) {
       const q = articleSearch.toLowerCase();
       const matchTitle = (a.title || '').toLowerCase().includes(q);
@@ -496,6 +518,10 @@ export default function AdminPortal({
     }
     return true;
   });
+
+  useEffect(() => {
+    setArticlePage(0);
+  }, [statusFilter, adminDateFilter, adminCustomDate, articleSearch]);
 
   return (
     <div className="min-h-screen bg-[#070b19] text-slate-100 flex flex-col font-sans">
@@ -923,20 +949,80 @@ export default function AdminPortal({
                 />
               </div>
 
-              <div className="flex items-center gap-1.5 p-1 rounded-lg bg-slate-900 border border-slate-800">
-                {['ALL', 'PUBLISHED', 'IN_REVIEW', 'VERDICTS', 'NEWS'].map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                      statusFilter === st
-                        ? 'bg-amber-500 text-slate-950 shadow'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 p-1 rounded-lg bg-slate-900 border border-slate-800">
+                  {['ALL', 'PUBLISHED', 'IN_REVIEW', 'VERDICTS', 'NEWS'].map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => setStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                        statusFilter === st
+                          ? 'bg-amber-500 text-slate-950 shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Date Filter & Particular Date Article Count */}
+                <select
+                  value={adminDateFilter}
+                  onChange={(e) => {
+                    setAdminDateFilter(e.target.value);
+                    if (e.target.value !== 'custom') setAdminCustomDate('');
+                  }}
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                >
+                  <option value="all">All Dates</option>
+                  <option value="today">Written Today</option>
+                  <option value="week">Past 7 Days</option>
+                  <option value="month">Past 30 Days</option>
+                  <option value="custom">Specific Date...</option>
+                </select>
+
+                {adminDateFilter === 'custom' && (
+                  <div
+                    onClick={() => adminDateInputRef.current?.showPicker?.()}
+                    className="flex items-center gap-1.5 bg-slate-900 border border-amber-500/70 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-amber-400 transition-all"
+                    title="Pick a date to see rulings written that day"
                   >
-                    {st}
-                  </button>
-                ))}
+                    <Calendar className="w-3.5 h-3.5 text-amber-400" />
+                    <input
+                      ref={adminDateInputRef}
+                      type="date"
+                      value={adminCustomDate}
+                      onChange={(e) => setAdminCustomDate(e.target.value)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.target.showPicker?.();
+                      }}
+                      style={{ colorScheme: 'dark' }}
+                      className="bg-transparent text-xs text-amber-200 focus:outline-none cursor-pointer font-medium"
+                    />
+                    {adminCustomDate && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAdminCustomDate('');
+                        }}
+                        className="text-slate-400 hover:text-white text-xs px-1"
+                        title="Clear date"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {adminDateFilter !== 'all' && (
+                  <span className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold whitespace-nowrap">
+                    {filteredArticles.length} {filteredArticles.length === 1 ? 'article' : 'articles'}
+                    {adminDateFilter === 'custom' && adminCustomDate ? ` on ${adminCustomDate}` : ''}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1545,6 +1631,8 @@ export default function AdminPortal({
                         <th className="py-2 pr-4">Time</th>
                         <th className="py-2 pr-4">Source</th>
                         <th className="py-2 pr-4">Type</th>
+                        <th className="py-2 pr-4">Device</th>
+                        <th className="py-2 pr-4">Location</th>
                         <th className="py-2 pr-4">Path / Ruling</th>
                       </tr>
                     </thead>
@@ -1556,6 +1644,8 @@ export default function AdminPortal({
                           </td>
                           <td className="py-2 pr-4 font-semibold text-white">{ev.source_name}</td>
                           <td className="py-2 pr-4 text-[10px] uppercase text-amber-300">{ev.source_type}</td>
+                          <td className="py-2 pr-4 text-slate-200 whitespace-nowrap">{ev.device_name || 'Unknown'}</td>
+                          <td className="py-2 pr-4 text-sky-300 whitespace-nowrap">{ev.location || 'Unknown'}</td>
                           <td className="py-2 pr-4 font-mono text-teal-400 truncate max-w-xs">{ev.path}</td>
                         </tr>
                       ))}

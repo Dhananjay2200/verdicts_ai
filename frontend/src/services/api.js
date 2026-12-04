@@ -448,10 +448,14 @@ export async function deleteAdminComment(commentId, token = null) {
 }
 
 export async function trackVisit(payload) {
+  let timezone = '';
+  try {
+    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {}
   const res = await requestJson('/api/v1/analytics/track', {
     method: 'POST',
     cache: 'no-store',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ timezone, ...payload }),
   });
   return res.data;
 }

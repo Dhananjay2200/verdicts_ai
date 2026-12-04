@@ -49,6 +49,8 @@ def init_models() -> None:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN IF NOT EXISTS likes_count INTEGER NOT NULL DEFAULT 0;"))
                 conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS device_name VARCHAR(120);"))
+                conn.execute(text("ALTER TABLE traffic_events ADD COLUMN IF NOT EXISTS location VARCHAR(200);"))
                 conn.execute(text(
                     "CREATE INDEX IF NOT EXISTS idx_verdict_feed_status_created "
                     "ON verdict_articles (status, created_at DESC);"
