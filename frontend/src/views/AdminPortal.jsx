@@ -76,7 +76,9 @@ export default function AdminPortal({
   const [adminDateFilter, setAdminDateFilter] = useState('all');
   const [adminCustomDate, setAdminCustomDate] = useState('');
   const [articlePage, setArticlePage] = useState(0);
+  const [totalAdminArticles, setTotalAdminArticles] = useState(0);
   const ARTICLES_PER_PAGE = 100;
+  const isServerPaginatedAdmin = adminDateFilter === 'all';
   const adminDateInputRef = useRef(null);
 
   // Comments & Traffic Analytics State
@@ -127,17 +129,48 @@ export default function AdminPortal({
         return;
       }
 
-      const artRes = await fetchArticles({
-        limit: 1000,
-        status: 'ALL',
-        bypassCache: true,
-      });
+      if (isServerPaginatedAdmin) {
+        const artRes = await fetchArticles({
+          limit: ARTICLES_PER_PAGE,
+          offset: articlePage * ARTICLES_PER_PAGE,
+          status: statusFilter,
+          search: articleSearch.trim() || undefined,
+          bypassCache: true,
+        });
 
-      if (!artRes.unchanged) {
-        const sig = computeArticlesSignature(artRes.articles, artRes.total);
+        if (!artRes.unchanged) {
+          const total = artRes.total ?? artRes.articles.length;
+          const sig = `${articlePage}:${statusFilter}:${articleSearch}:${computeArticlesSignature(artRes.articles, total)}`;
+          if (!silent || sig !== articlesSigRef.current) {
+            articlesSigRef.current = sig;
+            setArticles(artRes.articles);
+            setTotalAdminArticles(total);
+          }
+        }
+      } else {
+        // Date-filtered admin view: fetch all matching pages in chunks of 500 (no 1000 cap)
+        let allArticles = [];
+        let offset = 0;
+        let total = 0;
+        while (true) {
+          const chunk = await fetchArticles({
+            limit: 500,
+            offset,
+            status: statusFilter,
+            search: articleSearch.trim() || undefined,
+            bypassCache: true,
+          });
+          const rows = Array.isArray(chunk?.articles) ? chunk.articles : [];
+          total = chunk?.total ?? allArticles.length + rows.length;
+          allArticles = allArticles.concat(rows);
+          offset += rows.length;
+          if (rows.length === 0 || allArticles.length >= total) break;
+        }
+        const sig = `${adminDateFilter}:${adminCustomDate}:${statusFilter}:${articleSearch}:${computeArticlesSignature(allArticles, total)}`;
         if (!silent || sig !== articlesSigRef.current) {
           articlesSigRef.current = sig;
-          setArticles(artRes.articles);
+          setArticles(allArticles);
+          setTotalAdminArticles(total);
         }
       }
 
@@ -154,7 +187,7 @@ export default function AdminPortal({
         console.error('Error syncing admin articles/stats:', e);
       }
     }
-  }, []);
+  }, [isServerPaginatedAdmin, articlePage, statusFilter, articleSearch, adminDateFilter, adminCustomDate, adminSession?.token]);
 
   const loadAllData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -533,6 +566,10 @@ export default function AdminPortal({
   useEffect(() => {
     setArticlePage(0);
   }, [statusFilter, adminDateFilter, adminCustomDate, articleSearch]);
+
+  useEffect(() => {
+    syncArticlesAndStats({ silent: true, force: true });
+  }, [articlePage, statusFilter, adminDateFilter, adminCustomDate, articleSearch, syncArticlesAndStats]);
 
   const skeuoScopeSeries = (() => {
     const events = trafficData?.recent_events || [];
@@ -1233,9 +1270,10 @@ export default function AdminPortal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                  {filteredArticles
-                    .slice(articlePage * ARTICLES_PER_PAGE, (articlePage + 1) * ARTICLES_PER_PAGE)
-                    .map((art) => (
+                  {(isServerPaginatedAdmin
+                    ? articles
+                    : filteredArticles.slice(articlePage * ARTICLES_PER_PAGE, (articlePage + 1) * ARTICLES_PER_PAGE)
+                  ).map((art) => (
                     <tr key={art.id} className="hover:bg-slate-900/40 transition-colors">
                       <td className="p-3.5 font-mono text-slate-400">#{art.id}</td>
                       <td className="p-3.5 max-w-[280px]">
@@ -1306,44 +1344,53 @@ export default function AdminPortal({
               </table>
 
               <div className="px-4 py-3 border-t border-slate-800 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-                <div>
-                  Showing{' '}
-                  <span className="font-bold text-white">
-                    {filteredArticles.length === 0 ? 0 : articlePage * ARTICLES_PER_PAGE + 1}
-                    –
-                    {Math.min((articlePage + 1) * ARTICLES_PER_PAGE, filteredArticles.length)}
-                  </span>{' '}
-                  of <span className="font-bold text-white">{filteredArticles.length}</span> rulings
-                  {' · '}Total Likes:{' '}
-                  <span className="text-rose-400 font-bold">
-                    {articles.reduce((s, a) => s + Number(a.likes_count || 0), 0)}
-                  </span>
-                  {' · '}Total Shares:{' '}
-                  <span className="text-teal-400 font-bold">
-                    {articles.reduce((s, a) => s + Number(a.shares_count || 0), 0)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={articlePage === 0}
-                    onClick={() => setArticlePage((p) => Math.max(0, p - 1))}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
-                  >
-                    Prev 100
-                  </button>
-                  <span className="font-mono text-slate-300">
-                    Page {articlePage + 1} / {Math.max(1, Math.ceil(filteredArticles.length / ARTICLES_PER_PAGE))}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={(articlePage + 1) * ARTICLES_PER_PAGE >= filteredArticles.length}
-                    onClick={() => setArticlePage((p) => p + 1)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
-                  >
-                    Next 100
-                  </button>
-                </div>
+                {(() => {
+                  const totalFooterCount = isServerPaginatedAdmin ? totalAdminArticles : filteredArticles.length;
+                  const pageCount = Math.max(1, Math.ceil(totalFooterCount / ARTICLES_PER_PAGE));
+                  const shownCount = isServerPaginatedAdmin ? articles.length : Math.min(ARTICLES_PER_PAGE, Math.max(0, filteredArticles.length - articlePage * ARTICLES_PER_PAGE));
+                  return (
+                    <>
+                      <div>
+                        Showing{' '}
+                        <span className="font-bold text-white">
+                          {totalFooterCount === 0 ? 0 : articlePage * ARTICLES_PER_PAGE + 1}
+                          –
+                          {Math.min(articlePage * ARTICLES_PER_PAGE + shownCount, totalFooterCount)}
+                        </span>{' '}
+                        of <span className="font-bold text-white">{totalFooterCount}</span> rulings
+                        {' · '}Total Likes:{' '}
+                        <span className="text-rose-400 font-bold">
+                          {articles.reduce((s, a) => s + Number(a.likes_count || 0), 0)}
+                        </span>
+                        {' · '}Total Shares:{' '}
+                        <span className="text-teal-400 font-bold">
+                          {articles.reduce((s, a) => s + Number(a.shares_count || 0), 0)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={articlePage === 0}
+                          onClick={() => setArticlePage((p) => Math.max(0, p - 1))}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Prev 100
+                        </button>
+                        <span className="font-mono text-slate-300">
+                          Page {articlePage + 1} / {pageCount}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={(articlePage + 1) >= pageCount}
+                          onClick={() => setArticlePage((p) => p + 1)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Next 100
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
 

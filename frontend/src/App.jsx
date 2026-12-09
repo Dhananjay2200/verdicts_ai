@@ -241,6 +241,10 @@ export default function App() {
       });
   }, [route.view]);
 
+  const RULINGS_PER_PAGE = 100;
+  const isServerPaginatedArchive =
+    route.view === 'rulings' && (railCategory === 'All' || railCategory === 'Legal News');
+
   // Load articles when filters or view change
   const loadArticles = useCallback(
     async ({ silent = false } = {}) => {
@@ -250,12 +254,42 @@ export default function App() {
       }
 
       try {
+        if (route.view === 'rulings' && !isServerPaginatedArchive) {
+          // Client-mapped rail category: fetch all pages in chunks of 500 (no 1000 cap)
+          let allArticles = [];
+          let offset = 0;
+          let total = 0;
+          while (true) {
+            const chunk = await fetchArticles({
+              jurisdiction: selectedJurisdiction,
+              search: debouncedSearch,
+              status: 'PUBLISHED',
+              limit: 500,
+              offset,
+              bypassCache: Boolean(silent),
+            });
+            const rows = Array.isArray(chunk?.articles) ? chunk.articles : [];
+            total = chunk?.total ?? allArticles.length + rows.length;
+            allArticles = allArticles.concat(rows);
+            offset += rows.length;
+            if (rows.length === 0 || allArticles.length >= total) break;
+          }
+          signatureRef.current = computeArticlesSignature(allArticles, total);
+          knownIdsRef.current = new Set(allArticles.map((a) => a.id));
+          hasLoadedOnceRef.current = true;
+          setArticles(allArticles);
+          setTotalRecords(total);
+          if (silent) setError(null);
+          return;
+        }
+
         const data = await fetchArticles({
           jurisdiction: selectedJurisdiction,
+          articleType: route.view === 'rulings' && railCategory === 'Legal News' ? 'LEGAL_NEWS' : undefined,
           search: debouncedSearch,
           status: 'PUBLISHED',
-          limit: route.view === 'rulings' ? 1000 : 80,
-          offset: 0,
+          limit: route.view === 'rulings' ? RULINGS_PER_PAGE : 80,
+          offset: route.view === 'rulings' ? (rulingsPage - 1) * RULINGS_PER_PAGE : 0,
           bypassCache: Boolean(silent),
         });
 
@@ -296,12 +330,12 @@ export default function App() {
         }
       }
     },
-    [selectedJurisdiction, debouncedSearch]
+    [route.view, rulingsPage, railCategory, isServerPaginatedArchive, selectedJurisdiction, debouncedSearch]
   );
 
   // Initial & filter-driven load
   useEffect(() => {
-    if (route.view === 'home') {
+    if (route.view === 'home' || route.view === 'rulings') {
       hasLoadedOnceRef.current = false;
       loadArticles({ silent: false });
     }
@@ -480,15 +514,29 @@ export default function App() {
     Boolean(debouncedSearch) ||
     selectedJurisdiction !== 'All Jurisdictions';
   const HOME_RULINGS_LIMIT = 6;
-  const RULINGS_PER_PAGE = 100;
   const visibleArticles = !isFilteredView
     ? sourceArticles.slice(0, HOME_RULINGS_LIMIT)
     : sourceArticles;
 
-  const totalArchivePages = Math.max(1, Math.ceil(sourceArticles.length / RULINGS_PER_PAGE));
+  const archiveTotalCount = isServerPaginatedArchive
+    ? (articles.length > 0 ? totalRecords : sourceArticles.length)
+    : sourceArticles.length;
+  const totalArchivePages = Math.max(1, Math.ceil(archiveTotalCount / RULINGS_PER_PAGE));
   const safeRulingsPage = Math.min(rulingsPage, totalArchivePages);
   const archiveStart = (safeRulingsPage - 1) * RULINGS_PER_PAGE;
-  const archiveArticles = sourceArticles.slice(archiveStart, archiveStart + RULINGS_PER_PAGE);
+  const archiveArticles = isServerPaginatedArchive
+    ? sourceArticles
+    : sourceArticles.slice(archiveStart, archiveStart + RULINGS_PER_PAGE);
+
+  const getArchivePageNumbers = () => {
+    if (totalArchivePages <= 7) {
+      return Array.from({ length: totalArchivePages }, (_, i) => i + 1);
+    }
+    const pages = new Set([1, totalArchivePages, safeRulingsPage - 1, safeRulingsPage, safeRulingsPage + 1]);
+    return Array.from(pages)
+      .filter((p) => p >= 1 && p <= totalArchivePages)
+      .sort((a, b) => a - b);
+  };
 
   const changeRulingsPage = (nextPage) => {
     const clamped = Math.max(1, Math.min(nextPage, totalArchivePages));
@@ -589,7 +637,7 @@ export default function App() {
               </div>
 
               <span className="text-xs sm:text-sm text-[var(--text-muted)]">
-                Showing {sourceArticles.length === 0 ? 0 : archiveStart + 1}–{Math.min(archiveStart + RULINGS_PER_PAGE, sourceArticles.length)} of {sourceArticles.length} rulings · Page {safeRulingsPage} of {totalArchivePages}
+                Showing {archiveTotalCount === 0 ? 0 : archiveStart + 1}–{Math.min(archiveStart + archiveArticles.length, archiveTotalCount)} of {archiveTotalCount} rulings · Page {safeRulingsPage} of {totalArchivePages}
               </span>
             </div>
 
@@ -639,20 +687,26 @@ export default function App() {
                       <span>Prev</span>
                     </button>
 
-                    {Array.from({ length: totalArchivePages }, (_, i) => i + 1).map((pageNum) => (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        onClick={() => changeRulingsPage(pageNum)}
-                        className={`w-9 h-9 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                          pageNum === safeRulingsPage
-                            ? 'bg-[var(--accent-brass)] text-[#0E1730]'
-                            : 'spatial-pill text-[var(--text-primary)] hover:border-[var(--accent-brass)]'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    ))}
+                    {getArchivePageNumbers().map((pageNum, idx, arr) => {
+                      const prevNum = arr[idx - 1];
+                      const showEllipsis = prevNum && pageNum - prevNum > 1;
+                      return (
+                        <React.Fragment key={pageNum}>
+                          {showEllipsis && <span className="px-1.5 text-xs text-[var(--text-muted)]">…</span>}
+                          <button
+                            type="button"
+                            onClick={() => changeRulingsPage(pageNum)}
+                            className={`w-9 h-9 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                              pageNum === safeRulingsPage
+                                ? 'bg-[var(--accent-brass)] text-[#0E1730]'
+                                : 'spatial-pill text-[var(--text-primary)] hover:border-[var(--accent-brass)]'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
 
                     <button
                       type="button"
