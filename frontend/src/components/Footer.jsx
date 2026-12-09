@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowRight, ArrowUpRight, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, LoaderCircle, Scale, ShieldCheck } from 'lucide-react';
+import { sendFooterContactMail } from '../services/api';
 
 const SOCIAL_LINKS = [
   {
@@ -57,16 +58,31 @@ export default function Footer({
   onOpenPrivacy,
 }) {
   const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [statusError, setStatusError] = useState(false);
   const [infoModal, setInfoModal] = useState(null);
   const year = new Date().getFullYear();
   const topicList = (categories.length > 0 ? categories : DEFAULT_TOPICS).slice(0, 8);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    setStatusMsg('Subscribed! Plain-English rulings will arrive at 07:00 IST.');
-    setEmail('');
+    if (!email.trim() || sending) return;
+    setSending(true);
+    setStatusMsg('');
+    setStatusError(false);
+    try {
+      await sendFooterContactMail(email.trim(), message.trim());
+      setStatusMsg('Sent! Your message has been delivered.');
+      setEmail('');
+      setMessage('');
+    } catch (err) {
+      setStatusError(true);
+      setStatusMsg(err.message || 'Could not send email right now.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -173,29 +189,40 @@ export default function Footer({
             </h3>
             <div className="spatial-pill rounded-2xl p-4 space-y-3">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                COURT RULINGS IN YOUR INBOX
+                SEND US A MAIL
               </div>
-              <form onSubmit={handleSubscribe} className="flex items-center gap-2">
-                <label htmlFor="vd-footer-email" className="sr-only">Your email</label>
+              <form onSubmit={handleSubscribe} className="space-y-2.5">
                 <input
-                  id="vd-footer-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Your email"
-                  className="flex-1 min-w-0 h-10 px-4 rounded-full bg-black/15 border border-[var(--glass-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  type="text"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Your message (optional)"
+                  aria-label="Your message"
+                  className="w-full h-9 px-3.5 rounded-xl bg-black/15 border border-[var(--glass-border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-brass)]"
                 />
-                <button
-                  type="submit"
-                  aria-label="Subscribe"
-                  className="w-10 h-10 rounded-full bg-[var(--accent-brass)] hover:opacity-90 text-[#0B0E14] flex items-center justify-center shrink-0 cursor-pointer transition-opacity"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="vd-footer-email" className="sr-only">Your email</label>
+                  <input
+                    id="vd-footer-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Your email"
+                    className="flex-1 min-w-0 h-10 px-4 rounded-full bg-black/15 border border-[var(--glass-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    aria-label="Send mail"
+                    className="w-10 h-10 rounded-full bg-[var(--accent-brass)] hover:opacity-90 disabled:opacity-60 text-[#0B0E14] flex items-center justify-center shrink-0 cursor-pointer transition-opacity"
+                  >
+                    {sending ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+                  </button>
+                </div>
               </form>
               {statusMsg && (
-                <p className="text-xs font-medium text-[var(--accent-brass)]">{statusMsg}</p>
+                <p className={`text-xs font-medium ${statusError ? 'text-rose-400' : 'text-[var(--accent-brass)]'}`}>{statusMsg}</p>
               )}
             </div>
           </div>

@@ -383,6 +383,15 @@ export async function logoutReader() {
   } catch {}
 }
 
+export async function sendFooterContactMail(email, message = '') {
+  const res = await requestJson('/api/v1/auth/contact', {
+    method: 'POST',
+    cache: 'no-store',
+    body: JSON.stringify({ email, message }),
+  });
+  return res.data;
+}
+
 const SYNC_CHANNEL_NAME = 'verdicts_live_sync';
 const SYNC_STORAGE_KEY = 'verdicts_live_sync_ping';
 
