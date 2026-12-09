@@ -435,14 +435,39 @@ export default function App() {
     setRulingsPage(1);
   };
 
+  // Combine live backend articles with sample verdicts fallback if DB/backend is empty
+  // (Must be declared unconditionally before any early route return to preserve hook order)
+  const sourceArticles = useMemo(() => {
+    const list = articles.length > 0 ? articles : SAMPLE_VERDICTS;
+    return list.filter((art) => {
+      const rCat = art.railCategory || mapToRailCategory(art.category);
+      const matchesRail =
+        railCategory === 'All' ||
+        (railCategory === 'Legal News'
+          ? art.article_type === 'LEGAL_NEWS' || (art.category || '').toLowerCase() === 'legal news'
+          : rCat === railCategory);
+      const matchesJur =
+        selectedJurisdiction === 'All Jurisdictions' ||
+        art.jurisdiction === selectedJurisdiction;
+      const q = debouncedSearch.toLowerCase();
+      const matchesQ =
+        !q ||
+        (art.title || '').toLowerCase().includes(q) ||
+        (art.case_name || '').toLowerCase().includes(q) ||
+        (art.court || '').toLowerCase().includes(q) ||
+        (art.citation || '').toLowerCase().includes(q) ||
+        (art.summary || '').toLowerCase().includes(q);
+      return matchesRail && matchesJur && matchesQ;
+    });
+  }, [articles, railCategory, selectedJurisdiction, debouncedSearch]);
+
   // Hidden /admin route (always prompts for username & password on every visit)
   if (route.view === 'admin') {
     const exitAdminToHome = () => {
       logoutAdmin();
       setAdminSession(null);
       setAdminPreviewArticle(null);
-      window.history.pushState({}, '', '/');
-      setRoute({ view: 'home', slug: null });
+      navigateTo('/', { view: 'home', slug: null });
     };
 
     if (!adminSession) {
@@ -483,31 +508,6 @@ export default function App() {
       </Suspense>
     );
   }
-
-  // Combine live backend articles with sample verdicts fallback if DB/backend is empty
-  const sourceArticles = useMemo(() => {
-    const list = articles.length > 0 ? articles : SAMPLE_VERDICTS;
-    return list.filter((art) => {
-      const rCat = art.railCategory || mapToRailCategory(art.category);
-      const matchesRail =
-        railCategory === 'All' ||
-        (railCategory === 'Legal News'
-          ? art.article_type === 'LEGAL_NEWS' || (art.category || '').toLowerCase() === 'legal news'
-          : rCat === railCategory);
-      const matchesJur =
-        selectedJurisdiction === 'All Jurisdictions' ||
-        art.jurisdiction === selectedJurisdiction;
-      const q = debouncedSearch.toLowerCase();
-      const matchesQ =
-        !q ||
-        (art.title || '').toLowerCase().includes(q) ||
-        (art.case_name || '').toLowerCase().includes(q) ||
-        (art.court || '').toLowerCase().includes(q) ||
-        (art.citation || '').toLowerCase().includes(q) ||
-        (art.summary || '').toLowerCase().includes(q);
-      return matchesRail && matchesJur && matchesQ;
-    });
-  }, [articles, railCategory, selectedJurisdiction, debouncedSearch]);
 
   const isFilteredView =
     railCategory !== 'All' ||
