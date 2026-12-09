@@ -1,97 +1,277 @@
-import React from 'react';
-import { Scale, ShieldCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, ArrowUpRight, Scale, ShieldCheck } from 'lucide-react';
 
-export default function Footer({ onGoHome, onOpenPrivacy }) {
+const SOCIAL_LINKS = [
+  {
+    name: 'YouTube',
+    href: 'https://www.youtube.com/',
+    icon: (
+      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.52 3.55 12 3.55 12 3.55s-7.52 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.86.51 9.38.51 9.38.51s7.52 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.25 3.6-6.25 3.6z" />
+      </svg>
+    ),
+  },
+  {
+    name: 'Instagram',
+    href: 'https://www.instagram.com/verdicts.ai/',
+    icon: (
+      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+      </svg>
+    ),
+  },
+  {
+    name: 'Facebook',
+    href: 'https://www.facebook.com/',
+    icon: (
+      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+      </svg>
+    ),
+  },
+  {
+    name: 'X (Twitter)',
+    href: 'https://x.com/',
+    icon: (
+      <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18.244 2H21.5l-7.11 8.13L22.75 22h-6.54l-5.12-6.7L5.23 22H1.97l7.6-8.69L1.5 2h6.7l4.63 6.12L18.244 2zm-1.14 18h1.8L7.23 3.9H5.3L17.104 20z" />
+      </svg>
+    ),
+  },
+];
+
+const DEFAULT_TOPICS = [
+  'Constitutional Law',
+  'Criminal Justice',
+  'Tech & Privacy',
+  'Corporate & Antitrust',
+  'Human Rights',
+  'Environmental Law',
+];
+
+export default function Footer({
+  categories = [],
+  onSelectCategory,
+  onOpenAll,
+  onGoHome,
+  onOpenPrivacy,
+}) {
+  const [email, setEmail] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [infoModal, setInfoModal] = useState(null); // 'about' | 'contact' | null
   const year = new Date().getFullYear();
+  const topicList = (categories.length > 0 ? categories : DEFAULT_TOPICS).slice(0, 8);
+
+  const handleSubscribe = (e) => {
+    e.preventDefault();
+    if (!email.trim()) return;
+    setStatusMsg('Subscribed! Plain-English rulings will arrive at 07:00 IST.');
+    setEmail('');
+  };
 
   return (
-    <footer className="px-3 sm:px-6 lg:px-8 pb-8 pt-6 mt-8">
-      <div className="max-w-7xl mx-auto spatial-glass rounded-[28px] lg:rounded-full px-6 py-4 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
-        <button
-          type="button"
-          onClick={onGoHome}
-          className="inline-flex items-center gap-2 text-[var(--text-primary)] font-editorial text-sm font-semibold hover:text-[var(--accent-brass)] transition-colors cursor-pointer shrink-0"
-        >
-          <Scale className="w-4 h-4 text-[var(--accent-brass)]" />
-          <span>Verdicts</span>
-        </button>
+    <footer className="px-3 sm:px-6 lg:px-8 pb-8 pt-6 mt-10">
+      <div
+        className="max-w-7xl mx-auto rounded-[28px] border border-[#0A3340]/12 shadow-xl p-6 sm:p-8 lg:p-10 text-[#0A3340]"
+        style={{ background: 'linear-gradient(135deg, #FDF4F1 0%, #F1F7F8 52%, #E6F1F3 100%)' }}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] gap-8 items-start">
+          {/* 1. Brand Column */}
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="group w-full text-left bg-white rounded-[28px] p-5 shadow-md border border-[#0A3340]/10 flex items-center gap-4 cursor-pointer transition-shadow hover:shadow-lg"
+            >
+              <span className="w-12 h-12 rounded-full bg-[#0A3340] text-white flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:rotate-45">
+                <Scale className="w-6 h-6" />
+              </span>
+              <div>
+                <div className="font-editorial text-2xl font-bold tracking-tight leading-none text-[#0A3340]">
+                  Verdict <span className="text-[#C41F1F]">Desk</span>
+                </div>
+                <div className="text-xs text-[#0A3340]/70 mt-1">
+                  Court rulings from every bench
+                </div>
+              </div>
+            </button>
 
-        <div className="text-center leading-relaxed">
-          <span>&copy; {year} Verdicts · Developed by </span>
-          <a
-            href="https://kalpitevolution.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[var(--accent-brass)] font-semibold hover:underline"
-          >
-            Kalpit Evolution
-          </a>
+            <p className="text-sm text-[#0A3340]/80 leading-relaxed">
+              Plain-English court rulings, landmark judicial precedents, and constitutional analysis shared with readers worldwide.
+            </p>
+
+            <div className="flex items-center gap-2.5">
+              {SOCIAL_LINKS.map((s) => (
+                <a
+                  key={s.name}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Verdict Desk on ${s.name}`}
+                  className="w-[46px] h-[46px] rounded-[14px] bg-white border border-[#0A3340]/12 text-[#0A3340] hover:text-[#C41F1F] hover:border-[#C41F1F]/40 shadow-sm flex items-center justify-center transition-colors"
+                >
+                  {s.icon}
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. Explore Topics Column */}
+          <div className="space-y-4">
+            <h3 className="text-center font-editorial text-xl font-bold text-[#0A3340]">
+              Explore Topics
+            </h3>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+              {topicList.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => onSelectCategory?.(cat)}
+                  className="group cursor-pointer text-left text-sm font-medium text-[#0A3340]/85 hover:text-[#C41F1F] transition-all duration-200 hover:translate-x-1 inline-flex items-center justify-between gap-1 py-1"
+                >
+                  <span className="truncate">{cat}</span>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={onOpenAll || onGoHome}
+                className="col-span-2 mt-2 pt-2 border-t border-[#0A3340]/10 cursor-pointer text-center text-sm font-bold text-[#C41F1F] hover:underline inline-flex items-center justify-center gap-1"
+              >
+                <span>All stories</span>
+                <ArrowUpRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Quick Links Column */}
+          <div className="space-y-4">
+            <h3 className="font-editorial text-xl font-bold text-[#0A3340]">
+              Quick Links
+            </h3>
+            <div className="flex flex-col items-start gap-2.5">
+              {[
+                { label: 'Home', action: onGoHome },
+                { label: 'About Us', action: () => setInfoModal('about') },
+                { label: 'Contact Us', action: () => setInfoModal('contact') },
+                { label: 'Privacy Policy', action: onOpenPrivacy },
+              ].map((lnk) => (
+                <button
+                  key={lnk.label}
+                  type="button"
+                  onClick={lnk.action}
+                  className="group cursor-pointer text-sm font-medium text-[#0A3340]/85 hover:text-[#C41F1F] transition-all duration-200 hover:translate-x-1 inline-flex items-center gap-1.5 py-1"
+                >
+                  <span>{lnk.label}</span>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Reach Us Column */}
+          <div className="space-y-4">
+            <h3 className="font-editorial text-xl font-bold text-[#0A3340]">
+              Reach Us
+            </h3>
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#0A3340]/10 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#0A3340]/70">
+                COURT RULINGS IN YOUR INBOX
+              </div>
+              <form onSubmit={handleSubscribe} className="flex items-center gap-2">
+                <label htmlFor="vd-footer-email" className="sr-only">Your email</label>
+                <input
+                  id="vd-footer-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Your email"
+                  className="flex-1 min-w-0 h-10 px-4 rounded-full bg-[#F1F7F8] border border-[#0A3340]/15 text-sm text-[#0A3340] placeholder:text-[#0A3340]/50 focus:outline-none focus:border-[#C41F1F]"
+                />
+                <button
+                  type="submit"
+                  aria-label="Subscribe"
+                  className="w-10 h-10 rounded-full bg-[#C41F1F] hover:bg-[#a81818] text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+              {statusMsg && (
+                <p className="text-xs font-medium text-[#0A3340]/80">{statusMsg}</p>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap justify-center">
-          <div className="flex items-center gap-2">
+        {/* Bottom Divider Bar */}
+        <div className="mt-8 pt-5 border-t border-[#0A3340]/12 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#0A3340]/75">
+          <div>
+            &copy; {year}{' '}
             <a
-              href="https://wa.me/"
+              href="https://kalpitevolution.com/"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="WhatsApp"
-              title="WhatsApp"
-              className="w-8 h-8 rounded-full spatial-pill flex items-center justify-center text-[#25D366] hover:border-[var(--accent-brass)] transition-colors"
+              className="font-semibold text-[#C41F1F] hover:underline"
             >
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
-              </svg>
+              Kalpit Evolution
             </a>
-            <a
-              href="https://www.youtube.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="YouTube"
-              title="YouTube"
-              className="w-8 h-8 rounded-full spatial-pill flex items-center justify-center text-[#FF0000] hover:border-[var(--accent-brass)] transition-colors"
-            >
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.52 3.55 12 3.55 12 3.55s-7.52 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.86.51 9.38.51 9.38.51s7.52 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.25 3.6-6.25 3.6z" />
-              </svg>
-            </a>
-            <a
-              href="https://x.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="X (Twitter)"
-              title="X (Twitter)"
-              className="w-8 h-8 rounded-full spatial-pill flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent-brass)] transition-colors"
-            >
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M18.244 2H21.5l-7.11 8.13L22.75 22h-6.54l-5.12-6.7L5.23 22H1.97l7.6-8.69L1.5 2h6.7l4.63 6.12L18.244 2zm-1.14 18h1.8L7.23 3.9H5.3L17.104 20z" />
-              </svg>
-            </a>
-            <a
-              href="https://www.instagram.com/verdicts.ai/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Instagram"
-              title="Instagram"
-              className="w-8 h-8 rounded-full spatial-pill flex items-center justify-center text-[#E4405F] hover:border-[var(--accent-brass)] transition-colors"
-            >
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
-              </svg>
-            </a>
+            . All rights reserved.
           </div>
 
           {onOpenPrivacy && (
             <button
               type="button"
               onClick={onOpenPrivacy}
-              className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--accent-brass)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#0A3340] hover:text-[#C41F1F] cursor-pointer"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
-              <span>Privacy</span>
+              <ShieldCheck className="w-4 h-4 text-[#C41F1F]" />
+              <span>Privacy Policy</span>
             </button>
           )}
         </div>
       </div>
+
+      {infoModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setInfoModal(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-[#0A3340] max-w-lg w-full rounded-3xl p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#0A3340]/10 pb-3">
+              <h3 className="font-editorial text-2xl font-bold">
+                {infoModal === 'about' ? 'About Verdict Desk' : 'Contact Us'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInfoModal(null)}
+                className="px-3 py-1.5 rounded-xl bg-[#F1F7F8] text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="text-sm text-[#0A3340]/80 leading-relaxed">
+              {infoModal === 'about' ? (
+                <p>
+                  Verdict Desk (verdicts.in) translates landmark court rulings and constitutional decisions into plain English, developed by Kalpit Evolution.
+                </p>
+              ) : (
+                <p>
+                  Reach our editorial team at <span className="font-semibold">hello@verdicts.in</span> or via{' '}
+                  <a href="https://kalpitevolution.com/" target="_blank" rel="noopener noreferrer" className="text-[#C41F1F] font-semibold hover:underline">
+                    kalpitevolution.com
+                  </a>.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </footer>
   );
 }

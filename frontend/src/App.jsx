@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import CategoryRail from './components/CategoryRail';
@@ -6,14 +6,15 @@ import VerdictCard from './components/VerdictCard';
 import FeaturedVerdict from './components/FeaturedVerdict';
 import Timeline from './components/Timeline';
 import Footer from './components/Footer';
-import ArticleDetail from './components/ArticleDetail';
+const ArticleDetail = lazy(() => import('./components/ArticleDetail'));
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import {
   BroadsheetEmptyState,
   BroadsheetSkeleton,
 } from './components/States';
-import AdminPortal from './views/AdminPortal';
+const AdminPortal = lazy(() => import('./views/AdminPortal'));
 import AdminLoginGate from './components/AdminLoginGate';
+import ReaderLoginModal from './components/ReaderLoginModal';
 import { SAMPLE_VERDICTS, mapToRailCategory } from './data/sampleVerdicts';
 import {
   API_BASE_URL,
@@ -22,6 +23,8 @@ import {
   fetchPublishingStats,
   fetchTopics,
   logoutAdmin,
+  getReaderSession,
+  logoutReader,
   subscribeCatalogUpdates,
   trackVisit,
 } from './services/api';
@@ -77,6 +80,22 @@ export default function App() {
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [rulingsPage, setRulingsPage] = useState(1);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [reader, setReader] = useState(null);
+  const [readerLoginOpen, setReaderLoginOpen] = useState(false);
+
+  useEffect(() => {
+    getReaderSession().then(setReader).catch(() => setReader(null));
+  }, []);
+
+  const handleReaderLogin = useCallback((user) => {
+    setReader(user);
+    setReaderLoginOpen(false);
+  }, []);
+
+  const handleReaderLogout = useCallback(async () => {
+    await logoutReader();
+    setReader(null);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setShowScrollTop((window.scrollY || 0) > 360);
@@ -235,9 +254,9 @@ export default function App() {
           jurisdiction: selectedJurisdiction,
           search: debouncedSearch,
           status: 'PUBLISHED',
-          limit: 1000,
+          limit: route.view === 'rulings' ? 1000 : 80,
           offset: 0,
-          bypassCache: true,
+          bypassCache: Boolean(silent),
         });
 
         if (data.unchanged) {
@@ -404,26 +423,30 @@ export default function App() {
     if (adminPreviewArticle) {
       return (
         <div className="min-h-screen bg-[#F8F9FA] text-[#111827] py-8 px-4 sm:px-6 lg:px-8">
-          <ArticleDetail
-            slug={adminPreviewArticle.slug}
-            initialArticle={adminPreviewArticle}
-            onBack={() => setAdminPreviewArticle(null)}
-          />
+          <Suspense fallback={<BroadsheetSkeleton />}>
+            <ArticleDetail
+              slug={adminPreviewArticle.slug}
+              initialArticle={adminPreviewArticle}
+              onBack={() => setAdminPreviewArticle(null)}
+            />
+          </Suspense>
         </div>
       );
     }
 
     return (
-      <AdminPortal
-        adminSession={adminSession}
-        onLockAdmin={() => {
-          logoutAdmin();
-          setAdminSession(null);
-        }}
-        onAuthExpired={() => setAdminSession(null)}
-        onExitToUserPortal={exitAdminToHome}
-        onSelectArticle={(art) => setAdminPreviewArticle(art)}
-      />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm">Loading Admin Console…</div>}>
+        <AdminPortal
+          adminSession={adminSession}
+          onLockAdmin={() => {
+            logoutAdmin();
+            setAdminSession(null);
+          }}
+          onAuthExpired={() => setAdminSession(null)}
+          onExitToUserPortal={exitAdminToHome}
+          onSelectArticle={(art) => setAdminPreviewArticle(art)}
+        />
+      </Suspense>
     );
   }
 
@@ -531,17 +554,23 @@ export default function App() {
           handleResetFilters();
           handleGoHome();
         }}
+        reader={reader}
+        onOpenLogin={() => setReaderLoginOpen(true)}
+        onLogoutReader={handleReaderLogout}
       />
+      <ReaderLoginModal open={readerLoginOpen} onClose={() => setReaderLoginOpen(false)} onSuccess={handleReaderLogin} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {route.view === 'article' ? (
-          <ArticleDetail
-            slug={route.slug}
-            initialArticle={activeArticle}
-            onBack={handleGoHome}
-            isBookmarked={isBookmarked(route.slug)}
-            onToggleBookmark={toggleBookmark}
-          />
+          <Suspense fallback={<BroadsheetSkeleton />}>
+            <ArticleDetail
+              slug={route.slug}
+              initialArticle={activeArticle}
+              onBack={handleGoHome}
+              isBookmarked={isBookmarked(route.slug)}
+              onToggleBookmark={toggleBookmark}
+            />
+          </Suspense>
         ) : route.view === 'rulings' ? (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] pb-4">
@@ -722,6 +751,13 @@ export default function App() {
       </main>
 
       <Footer
+        categories={categories}
+        onSelectCategory={(cat) => {
+          setSelectedCategory(cat);
+          setSelectedJurisdiction('All');
+          handleOpenArchive();
+        }}
+        onOpenAll={handleOpenArchive}
         onOpenPrivacy={() => setPrivacyOpen(true)}
         onGoHome={() => {
           handleResetFilters();
