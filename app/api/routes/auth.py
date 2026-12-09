@@ -5,8 +5,11 @@ Admin Authentication routes & JWT dependency with Bearer + HTTPS cookie support.
 import hashlib
 import hmac
 import json
+import secrets
+import smtplib
 import threading
 import time
+from email.message import EmailMessage
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional, Tuple
 import jwt
@@ -16,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database.session import SessionLocal, get_db
-from app.database.models import AdminUser, SystemSetting
+from app.database.models import AdminUser, EmailLoginCode, ReaderUser, SystemSetting
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 settings = get_settings()
@@ -117,6 +120,157 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class EmailCodeRequest(BaseModel):
+    email: str
+
+
+class VerifyEmailCodeRequest(BaseModel):
+    email: str
+    code: str
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str
+
+
+def _normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def _send_login_code(email: str, code: str) -> None:
+    if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
+        raise HTTPException(status_code=503, detail="Email sign-in is not configured yet.")
+    message = EmailMessage()
+    message["Subject"] = "Your Verdict Desk sign-in code"
+    message["From"] = settings.SMTP_FROM_EMAIL
+    message["To"] = email
+    message.set_content(f"Your Verdict Desk sign-in code is {code}. It expires in 10 minutes.")
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            if settings.SMTP_USE_TLS:
+                server.starttls()
+            if settings.SMTP_USERNAME:
+                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.send_message(message)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="We could not send the sign-in email. Please try again.") from exc
+
+
+def _set_reader_session(response: Response, user: ReaderUser) -> Dict[str, str]:
+    expire = datetime.utcnow() + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
+    token = jwt.encode(
+        {"sub": user.email, "role": "READER", "user_id": user.id, "exp": expire},
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    cookie_domain = settings.COOKIE_DOMAIN if settings.APP_ENV == "production" and settings.COOKIE_DOMAIN else None
+    response.set_cookie(
+        key="verdicts_reader_session", value=token, httponly=True,
+        secure=settings.cookie_secure_flag, samesite=settings.COOKIE_SAMESITE,
+        domain=cookie_domain, max_age=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60, path="/",
+    )
+    return {"email": user.email, "name": user.name or ""}
+
+
+@router.post("/email/send-code")
+def send_email_code(req: EmailCodeRequest, db: Session = Depends(get_db)):
+    email = _normalize_email(req.email)
+    if len(email) > 320 or "@" not in email:
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    record = db.query(EmailLoginCode).filter(EmailLoginCode.email == email).first()
+    now = datetime.utcnow()
+    if record and (now - record.created_at).total_seconds() < 60:
+        raise HTTPException(status_code=429, detail="Please wait before requesting another code.")
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    digest = hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
+    _send_login_code(email, code)
+    if record:
+        record.code_hash, record.expires_at, record.attempts, record.created_at = digest, now + timedelta(minutes=10), 0, now
+    else:
+        db.add(EmailLoginCode(email=email, code_hash=digest, expires_at=now + timedelta(minutes=10), attempts=0, created_at=now))
+    db.commit()
+    return {"status": "code_sent"}
+
+
+@router.post("/email/verify-code")
+def verify_email_code(req: VerifyEmailCodeRequest, response: Response, db: Session = Depends(get_db)):
+    email = _normalize_email(req.email)
+    record = db.query(EmailLoginCode).filter(EmailLoginCode.email == email).first()
+    supplied = hashlib.sha256(f"{email}:{req.code.strip()}".encode()).hexdigest()
+    if not record or record.expires_at < datetime.utcnow() or record.attempts >= 5 or not hmac.compare_digest(record.code_hash, supplied):
+        if record and record.expires_at >= datetime.utcnow() and record.attempts < 5:
+            record.attempts += 1
+            db.commit()
+        raise HTTPException(status_code=401, detail="That code is invalid or expired.")
+    db.delete(record)
+    user = db.query(ReaderUser).filter(ReaderUser.email == email).first()
+    if not user:
+        user = ReaderUser(email=email)
+        db.add(user)
+        db.flush()
+    db.commit()
+    db.refresh(user)
+    return {"user": _set_reader_session(response, user)}
+
+
+@router.get("/google/config")
+def google_auth_config():
+    from app.config import Settings
+    live = Settings()
+    return {"client_id": live.GOOGLE_CLIENT_ID or settings.GOOGLE_CLIENT_ID or ""}
+
+
+@router.post("/google")
+def google_login(req: GoogleLoginRequest, response: Response, db: Session = Depends(get_db)):
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured yet.")
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token
+        claims = id_token.verify_oauth2_token(req.credential, google_requests.Request(), settings.GOOGLE_CLIENT_ID)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Google sign-in could not be verified.") from exc
+    email = _normalize_email(claims.get("email", ""))
+    if not email or not claims.get("email_verified") or not claims.get("sub"):
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
+    user = db.query(ReaderUser).filter(ReaderUser.email == email).first()
+    if not user:
+        user = ReaderUser(email=email, name=claims.get("name"), google_sub=claims["sub"])
+        db.add(user)
+    elif user.google_sub and user.google_sub != claims["sub"]:
+        raise HTTPException(status_code=409, detail="This email is linked to a different Google account.")
+    else:
+        user.google_sub = claims["sub"]
+        user.name = user.name or claims.get("name")
+    db.commit()
+    db.refresh(user)
+    return {"user": _set_reader_session(response, user)}
+
+
+@router.get("/reader/me")
+def reader_me(request: Request, db: Session = Depends(get_db)):
+    token = request.cookies.get("verdicts_reader_session")
+    if not token:
+        raise HTTPException(status_code=401, detail="Not signed in.")
+    try:
+        claims = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        if claims.get("role") != "READER":
+            raise jwt.InvalidTokenError()
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=401, detail="Session expired.") from exc
+    user = db.query(ReaderUser).filter(ReaderUser.id == claims.get("user_id")).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Session expired.")
+    return {"email": user.email, "name": user.name or ""}
+
+
+@router.post("/reader/logout")
+def reader_logout(response: Response):
+    cookie_domain = settings.COOKIE_DOMAIN if settings.APP_ENV == "production" and settings.COOKIE_DOMAIN else None
+    response.delete_cookie(key="verdicts_reader_session", domain=cookie_domain, path="/")
+    return {"status": "logged_out"}
+
+
 def hash_pw(pw: str) -> str:
     return hashlib.sha256(pw.encode("utf-8")).hexdigest()
 
@@ -138,6 +292,11 @@ def require_admin(
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
         )
+        if payload.get("role") not in {"SUPER_ADMIN", "ADMIN"}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administrative authentication required.",
+            )
         return payload
     except jwt.PyJWTError:
         raise HTTPException(

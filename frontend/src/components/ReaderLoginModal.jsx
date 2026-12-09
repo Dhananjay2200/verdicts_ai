@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Mail, ArrowLeft, LoaderCircle } from 'lucide-react';
-import { loginReaderWithGoogle, sendReaderLoginCode, verifyReaderLoginCode } from '../services/api';
+import { getGoogleAuthConfig, loginReaderWithGoogle, sendReaderLoginCode, verifyReaderLoginCode } from '../services/api';
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const ENV_GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 export default function ReaderLoginModal({ open, onClose, onSuccess }) {
+  const [googleClientId, setGoogleClientId] = useState(ENV_GOOGLE_CLIENT_ID);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState('email');
@@ -13,12 +14,23 @@ export default function ReaderLoginModal({ open, onClose, onSuccess }) {
   const googleButton = useRef(null);
 
   useEffect(() => {
-    if (!open || !GOOGLE_CLIENT_ID || !googleButton.current) return undefined;
+    if (!open || googleClientId) return undefined;
+    let active = true;
+    getGoogleAuthConfig()
+      .then((cfg) => {
+        if (active && cfg?.client_id) setGoogleClientId(cfg.client_id);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [open, googleClientId]);
+
+  useEffect(() => {
+    if (!open || !googleClientId || !googleButton.current) return undefined;
     let cancelled = false;
     const render = () => {
       if (cancelled || !window.google?.accounts?.id || !googleButton.current) return;
       window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: googleClientId,
         callback: async ({ credential }) => {
           setBusy(true); setError('');
           try { const result = await loginReaderWithGoogle(credential); onSuccess(result.user); }
@@ -43,7 +55,7 @@ export default function ReaderLoginModal({ open, onClose, onSuccess }) {
       script.addEventListener('load', render);
     }
     return () => { cancelled = true; };
-  }, [open, onSuccess]);
+  }, [open, googleClientId, onSuccess]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -81,10 +93,10 @@ export default function ReaderLoginModal({ open, onClose, onSuccess }) {
         </div>
 
         <div ref={googleButton} className="flex justify-center min-h-10" />
-        {!GOOGLE_CLIENT_ID && (
+        {!googleClientId && (
           <>
-            <button type="button" disabled className="w-full h-11 rounded-full border border-[var(--pill-border)] flex items-center justify-center gap-2 text-sm opacity-60 cursor-not-allowed" title="Google sign-in needs VITE_GOOGLE_CLIENT_ID"><GoogleMark /> Continue with Google</button>
-            <p className="mt-2 text-center text-[11px] text-[var(--text-muted)]">Google sign-in needs a client ID in <code>frontend/.env.local</code>.</p>
+            <button type="button" disabled className="w-full h-11 rounded-full border border-[var(--pill-border)] flex items-center justify-center gap-2 text-sm opacity-60 cursor-not-allowed" title="Google sign-in needs GOOGLE_CLIENT_ID"><GoogleMark /> Continue with Google</button>
+            <p className="mt-2 text-center text-[11px] text-[var(--text-muted)]">Set <code>GOOGLE_CLIENT_ID</code> in <code>.env</code> to enable Google sign-in.</p>
           </>
         )}
 

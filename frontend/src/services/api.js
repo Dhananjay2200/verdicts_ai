@@ -323,6 +323,11 @@ export async function verifyReaderLoginCode(email, code) {
   return res.data;
 }
 
+export async function getGoogleAuthConfig() {
+  const res = await requestJson('/api/v1/auth/google/config', { cache: 'no-store' });
+  return res.data;
+}
+
 export async function loginReaderWithGoogle(credential) {
   const res = await requestJson('/api/v1/auth/google', {
     method: 'POST', credentials: 'include', cache: 'no-store', body: JSON.stringify({ credential }),
