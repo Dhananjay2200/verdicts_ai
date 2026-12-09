@@ -754,9 +754,9 @@ export default function App() {
         onSelectCategory={(cat) => {
           setRailCategory(cat);
           setSelectedJurisdiction('All Jurisdictions');
-          handleOpenArchive();
+          handleOpenRulingsArchive();
         }}
-        onOpenAll={handleOpenArchive}
+        onOpenAll={handleOpenRulingsArchive}
         onOpenPrivacy={() => setPrivacyOpen(true)}
         onGoHome={() => {
           handleResetFilters();
