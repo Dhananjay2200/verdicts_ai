@@ -281,6 +281,24 @@ export async function getAuthLockoutStatus() {
   return res.data;
 }
 
+const VERDICTS_ADMIN_SESSION_KEY = 'verdicts_admin_session_cache';
+const ADMIN_SESSION_TTL_MS = 15 * 24 * 60 * 60 * 1000;
+
+export function getStoredAdminSession() {
+  try {
+    const raw = localStorage.getItem(VERDICTS_ADMIN_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.loginAt && Date.now() - Number(parsed.loginAt) < ADMIN_SESSION_TTL_MS) {
+      return parsed;
+    }
+    localStorage.removeItem(VERDICTS_ADMIN_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 /**
  * Authenticates administrator credentials via POST /api/v1/auth/login.
  */
@@ -291,6 +309,16 @@ export async function loginAdmin(username, password) {
     cache: 'no-store',
     body: JSON.stringify({ username, password }),
   });
+  try {
+    if (res.data) {
+      localStorage.setItem(
+        VERDICTS_ADMIN_SESSION_KEY,
+        JSON.stringify({ ...res.data, loginAt: Date.now() })
+      );
+    }
+  } catch {
+    // ignore
+  }
   return res.data;
 }
 
@@ -298,6 +326,11 @@ export async function loginAdmin(username, password) {
  * Clears any server-side admin session cookie via POST /api/v1/auth/logout.
  */
 export async function logoutAdmin() {
+  try {
+    localStorage.removeItem(VERDICTS_ADMIN_SESSION_KEY);
+  } catch {
+    // ignore
+  }
   try {
     await requestJson('/api/v1/auth/logout', {
       method: 'POST',

@@ -23,6 +23,7 @@ import {
   fetchPublishingStats,
   fetchTopics,
   logoutAdmin,
+  getStoredAdminSession,
   getReaderSession,
   logoutReader,
   subscribeCatalogUpdates,
@@ -121,8 +122,8 @@ export default function App() {
   const [activeArticle, setActiveArticle] = useState(null);
   // Preview article when inspecting from AdminPortal
   const [adminPreviewArticle, setAdminPreviewArticle] = useState(null);
-  // Ephemeral Admin session (never persisted; always requires login on every /admin visit)
-  const [adminSession, setAdminSession] = useState(null);
+  // Admin authentication session (persisted for 15 days; cleared on Logout or 15-day expiry)
+  const [adminSession, setAdminSession] = useState(() => getStoredAdminSession());
   // Newly published notice banner (auto-dismissed)
   const [liveUpdateBanner, setLiveUpdateBanner] = useState(null);
   const [privacyOpen, setPrivacyOpen] = useState(
@@ -211,10 +212,9 @@ export default function App() {
     };
   }, []);
 
-  // Clear admin session whenever navigating outside /admin so re-entry always prompts for login
+  // Clear admin article preview when navigating outside /admin
   useEffect(() => {
     if (route.view !== 'admin') {
-      setAdminSession(null);
       setAdminPreviewArticle(null);
     }
   }, [route.view]);
@@ -461,11 +461,9 @@ export default function App() {
     });
   }, [articles, railCategory, selectedJurisdiction, debouncedSearch]);
 
-  // Hidden /admin route (always prompts for username & password on every visit)
+  // /admin route (persists session for 15 days across reloads until Logout or expiry)
   if (route.view === 'admin') {
     const exitAdminToHome = () => {
-      logoutAdmin();
-      setAdminSession(null);
       setAdminPreviewArticle(null);
       navigateTo('/', { view: 'home', slug: null });
     };
@@ -501,7 +499,10 @@ export default function App() {
             logoutAdmin();
             setAdminSession(null);
           }}
-          onAuthExpired={() => setAdminSession(null)}
+          onAuthExpired={() => {
+            logoutAdmin();
+            setAdminSession(null);
+          }}
           onExitToUserPortal={exitAdminToHome}
           onSelectArticle={(art) => setAdminPreviewArticle(art)}
         />

@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str = "verdictsadmin123"
     JWT_SECRET_KEY: str = "verdicts-ai-super-secret-judicial-jwt-key-2026"
     JWT_ALGORITHM: str = "HS256"
-    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 15
     COOKIE_DOMAIN: str = ".verdicts.in"
     COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
     COOKIE_SECURE: Optional[bool] = None
