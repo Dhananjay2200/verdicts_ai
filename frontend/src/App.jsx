@@ -751,10 +751,9 @@ export default function App() {
       </main>
 
       <Footer
-        categories={categories}
         onSelectCategory={(cat) => {
-          setSelectedCategory(cat);
-          setSelectedJurisdiction('All');
+          setRailCategory(cat);
+          setSelectedJurisdiction('All Jurisdictions');
           handleOpenArchive();
         }}
         onOpenAll={handleOpenArchive}
