@@ -9,6 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
+from sqlalchemy.orm import defer
 from app.database.session import SessionLocal
 from app.database.models import VerdictArticle, QualityAudit
 from app.services.cache_service import cache_service
@@ -83,6 +84,7 @@ async def get_articles(
     year: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     status: Optional[str] = Query("PUBLISHED"),
+    include_content: bool = Query(False),
     limit: int = Query(20, le=1000),
     offset: int = Query(0, ge=0),
 ):
@@ -90,6 +92,7 @@ async def get_articles(
     Combines multi-way filters (Jurisdiction, Category, Year, Type, Search) with pagination.
     Serves repeated requests directly from RAM with single-flight protection & ETag 304.
     """
+    omit_content = (not include_content) and (status != "ALL")
     cache_key = _build_articles_cache_key(
         category=category,
         jurisdiction=jurisdiction,
@@ -99,7 +102,7 @@ async def get_articles(
         status=status,
         limit=limit,
         offset=offset,
-    )
+    ) + (":slim" if omit_content else ":full")
 
     accept_enc = request.headers.get("accept-encoding", "")
     payload_bytes, etag, is_gzip = cache_service.get_response_bytes(cache_key, accept_enc)
@@ -108,6 +111,8 @@ async def get_articles(
             db = SessionLocal()
             try:
                 query = db.query(VerdictArticle)
+                if omit_content:
+                    query = query.options(defer(VerdictArticle.content))
 
                 if status and status != "ALL":
                     query = query.filter(VerdictArticle.status == status)
@@ -140,7 +145,7 @@ async def get_articles(
                     "total": total,
                     "limit": limit,
                     "offset": offset,
-                    "articles": articles,
+                    "articles": jsonable_encoder(articles, exclude={"content"}) if omit_content else articles,
                 })
             finally:
                 db.close()

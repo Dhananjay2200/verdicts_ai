@@ -115,6 +115,29 @@ class AdminUser(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class ReaderUser(Base):
+    """Public reader accounts created through verified email or Google sign-in."""
+    __tablename__ = "reader_users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(320), unique=True, nullable=False, index=True)
+    name = Column(String(200), nullable=True)
+    google_sub = Column(String(255), unique=True, nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class EmailLoginCode(Base):
+    """Short-lived hashed email login codes."""
+    __tablename__ = "email_login_codes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(320), unique=True, nullable=False, index=True)
+    code_hash = Column(String(64), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    attempts = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class SystemSetting(Base):
     """Key-value persistent system settings."""
     __tablename__ = "system_settings"
