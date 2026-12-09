@@ -17,6 +17,9 @@ export default function Navbar({
   onSelectLegalNews,
   activeCategory = 'All',
   onSelectCategory,
+  reader = null,
+  onOpenLogin,
+  onLogoutReader,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -125,6 +128,12 @@ export default function Navbar({
               </button>
             )}
 
+            {reader ? (
+              <button type="button" onClick={onLogoutReader} title={reader.email} className="px-3.5 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--accent-brass)] cursor-pointer">{reader.name || reader.email.split('@')[0]}</button>
+            ) : onOpenLogin && (
+              <button type="button" onClick={onOpenLogin} className="px-4 py-2 rounded-full bg-[var(--accent-brass)] text-[#0E1730] text-xs font-semibold hover:brightness-105 transition cursor-pointer">Sign in</button>
+            )}
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -137,6 +146,11 @@ export default function Navbar({
 
           {/* Mobile Controls -> triggers Glass Bottom Sheet */}
           <div className="flex md:hidden items-center gap-2">
+            {reader ? (
+              <button type="button" onClick={onLogoutReader} aria-label="Sign out" className="px-3 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--accent-brass)]">{reader.name || reader.email.split('@')[0]}</button>
+            ) : onOpenLogin && (
+              <button type="button" onClick={() => { setSheetOpen(false); onOpenLogin(); }} className="px-3.5 py-2 rounded-full bg-[var(--accent-brass)] text-[#0E1730] text-xs font-semibold">Sign in</button>
+            )}
             <button
               type="button"
               onClick={onToggleTheme}

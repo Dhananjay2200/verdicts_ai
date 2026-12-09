@@ -309,6 +309,42 @@ export async function logoutAdmin() {
   }
 }
 
+export async function sendReaderLoginCode(email) {
+  const res = await requestJson('/api/v1/auth/email/send-code', {
+    method: 'POST', cache: 'no-store', body: JSON.stringify({ email }),
+  });
+  return res.data;
+}
+
+export async function verifyReaderLoginCode(email, code) {
+  const res = await requestJson('/api/v1/auth/email/verify-code', {
+    method: 'POST', credentials: 'include', cache: 'no-store', body: JSON.stringify({ email, code }),
+  });
+  return res.data;
+}
+
+export async function loginReaderWithGoogle(credential) {
+  const res = await requestJson('/api/v1/auth/google', {
+    method: 'POST', credentials: 'include', cache: 'no-store', body: JSON.stringify({ credential }),
+  });
+  return res.data;
+}
+
+export async function getReaderSession() {
+  const res = await requestJson('/api/v1/auth/reader/me', {
+    credentials: 'include', cache: 'no-store',
+  });
+  return res.data;
+}
+
+export async function logoutReader() {
+  try {
+    await requestJson('/api/v1/auth/reader/logout', {
+      method: 'POST', credentials: 'include', cache: 'no-store',
+    });
+  } catch {}
+}
+
 const SYNC_CHANNEL_NAME = 'verdicts_live_sync';
 const SYNC_STORAGE_KEY = 'verdicts_live_sync_ping';
 
