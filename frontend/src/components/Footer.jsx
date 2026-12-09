@@ -58,7 +58,7 @@ export default function Footer({
 }) {
   const [email, setEmail] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
-  const [infoModal, setInfoModal] = useState(null); // 'about' | 'contact' | null
+  const [infoModal, setInfoModal] = useState(null);
   const year = new Date().getFullYear();
   const topicList = (categories.length > 0 ? categories : DEFAULT_TOPICS).slice(0, 8);
 
@@ -71,32 +71,29 @@ export default function Footer({
 
   return (
     <footer className="px-3 sm:px-6 lg:px-8 pb-8 pt-6 mt-10">
-      <div
-        className="max-w-7xl mx-auto rounded-[28px] border border-[#0A3340]/12 shadow-xl p-6 sm:p-8 lg:p-10 text-[#0A3340]"
-        style={{ background: 'linear-gradient(135deg, #FDF4F1 0%, #F1F7F8 52%, #E6F1F3 100%)' }}
-      >
+      <div className="max-w-7xl mx-auto spatial-glass rounded-[28px] p-6 sm:p-8 lg:p-10 text-[var(--text-primary)]">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] gap-8 items-start">
           {/* 1. Brand Column */}
           <div className="space-y-4">
             <button
               type="button"
               onClick={onGoHome}
-              className="group w-full text-left bg-white rounded-[28px] p-5 shadow-md border border-[#0A3340]/10 flex items-center gap-4 cursor-pointer transition-shadow hover:shadow-lg"
+              className="group w-full text-left spatial-pill rounded-[28px] p-5 flex items-center gap-4 cursor-pointer transition-colors hover:border-[var(--accent-brass)]"
             >
-              <span className="w-12 h-12 rounded-full bg-[#0A3340] text-white flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:rotate-45">
+              <span className="w-12 h-12 rounded-full bg-[var(--accent-brass)] text-[#0B0E14] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:rotate-45 shadow-md">
                 <Scale className="w-6 h-6" />
               </span>
               <div>
-                <div className="font-editorial text-2xl font-bold tracking-tight leading-none text-[#0A3340]">
-                  Verdict <span className="text-[#C41F1F]">Desk</span>
+                <div className="font-editorial text-2xl font-bold tracking-tight leading-none text-[var(--text-primary)]">
+                  Verdict <span className="text-[var(--accent-brass)]">Desk</span>
                 </div>
-                <div className="text-xs text-[#0A3340]/70 mt-1">
+                <div className="text-xs text-[var(--text-muted)] mt-1">
                   Court rulings from every bench
                 </div>
               </div>
             </button>
 
-            <p className="text-sm text-[#0A3340]/80 leading-relaxed">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               Plain-English court rulings, landmark judicial precedents, and constitutional analysis shared with readers worldwide.
             </p>
 
@@ -108,7 +105,7 @@ export default function Footer({
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Verdict Desk on ${s.name}`}
-                  className="w-[46px] h-[46px] rounded-[14px] bg-white border border-[#0A3340]/12 text-[#0A3340] hover:text-[#C41F1F] hover:border-[#C41F1F]/40 shadow-sm flex items-center justify-center transition-colors"
+                  className="w-[46px] h-[46px] rounded-[14px] spatial-pill text-[var(--text-secondary)] hover:text-[var(--accent-brass)] hover:border-[var(--accent-brass)] flex items-center justify-center transition-colors"
                 >
                   {s.icon}
                 </a>
@@ -118,7 +115,7 @@ export default function Footer({
 
           {/* 2. Explore Topics Column */}
           <div className="space-y-4">
-            <h3 className="text-center font-editorial text-xl font-bold text-[#0A3340]">
+            <h3 className="text-center font-editorial text-xl font-bold text-[var(--text-primary)]">
               Explore Topics
             </h3>
             <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
@@ -127,7 +124,7 @@ export default function Footer({
                   key={cat}
                   type="button"
                   onClick={() => onSelectCategory?.(cat)}
-                  className="group cursor-pointer text-left text-sm font-medium text-[#0A3340]/85 hover:text-[#C41F1F] transition-all duration-200 hover:translate-x-1 inline-flex items-center justify-between gap-1 py-1"
+                  className="group cursor-pointer text-left text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-brass)] transition-all duration-200 hover:translate-x-1 inline-flex items-center justify-between gap-1 py-1"
                 >
                   <span className="truncate">{cat}</span>
                   <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0" />
@@ -136,7 +133,7 @@ export default function Footer({
               <button
                 type="button"
                 onClick={onOpenAll || onGoHome}
-                className="col-span-2 mt-2 pt-2 border-t border-[#0A3340]/10 cursor-pointer text-center text-sm font-bold text-[#C41F1F] hover:underline inline-flex items-center justify-center gap-1"
+                className="col-span-2 mt-2 pt-2 border-t border-[var(--divider)] cursor-pointer text-center text-sm font-bold text-[var(--accent-brass)] hover:underline inline-flex items-center justify-center gap-1"
               >
                 <span>All stories</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -146,7 +143,7 @@ export default function Footer({
 
           {/* 3. Quick Links Column */}
           <div className="space-y-4">
-            <h3 className="font-editorial text-xl font-bold text-[#0A3340]">
+            <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
               Quick Links
             </h3>
             <div className="flex flex-col items-start gap-2.5">
@@ -160,7 +157,7 @@ export default function Footer({
                   key={lnk.label}
                   type="button"
                   onClick={lnk.action}
-                  className="group cursor-pointer text-sm font-medium text-[#0A3340]/85 hover:text-[#C41F1F] transition-all duration-200 hover:translate-x-1 inline-flex items-center gap-1.5 py-1"
+                  className="group cursor-pointer text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-brass)] transition-all duration-200 hover:translate-x-1 inline-flex items-center gap-1.5 py-1"
                 >
                   <span>{lnk.label}</span>
                   <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
@@ -171,11 +168,11 @@ export default function Footer({
 
           {/* 4. Reach Us Column */}
           <div className="space-y-4">
-            <h3 className="font-editorial text-xl font-bold text-[#0A3340]">
+            <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
               Reach Us
             </h3>
-            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#0A3340]/10 space-y-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#0A3340]/70">
+            <div className="spatial-pill rounded-2xl p-4 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 COURT RULINGS IN YOUR INBOX
               </div>
               <form onSubmit={handleSubscribe} className="flex items-center gap-2">
@@ -187,32 +184,32 @@ export default function Footer({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Your email"
-                  className="flex-1 min-w-0 h-10 px-4 rounded-full bg-[#F1F7F8] border border-[#0A3340]/15 text-sm text-[#0A3340] placeholder:text-[#0A3340]/50 focus:outline-none focus:border-[#C41F1F]"
+                  className="flex-1 min-w-0 h-10 px-4 rounded-full bg-black/15 border border-[var(--glass-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-brass)]"
                 />
                 <button
                   type="submit"
                   aria-label="Subscribe"
-                  className="w-10 h-10 rounded-full bg-[#C41F1F] hover:bg-[#a81818] text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                  className="w-10 h-10 rounded-full bg-[var(--accent-brass)] hover:opacity-90 text-[#0B0E14] flex items-center justify-center shrink-0 cursor-pointer transition-opacity"
                 >
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
               {statusMsg && (
-                <p className="text-xs font-medium text-[#0A3340]/80">{statusMsg}</p>
+                <p className="text-xs font-medium text-[var(--accent-brass)]">{statusMsg}</p>
               )}
             </div>
           </div>
         </div>
 
         {/* Bottom Divider Bar */}
-        <div className="mt-8 pt-5 border-t border-[#0A3340]/12 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#0A3340]/75">
+        <div className="mt-8 pt-5 border-t border-[var(--divider)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
           <div>
             &copy; {year}{' '}
             <a
               href="https://kalpitevolution.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[#C41F1F] hover:underline"
+              className="font-semibold text-[var(--accent-brass)] hover:underline"
             >
               Kalpit Evolution
             </a>
@@ -223,9 +220,9 @@ export default function Footer({
             <button
               type="button"
               onClick={onOpenPrivacy}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#0A3340] hover:text-[#C41F1F] cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-brass)] cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4 text-[#C41F1F]" />
+              <ShieldCheck className="w-4 h-4 text-[var(--accent-brass)]" />
               <span>Privacy Policy</span>
             </button>
           )}
@@ -241,21 +238,21 @@ export default function Footer({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white text-[#0A3340] max-w-lg w-full rounded-3xl p-6 shadow-2xl space-y-4"
+            className="spatial-glass-elevated text-[var(--text-primary)] max-w-lg w-full rounded-3xl p-6 shadow-2xl space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-[#0A3340]/10 pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--divider)] pb-3">
               <h3 className="font-editorial text-2xl font-bold">
                 {infoModal === 'about' ? 'About Verdict Desk' : 'Contact Us'}
               </h3>
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="px-3 py-1.5 rounded-xl bg-[#F1F7F8] text-xs font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl spatial-pill text-xs font-bold cursor-pointer"
               >
                 Close
               </button>
             </div>
-            <div className="text-sm text-[#0A3340]/80 leading-relaxed">
+            <div className="text-sm text-[var(--text-secondary)] leading-relaxed">
               {infoModal === 'about' ? (
                 <p>
                   Verdict Desk (verdicts.in) translates landmark court rulings and constitutional decisions into plain English, developed by Kalpit Evolution.
@@ -263,7 +260,7 @@ export default function Footer({
               ) : (
                 <p>
                   Reach our editorial team at <span className="font-semibold">hello@verdicts.in</span> or via{' '}
-                  <a href="https://kalpitevolution.com/" target="_blank" rel="noopener noreferrer" className="text-[#C41F1F] font-semibold hover:underline">
+                  <a href="https://kalpitevolution.com/" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-brass)] font-semibold hover:underline">
                     kalpitevolution.com
                   </a>.
                 </p>
