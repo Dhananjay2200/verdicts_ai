@@ -132,7 +132,7 @@ export default function PipelinePage({ automationStatus, onToggleAutopilot, onTr
 
       {tab === 'schedule' && (
         <div className="vd-card p-5 text-xs space-y-2">
-          <p className="font-bold text-sm">Cadence: Every ~7 min (200+/day target)</p>
+          <p className="font-bold text-sm">Cadence: Every ~5 min (200+/day target)</p>
           <p className="text-[var(--text-muted)]">
             Status: {isRunning ? 'Running' : 'Paused'} · Next slot: {automationStatus?.seconds_until_next_run ? `${automationStatus.seconds_until_next_run}s` : 'Active'}
           </p>
