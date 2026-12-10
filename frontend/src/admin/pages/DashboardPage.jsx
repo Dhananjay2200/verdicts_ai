@@ -33,7 +33,7 @@ export default function DashboardPage({ articles = [], trafficData = null, autom
   const readyBuffer = articles.filter((a) => a.status === 'READY').length;
   const totalPublished = articles.filter((a) => a.status === 'PUBLISHED').length;
   const passRate = articles.length ? Math.round(((totalPublished + readyBuffer) / articles.length) * 100) : 88;
-  const visitorsToday = trafficData?.summary?.total_visits ?? 0;
+  const visitorsToday = trafficData?.summary?.total_visits ?? trafficData?.total_visits ?? 0;
   const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 160;
 
   const kpis = [
@@ -48,7 +48,11 @@ export default function DashboardPage({ articles = [], trafficData = null, autom
   ];
 
   const sourcesDonut = useMemo(() => {
-    const src = Array.isArray(trafficData?.by_source) ? trafficData.by_source : [];
+    const src = Array.isArray(trafficData?.by_source)
+      ? trafficData.by_source
+      : Array.isArray(trafficData?.sources)
+        ? trafficData.sources
+        : [];
     if (src.length > 0) return src.slice(0, 5).map((s) => ({ name: s.source_name || 'Direct', value: s.count || 1 }));
     return [
       { name: 'Google Search', value: 45 },
