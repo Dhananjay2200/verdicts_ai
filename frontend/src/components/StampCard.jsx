@@ -32,11 +32,11 @@ export default function StampCard({
 
   return (
     <div className="relative flex items-center justify-center perspective-[1100px] py-4">
-      {/* Subtle brass spotlight aura behind the stamp */}
+      {/* Subtle gold spotlight aura behind the stamp */}
       <div
         aria-hidden="true"
-        className="absolute w-64 h-64 rounded-full blur-3xl opacity-35 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(229,72,77,0.35), rgba(217,168,69,0.22), transparent 70%)' }}
+        className="absolute w-64 h-64 rounded-full blur-3xl opacity-30 pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(201,162,39,0.35), rgba(20,33,61,0.18), transparent 70%)' }}
       />
 
       <motion.div

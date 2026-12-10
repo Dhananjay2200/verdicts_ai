@@ -40,7 +40,7 @@ export default function ReaderLoginModal({ open, onClose, onSuccess }) {
       });
       googleButton.current.replaceChildren();
       window.google.accounts.id.renderButton(googleButton.current, {
-        theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 340,
+        theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: 340,
       });
     };
     if (window.google?.accounts?.id) render();
@@ -81,21 +81,21 @@ export default function ReaderLoginModal({ open, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="reader-login-title" className="w-full max-w-md spatial-glass-elevated rounded-[28px] border border-[var(--glass-border)] p-6 sm:p-8 shadow-2xl">
-        <div className="flex justify-between items-start mb-6">
+    <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="reader-login-title" className="w-full max-w-md vd-card p-6 sm:p-8 shadow-2xl">
+        <div className="flex justify-between items-start mb-6 pb-3 border-b-2 border-[#C9A227]">
           <div>
-            <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--accent-brass)]">Verdict Desk</span>
-            <h2 id="reader-login-title" className="font-editorial text-3xl font-semibold mt-1">Sign in</h2>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">Save rulings and join the conversation.</p>
+            <span className="vd-label-sc">Verdicts</span>
+            <h2 id="reader-login-title" className="font-editorial text-2xl font-bold mt-1 text-[var(--text-primary)]">Sign in</h2>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">Save rulings and join the discussion.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close sign in" className="w-9 h-9 rounded-full spatial-pill flex items-center justify-center"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Close sign in" className="w-9 h-9 rounded-[8px] spatial-pill flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
 
         <div ref={googleButton} className="flex justify-center min-h-10" />
         {!googleClientId && (
           <>
-            <button type="button" disabled className="w-full h-11 rounded-full border border-[var(--pill-border)] flex items-center justify-center gap-2 text-sm opacity-60 cursor-not-allowed" title="Google sign-in needs GOOGLE_CLIENT_ID"><GoogleMark /> Continue with Google</button>
+            <button type="button" disabled className="w-full h-11 rounded-[8px] border border-[var(--pill-border)] flex items-center justify-center gap-2 text-sm opacity-60 cursor-not-allowed" title="Google sign-in needs GOOGLE_CLIENT_ID"><GoogleMark /> Continue with Google</button>
             <p className="mt-2 text-center text-[11px] text-[var(--text-muted)]">Set <code>GOOGLE_CLIENT_ID</code> in <code>.env</code> to enable Google sign-in.</p>
           </>
         )}
@@ -105,19 +105,19 @@ export default function ReaderLoginModal({ open, onClose, onSuccess }) {
         {step === 'email' ? (
           <form onSubmit={sendCode} className="space-y-3">
             <label htmlFor="reader-email" className="block text-xs font-semibold text-[var(--text-secondary)]">Email address</label>
-            <div className="flex items-center gap-2 px-3.5 rounded-2xl border border-[var(--pill-border)] bg-[var(--input-bg)]"><Mail className="w-4 h-4 text-[var(--accent-brass)]" /><input id="reader-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full h-12 bg-transparent text-sm text-[var(--text-primary)] outline-none" /></div>
-            <button disabled={busy} className="w-full h-11 rounded-full bg-[var(--accent-brass)] text-[#0E1730] font-semibold text-sm flex justify-center items-center gap-2 disabled:opacity-60">{busy && <LoaderCircle className="w-4 h-4 animate-spin" />} Send sign-in code</button>
+            <div className="flex items-center gap-2 px-3.5 rounded-[8px] border border-[var(--pill-border)] bg-[var(--input-bg)]"><Mail className="w-4 h-4 text-[#C9A227]" /><input id="reader-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full h-11 bg-transparent text-sm text-[var(--text-primary)] outline-none" /></div>
+            <button disabled={busy} className="w-full h-11 rounded-[8px] bg-[#14213D] text-[#FBF8F1] font-semibold text-sm flex justify-center items-center gap-2 disabled:opacity-60 cursor-pointer">{busy && <LoaderCircle className="w-4 h-4 animate-spin" />} Send sign-in code</button>
           </form>
         ) : (
           <form onSubmit={verifyCode} className="space-y-3">
-            <button type="button" onClick={() => { setStep('email'); setError(''); }} className="text-xs text-[var(--text-secondary)] inline-flex items-center gap-1 hover:text-[var(--accent-brass)]"><ArrowLeft className="w-3 h-3" /> Change email</button>
+            <button type="button" onClick={() => { setStep('email'); setError(''); }} className="text-xs text-[var(--text-secondary)] inline-flex items-center gap-1 hover:text-[#C9A227] cursor-pointer"><ArrowLeft className="w-3 h-3" /> Change email</button>
             <p className="text-xs text-[var(--text-secondary)]">Enter the six-digit code sent to <strong>{email}</strong>.</p>
-            <input aria-label="Email sign-in code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="w-full h-12 px-4 rounded-2xl border border-[var(--pill-border)] bg-[var(--input-bg)] text-center text-xl tracking-[0.4em] text-[var(--text-primary)] outline-none" />
-            <button disabled={busy} className="w-full h-11 rounded-full bg-[var(--accent-brass)] text-[#0E1730] font-semibold text-sm flex justify-center items-center gap-2 disabled:opacity-60">{busy && <LoaderCircle className="w-4 h-4 animate-spin" />} Verify and sign in</button>
+            <input aria-label="Email sign-in code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="w-full h-12 px-4 rounded-[8px] border border-[var(--pill-border)] bg-[var(--input-bg)] text-center text-xl tracking-[0.4em] text-[var(--text-primary)] outline-none tabular-nums" />
+            <button disabled={busy} className="w-full h-11 rounded-[8px] bg-[#14213D] text-[#FBF8F1] font-semibold text-sm flex justify-center items-center gap-2 disabled:opacity-60 cursor-pointer">{busy && <LoaderCircle className="w-4 h-4 animate-spin" />} Verify and sign in</button>
           </form>
         )}
-        {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
-        <p className="mt-5 text-center text-[10px] leading-relaxed text-[var(--text-muted)]">By continuing, you agree to use Verdict Desk responsibly.</p>
+        {error && <p role="alert" className="mt-3 text-sm text-[#7A1F2B] dark:text-rose-400">{error}</p>}
+        <p className="mt-5 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">General legal information, not legal advice.</p>
       </section>
     </div>
   );

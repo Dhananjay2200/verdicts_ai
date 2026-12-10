@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Scale, Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper } from 'lucide-react';
+import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
 export default function Navbar({
-  theme = 'dark',
+  theme = 'light',
   onToggleTheme,
   selectedJurisdiction = 'All Jurisdictions',
   onJurisdictionChange,
@@ -43,60 +43,57 @@ export default function Navbar({
     ...jurisdictions.filter((j) => j && j !== 'All Jurisdictions'),
   ];
 
+  const isDark = theme === 'dark';
+
   return (
     <>
-      <header className="sticky top-3 z-40 px-3 sm:px-6 lg:px-8 pt-1 pointer-events-none">
+      <header className="sticky top-2.5 z-40 px-3 sm:px-6 lg:px-8 pt-1 pointer-events-none">
         <div
-          className={`pointer-events-auto mx-auto spatial-glass rounded-full transition-all duration-300 flex items-center justify-between gap-3 ${
+          className={`pointer-events-auto mx-auto vd-navbar-glass rounded-[8px] transition-all duration-300 flex items-center justify-between gap-3 ${
             scrolled
-              ? 'max-w-4xl px-4 sm:px-5 h-13 shadow-2xl'
-              : 'max-w-7xl px-5 sm:px-7 h-16'
+              ? 'max-w-5xl px-4 sm:px-5 h-13'
+              : 'max-w-7xl px-4 sm:px-6 h-16'
           }`}
         >
-          {/* Brand */}
+          {/* Brand Logo (never stretched, recoloured, or shadowed) */}
           <button
             type="button"
             onClick={onGoHome}
-            className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0"
+            className="flex items-center gap-3 text-left cursor-pointer shrink-0 min-h-[44px]"
+            aria-label="Verdicts Home"
           >
-            <span
-              className={`rounded-full bg-[var(--accent-brass)]/15 border border-[var(--accent-brass)]/40 text-[var(--accent-brass)] flex items-center justify-center transition-all ${
-                scrolled ? 'w-8 h-8' : 'w-9 h-9'
-              }`}
-            >
-              <Scale className="w-4 h-4" />
-            </span>
-            <div>
-              <span className="font-editorial text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-primary)] block leading-none">
-                Verdict Desk
+            <img
+              src={isDark ? '/brand/logo-dark-transparent.svg' : '/brand/logo-light.svg'}
+              alt="Verdicts"
+              className="h-[30px] sm:h-[36px] w-auto object-contain"
+            />
+            {!scrolled && totalCount > 0 && (
+              <span className="hidden lg:inline-block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)] border-l border-[var(--divider)] pl-3 tabular-nums">
+                {totalCount} Rulings
               </span>
-              {!scrolled && (
-                <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-muted)] hidden sm:block mt-0.5">
-                  Plain-English Rulings{totalCount > 0 ? ` · ${totalCount}` : ''}
-                </span>
-              )}
-            </div>
+            )}
           </button>
 
           {/* Desktop Controls */}
-          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-2.5">
+          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-2">
             {onSelectLegalNews && (
               <button
                 type="button"
                 onClick={onSelectLegalNews}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer border-b-2 ${
                   isLegalNewsActive
-                    ? 'bg-[var(--accent-brass)] text-[#0E1730] font-semibold'
-                    : 'spatial-pill text-[var(--text-primary)] hover:border-[var(--accent-brass)]'
+                    ? 'border-[#C9A227] text-[var(--text-primary)] bg-[#C9A227]/12'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Newspaper className={`w-3.5 h-3.5 ${isLegalNewsActive ? 'text-[#0E1730]' : 'text-[var(--accent-brass)]'}`} />
+                <Newspaper className="w-3.5 h-3.5 text-[#C9A227]" />
                 <span>Legal News</span>
               </button>
             )}
+
             {onJurisdictionChange && (
-              <div className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full spatial-pill text-xs">
-                <Globe2 className="w-3.5 h-3.5 text-[var(--accent-brass)] shrink-0" />
+              <div className="relative flex items-center gap-1.5 px-3 min-h-[40px] rounded-[8px] spatial-pill text-xs">
+                <Globe2 className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />
                 <select
                   aria-label="Filter by jurisdiction"
                   value={selectedJurisdiction}
@@ -104,7 +101,11 @@ export default function Navbar({
                   className="bg-transparent text-[var(--text-primary)] font-medium focus:outline-none cursor-pointer max-w-[155px] truncate"
                 >
                   {jurisdictionOptions.map((j) => (
-                    <option key={j} value={j} className="bg-[#0E1730] text-[#F3EFE6]">
+                    <option
+                      key={j}
+                      value={j}
+                      className={isDark ? 'bg-[#14213D] text-[#FBF8F1]' : 'bg-[#FFFFFF] text-[#14213D]'}
+                    >
                       {j}
                     </option>
                   ))}
@@ -116,54 +117,92 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={onOpenBookmarks}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full spatial-pill text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-brass)] transition-colors cursor-pointer"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-[8px] spatial-pill text-xs font-medium text-[var(--text-primary)] hover:border-[#C9A227] transition-colors cursor-pointer"
               >
-                <Bookmark className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+                <Bookmark className="w-3.5 h-3.5 text-[#C9A227]" />
                 <span>Saved</span>
                 {bookmarkCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[var(--accent-brass)] text-[#0E1730] text-[10px] font-bold leading-none">
+                  <span className="px-1.5 py-0.5 rounded-[4px] bg-[#C9A227] text-[#14213D] text-[10px] font-bold leading-none tabular-nums">
                     {bookmarkCount}
                   </span>
                 )}
               </button>
             )}
 
-            {reader ? (
-              <button type="button" onClick={onLogoutReader} title={reader.email} className="px-3.5 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--accent-brass)] cursor-pointer">{reader.name || reader.email.split('@')[0]}</button>
-            ) : onOpenLogin && (
-              <button type="button" onClick={onOpenLogin} className="px-4 py-2 rounded-full bg-[var(--accent-brass)] text-[#0E1730] text-xs font-semibold hover:brightness-105 transition cursor-pointer">Sign in</button>
+            {reader && (reader.name || reader.email) ? (
+              <button
+                type="button"
+                onClick={onLogoutReader}
+                title={`Signed in as ${reader.email || reader.name} (click to sign out)`}
+                className="min-h-[40px] px-3.5 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)] border-[#C9A227]/60 cursor-pointer truncate max-w-[140px]"
+              >
+                {reader.name || (reader.email || '').split('@')[0]}
+              </button>
+            ) : (
+              onOpenLogin && (
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="min-h-[40px] px-4 rounded-[8px] bg-[#14213D] text-[#FBF8F1] dark:bg-[#C9A227] dark:text-[#14213D] text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                  style={isDark ? { backgroundColor: '#C9A227', color: '#14213D' } : undefined}
+                >
+                  Sign in
+                </button>
+              )
             )}
 
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="w-9 h-9 rounded-full spatial-pill flex items-center justify-center text-[var(--accent-brass)] hover:scale-105 transition-transform cursor-pointer"
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="w-10 h-10 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] hover:border-[#C9A227] transition-colors cursor-pointer"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#14213D]" />}
             </button>
           </nav>
 
-          {/* Mobile Controls -> triggers Glass Bottom Sheet */}
-          <div className="flex md:hidden items-center gap-2">
-            {reader ? (
-              <button type="button" onClick={onLogoutReader} aria-label="Sign out" className="px-3 py-2 rounded-full spatial-pill text-xs font-semibold text-[var(--accent-brass)]">{reader.name || reader.email.split('@')[0]}</button>
-            ) : onOpenLogin && (
-              <button type="button" onClick={() => { setSheetOpen(false); onOpenLogin(); }} className="px-3.5 py-2 rounded-full bg-[var(--accent-brass)] text-[#0E1730] text-xs font-semibold">Sign in</button>
+          {/* Mobile Controls */}
+          <div className="flex md:hidden items-center gap-1.5">
+            {reader && (reader.name || reader.email) ? (
+              <button
+                type="button"
+                onClick={onLogoutReader}
+                aria-label="Sign out"
+                className="min-h-[44px] px-3 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)]"
+              >
+                {reader.name || (reader.email || '').split('@')[0]}
+              </button>
+            ) : (
+              onOpenLogin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetOpen(false);
+                    onOpenLogin();
+                  }}
+                  className="min-h-[44px] px-3.5 rounded-[8px] text-xs font-semibold"
+                  style={{
+                    backgroundColor: isDark ? '#C9A227' : '#14213D',
+                    color: isDark ? '#14213D' : '#FBF8F1',
+                  }}
+                >
+                  Sign in
+                </button>
+              )
             )}
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="w-9 h-9 rounded-full spatial-pill flex items-center justify-center text-[var(--accent-brass)] cursor-pointer"
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] cursor-pointer"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#14213D]" />}
             </button>
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              aria-label="Open courtroom menu"
-              className="w-9 h-9 rounded-full spatial-pill flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+              aria-label="Open Verdicts menu"
+              className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -171,7 +210,7 @@ export default function Navbar({
         </div>
       </header>
 
-      {/* Mobile Glass Bottom Sheet Menu (<768px) */}
+      {/* Mobile Bottom Sheet Menu */}
       <AnimatePresence>
         {sheetOpen && (
           <motion.div
@@ -179,10 +218,10 @@ export default function Navbar({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSheetOpen(false)}
-            className="fixed inset-0 z-50 md:hidden bg-black/55 backdrop-blur-xs flex items-end"
+            className="fixed inset-0 z-50 md:hidden bg-black/55 flex items-end"
             role="dialog"
             aria-modal="true"
-            aria-label="Verdict Desk Menu"
+            aria-label="Verdicts Menu"
           >
             <motion.div
               initial={{ y: '100%' }}
@@ -190,18 +229,18 @@ export default function Navbar({
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full spatial-glass-elevated rounded-t-[28px] p-6 pb-8 space-y-5"
+              className="w-full vd-card rounded-t-[16px] rounded-b-none p-6 pb-8 space-y-5"
             >
               <div className="w-10 h-1 rounded-full bg-[var(--divider)] mx-auto" />
               <div className="flex items-center justify-between">
-                <span className="font-editorial text-xl font-semibold text-[var(--text-primary)]">
-                  Courtroom Controls
+                <span className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+                  Verdicts Menu
                 </span>
                 <button
                   type="button"
                   onClick={() => setSheetOpen(false)}
                   aria-label="Close menu"
-                  className="w-8 h-8 rounded-full spatial-pill flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                  className="w-10 h-10 rounded-[8px] spatial-pill flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -209,9 +248,7 @@ export default function Navbar({
 
               {onJurisdictionChange && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    Jurisdiction
-                  </label>
+                  <label className="vd-label-sc block">Jurisdiction</label>
                   <select
                     value={selectedJurisdiction}
                     onChange={(e) => {
@@ -219,10 +256,14 @@ export default function Navbar({
                       setSheetOpen(false);
                     }}
                     style={{ background: 'var(--input-bg)' }}
-                    className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--pill-border)] text-sm text-[var(--text-primary)]"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[8px] border border-[var(--pill-border)] text-sm text-[var(--text-primary)]"
                   >
                     {jurisdictionOptions.map((j) => (
-                      <option key={j} value={j} className="bg-[#0E1730] text-[#F3EFE6]">
+                      <option
+                        key={j}
+                        value={j}
+                        className={isDark ? 'bg-[#14213D] text-[#FBF8F1]' : 'bg-[#FFFFFF] text-[#14213D]'}
+                      >
                         {j}
                       </option>
                     ))}
@@ -237,14 +278,14 @@ export default function Navbar({
                     setSheetOpen(false);
                     onSelectLegalNews();
                   }}
-                  className={`w-full px-4 py-3 rounded-2xl flex items-center justify-between text-sm font-semibold cursor-pointer ${
+                  className={`w-full min-h-[44px] px-4 py-3 rounded-[8px] flex items-center justify-between text-sm font-semibold cursor-pointer ${
                     isLegalNewsActive
-                      ? 'bg-[var(--accent-brass)] text-[#0E1730]'
+                      ? 'bg-[#C9A227] text-[#14213D]'
                       : 'spatial-pill text-[var(--text-primary)]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Newspaper className={`w-4 h-4 ${isLegalNewsActive ? 'text-[#0E1730]' : 'text-[var(--accent-brass)]'}`} />
+                    <Newspaper className="w-4 h-4" />
                     Legal News
                   </span>
                 </button>
@@ -252,9 +293,7 @@ export default function Navbar({
 
               {onSelectCategory && (
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    Categories
-                  </label>
+                  <label className="vd-label-sc block">Categories</label>
                   <div className="flex flex-wrap gap-2">
                     {RAIL_CATEGORIES.map((cat) => {
                       const active = activeCategory === cat;
@@ -266,9 +305,9 @@ export default function Navbar({
                             onSelectCategory(cat);
                             setSheetOpen(false);
                           }}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`min-h-[40px] px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[var(--accent-brass)] text-[#0E1730]'
+                              ? 'bg-[#C9A227] text-[#14213D]'
                               : 'spatial-pill text-[var(--text-primary)]'
                           }`}
                         >
@@ -287,13 +326,13 @@ export default function Navbar({
                     setSheetOpen(false);
                     onOpenBookmarks();
                   }}
-                  className="w-full px-4 py-3 rounded-2xl spatial-pill flex items-center justify-between text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className="w-full min-h-[44px] px-4 py-3 rounded-[8px] spatial-pill flex items-center justify-between text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Bookmark className="w-4 h-4 text-[var(--accent-brass)]" />
+                    <Bookmark className="w-4 h-4 text-[#C9A227]" />
                     Saved Rulings
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--accent-brass)] text-[#0E1730] text-xs font-bold">
+                  <span className="px-2 py-0.5 rounded-[4px] bg-[#C9A227] text-[#14213D] text-xs font-bold tabular-nums">
                     {bookmarkCount}
                   </span>
                 </button>

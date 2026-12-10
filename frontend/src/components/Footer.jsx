@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, ArrowUpRight, LoaderCircle, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { sendFooterContactMail } from '../services/api';
 
 const SOCIAL_LINKS = [
@@ -42,12 +42,12 @@ const SOCIAL_LINKS = [
 ];
 
 const DEFAULT_TOPICS = [
+  'Supreme Court',
+  'High Courts',
   'Constitutional Law',
   'Criminal Justice',
-  'Tech & Privacy',
-  'Corporate & Antitrust',
-  'Human Rights',
-  'Environmental Law',
+  'New Laws',
+  'Know Your Rights',
 ];
 
 export default function Footer({
@@ -56,6 +56,7 @@ export default function Footer({
   onOpenAll,
   onGoHome,
   onOpenPrivacy,
+  theme = 'light',
 }) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -65,6 +66,7 @@ export default function Footer({
   const [infoModal, setInfoModal] = useState(null);
   const year = new Date().getFullYear();
   const topicList = (categories.length > 0 ? categories : DEFAULT_TOPICS).slice(0, 8);
+  const isDark = theme === 'dark';
 
   const handleSubscribe = async (e) => {
     e.preventDefault();
@@ -87,30 +89,34 @@ export default function Footer({
 
   return (
     <footer className="px-3 sm:px-6 lg:px-8 pb-8 pt-6 mt-10">
-      <div className="max-w-7xl mx-auto spatial-glass rounded-[28px] p-6 sm:p-8 lg:p-10 text-[var(--text-primary)]">
+      <div
+        className={`max-w-7xl mx-auto rounded-[28px] p-6 sm:p-8 lg:p-10 border shadow-sm ${
+          isDark
+            ? 'bg-[#14213D] border-[#FBF8F1]/15 text-[#FBF8F1]'
+            : 'bg-[#FBF8F1] border-[#14213D]/15 text-[#14213D]'
+        }`}
+      >
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.05fr_1.35fr_0.75fr_1fr] gap-8 items-start">
           {/* 1. Brand Column */}
           <div className="space-y-4">
             <button
               type="button"
               onClick={onGoHome}
-              className="group w-full text-left spatial-pill rounded-[28px] p-5 flex items-center gap-4 cursor-pointer transition-colors hover:border-[var(--accent-brass)]"
+              className={`w-full text-left rounded-[14px] p-4 border cursor-pointer transition-colors ${
+                isDark
+                  ? 'bg-[#0C1426]/60 border-[#FBF8F1]/15 hover:border-[#C9A227]'
+                  : 'bg-white border-[#14213D]/12 hover:border-[#C9A227]'
+              }`}
             >
-              <span className="w-12 h-12 rounded-full bg-[var(--accent-brass)] text-[#0B0E14] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:rotate-45 shadow-md">
-                <Scale className="w-6 h-6" />
-              </span>
-              <div>
-                <div className="font-editorial text-2xl font-bold tracking-tight leading-none text-[var(--text-primary)]">
-                  Verdict <span className="text-[var(--accent-brass)]">Desk</span>
-                </div>
-                <div className="text-xs text-[var(--text-muted)] mt-1">
-                  Court rulings from every bench
-                </div>
-              </div>
+              <img
+                src={isDark ? '/brand/logo-dark-transparent.svg' : '/brand/logo-light-tagline.svg'}
+                alt="Verdicts — Law, judgments & legal news, made clear"
+                className="h-11 w-auto object-contain"
+              />
             </button>
 
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Plain-English court rulings, landmark judicial precedents, and constitutional analysis shared with readers worldwide.
+            <p className={`text-sm leading-relaxed ${isDark ? 'text-[#FBF8F1]/80' : 'text-[#5B6475]'}`}>
+              Plain-English court rulings, Supreme Court and High Court judgments, and legal analysis at verdicts.in.
             </p>
 
             <div className="flex items-center gap-2.5">
@@ -120,8 +126,12 @@ export default function Footer({
                   href={s.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Verdict Desk on ${s.name}`}
-                  className="w-[46px] h-[46px] rounded-[14px] spatial-pill text-[var(--text-secondary)] hover:text-[var(--accent-brass)] hover:border-[var(--accent-brass)] flex items-center justify-center transition-colors"
+                  aria-label={`Verdicts on ${s.name}`}
+                  className={`w-[44px] h-[44px] rounded-[8px] border flex items-center justify-center transition-colors ${
+                    isDark
+                      ? 'bg-[#0C1426]/50 border-[#FBF8F1]/15 text-[#FBF8F1]/80 hover:border-[#C9A227] hover:text-[#C9A227]'
+                      : 'bg-white border-[#14213D]/12 text-[#14213D] hover:border-[#C9A227] hover:text-[#C9A227]'
+                  }`}
                 >
                   {s.icon}
                 </a>
@@ -131,7 +141,11 @@ export default function Footer({
 
           {/* 2. Explore Topics Column */}
           <div className="space-y-4">
-            <h3 className="text-center font-editorial text-xl font-bold text-[var(--text-primary)]">
+            <h3
+              className={`text-center font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
+                isDark ? 'text-[#C9A227]' : 'text-[#14213D]'
+              }`}
+            >
               Explore Topics
             </h3>
             <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
@@ -140,18 +154,20 @@ export default function Footer({
                   key={cat}
                   type="button"
                   onClick={() => onSelectCategory?.(cat)}
-                  className="group cursor-pointer text-left text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-brass)] transition-all duration-200 hover:translate-x-1 inline-flex items-center justify-between gap-1 py-1"
+                  className={`group cursor-pointer text-left text-sm font-medium transition-all duration-200 hover:translate-x-1 inline-flex items-center justify-between gap-1 py-1 ${
+                    isDark ? 'text-[#FBF8F1]/85 hover:text-[#C9A227]' : 'text-[#1B1B1B] hover:text-[#14213D]'
+                  }`}
                 >
                   <span className="truncate">{cat}</span>
-                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0" />
+                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0 text-[#C9A227]" />
                 </button>
               ))}
               <button
                 type="button"
                 onClick={onOpenAll || onGoHome}
-                className="col-span-2 mt-2 pt-2 border-t border-[var(--divider)] cursor-pointer text-center text-sm font-bold text-[var(--accent-brass)] hover:underline inline-flex items-center justify-center gap-1"
+                className="col-span-2 mt-2 pt-2 border-t border-[var(--divider)] cursor-pointer text-center text-sm font-bold text-[#C9A227] hover:underline inline-flex items-center justify-center gap-1"
               >
-                <span>All stories</span>
+                <span>All articles</span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
             </div>
@@ -159,7 +175,11 @@ export default function Footer({
 
           {/* 3. Quick Links Column */}
           <div className="space-y-4">
-            <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+            <h3
+              className={`font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
+                isDark ? 'text-[#C9A227]' : 'text-[#14213D]'
+              }`}
+            >
               Quick Links
             </h3>
             <div className="flex flex-col items-start gap-2.5">
@@ -173,10 +193,12 @@ export default function Footer({
                   key={lnk.label}
                   type="button"
                   onClick={lnk.action}
-                  className="group cursor-pointer text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-brass)] transition-all duration-200 hover:translate-x-1 inline-flex items-center gap-1.5 py-1"
+                  className={`group cursor-pointer text-sm font-medium transition-all duration-200 hover:translate-x-1 inline-flex items-center gap-1.5 py-1 ${
+                    isDark ? 'text-[#FBF8F1]/85 hover:text-[#C9A227]' : 'text-[#1B1B1B] hover:text-[#14213D]'
+                  }`}
                 >
                   <span>{lnk.label}</span>
-                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
+                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#C9A227]" />
                 </button>
               ))}
             </div>
@@ -184,11 +206,19 @@ export default function Footer({
 
           {/* 4. Reach Us Column */}
           <div className="space-y-4">
-            <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+            <h3
+              className={`font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
+                isDark ? 'text-[#C9A227]' : 'text-[#14213D]'
+              }`}
+            >
               Reach Us
             </h3>
-            <div className="spatial-pill rounded-2xl p-4 space-y-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div
+              className={`rounded-[8px] border p-4 space-y-3 ${
+                isDark ? 'bg-[#0C1426]/60 border-[#FBF8F1]/15' : 'bg-white border-[#14213D]/12'
+              }`}
+            >
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#C9A227]">
                 SEND US A MAIL
               </div>
               <form onSubmit={handleSubscribe} className="space-y-2.5">
@@ -198,10 +228,16 @@ export default function Footer({
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Your message (optional)"
                   aria-label="Your message"
-                  className="w-full h-9 px-3.5 rounded-xl bg-black/15 border border-[var(--glass-border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  className={`w-full h-9 px-3.5 rounded-[8px] border text-xs focus:outline-none focus:border-[#C9A227] ${
+                    isDark
+                      ? 'bg-[#14213D] border-[#FBF8F1]/15 text-[#FBF8F1] placeholder:text-[#A9B0BF]'
+                      : 'bg-[#FBF8F1] border-[#14213D]/15 text-[#1B1B1B] placeholder:text-[#5B6475]'
+                  }`}
                 />
                 <div className="flex items-center gap-2">
-                  <label htmlFor="vd-footer-email" className="sr-only">Your email</label>
+                  <label htmlFor="vd-footer-email" className="sr-only">
+                    Your email
+                  </label>
                   <input
                     id="vd-footer-email"
                     type="email"
@@ -209,34 +245,51 @@ export default function Footer({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Your email"
-                    className="flex-1 min-w-0 h-10 px-4 rounded-full bg-black/15 border border-[var(--glass-border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-brass)]"
+                    className={`flex-1 min-w-0 h-10 px-4 rounded-full border text-sm focus:outline-none focus:border-[#C9A227] ${
+                      isDark
+                        ? 'bg-[#14213D] border-[#FBF8F1]/15 text-[#FBF8F1] placeholder:text-[#A9B0BF]'
+                        : 'bg-[#FBF8F1] border-[#14213D]/15 text-[#1B1B1B] placeholder:text-[#5B6475]'
+                    }`}
                   />
                   <button
                     type="submit"
                     disabled={sending}
                     aria-label="Send mail"
-                    className="w-10 h-10 rounded-full bg-[var(--accent-brass)] hover:opacity-90 disabled:opacity-60 text-[#0B0E14] flex items-center justify-center shrink-0 cursor-pointer transition-opacity"
+                    className="w-10 h-10 rounded-full bg-[#C9A227] hover:opacity-90 disabled:opacity-60 text-[#14213D] flex items-center justify-center shrink-0 cursor-pointer transition-opacity"
                   >
                     {sending ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                   </button>
                 </div>
               </form>
               {statusMsg && (
-                <p className={`text-xs font-medium ${statusError ? 'text-rose-400' : 'text-[var(--accent-brass)]'}`}>{statusMsg}</p>
+                <p className={`text-xs font-medium ${statusError ? 'text-[#7A1F2B] dark:text-rose-400' : 'text-[#C9A227]'}`}>
+                  {statusMsg}
+                </p>
               )}
             </div>
           </div>
         </div>
 
+        {/* Mandatory Legal Disclaimer on Every Page Footer */}
+        <div
+          className={`mt-7 rounded-[8px] border px-4 py-2.5 text-xs font-medium text-center ${
+            isDark
+              ? 'bg-[#0C1426]/60 border-[#C9A227]/30 text-[#FBF8F1]/85'
+              : 'bg-white border-[#14213D]/12 text-[#5B6475]'
+          }`}
+        >
+          General legal information, not legal advice. Consult a lawyer for your situation.
+        </div>
+
         {/* Bottom Divider Bar */}
-        <div className="mt-8 pt-5 border-t border-[var(--divider)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+        <div className="mt-5 pt-5 border-t border-[var(--divider)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
           <div>
             &copy; {year}{' '}
             <a
               href="https://kalpitevolution.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[var(--accent-brass)] hover:underline"
+              className="font-semibold text-[#C9A227] hover:underline"
             >
               Kalpit Evolution
             </a>
@@ -247,9 +300,9 @@ export default function Footer({
             <button
               type="button"
               onClick={onOpenPrivacy}
-              className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-brass)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)] hover:text-[#C9A227] cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4 text-[var(--accent-brass)]" />
+              <ShieldCheck className="w-4 h-4 text-[#C9A227]" />
               <span>Privacy Policy</span>
             </button>
           )}
@@ -261,33 +314,38 @@ export default function Footer({
           role="dialog"
           aria-modal="true"
           onClick={() => setInfoModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="spatial-glass-elevated text-[var(--text-primary)] max-w-lg w-full rounded-3xl p-6 shadow-2xl space-y-4"
+            className="vd-card text-[var(--text-primary)] max-w-lg w-full p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--divider)] pb-3">
               <h3 className="font-editorial text-2xl font-bold">
-                {infoModal === 'about' ? 'About Verdict Desk' : 'Contact Us'}
+                {infoModal === 'about' ? 'About Verdicts' : 'Contact Us'}
               </h3>
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="px-3 py-1.5 rounded-xl spatial-pill text-xs font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-[8px] spatial-pill text-xs font-bold cursor-pointer"
               >
                 Close
               </button>
             </div>
-            <div className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            <div className="text-sm text-[var(--text-secondary)] leading-relaxed space-y-2">
               {infoModal === 'about' ? (
-                <p>
-                  Verdict Desk (verdicts.in) translates landmark court rulings and constitutional decisions into plain English, developed by Kalpit Evolution.
-                </p>
+                <>
+                  <p>
+                    Verdicts (verdicts.in) explains Supreme Court and High Court judgments, new laws, and legal rights in plain English. Developed by Kalpit Evolution.
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    General legal information, not legal advice. Consult a lawyer for your situation.
+                  </p>
+                </>
               ) : (
                 <p>
                   Reach our editorial team at <span className="font-semibold">hello@verdicts.in</span> or via{' '}
-                  <a href="https://kalpitevolution.com/" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-brass)] font-semibold hover:underline">
+                  <a href="https://kalpitevolution.com/" target="_blank" rel="noopener noreferrer" className="text-[#C9A227] font-semibold hover:underline">
                     kalpitevolution.com
                   </a>.
                 </p>

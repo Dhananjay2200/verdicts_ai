@@ -1,0 +1,172 @@
+import React, { useMemo } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  ComposedChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Activity, CheckCircle2, Clock, Eye, Key, Layers } from 'lucide-react';
+import { adminMockService } from '../api/adminMockService';
+
+const DONUT_COLORS = ['#14213D', '#C9A227', '#7A1F2B', '#5B6475', '#2A4365'];
+
+export default function DashboardPage({ articles = [], trafficData = null, automationStatus = null }) {
+  const extra = useMemo(() => adminMockService.getDashboardExtra(articles), [articles]);
+
+  const publishedToday = useMemo(() => {
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    return articles.filter((a) => {
+      if (a.status !== 'PUBLISHED' || !a.published_at) return false;
+      const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(a.published_at));
+      return d === todayStr;
+    }).length;
+  }, [articles]);
+
+  const readyBuffer = articles.filter((a) => a.status === 'READY').length;
+  const totalPublished = articles.filter((a) => a.status === 'PUBLISHED').length;
+  const passRate = articles.length ? Math.round(((totalPublished + readyBuffer) / articles.length) * 100) : 88;
+  const visitorsToday = trafficData?.summary?.total_visits ?? 0;
+  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 160;
+
+  const kpis = [
+    { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
+    { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
+    { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Next publish', value: automationStatus?.is_running ? '5 min' : 'Paused', icon: Clock, tone: 'text-[#C9A227]' },
+    { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--text-primary)]' },
+    { label: 'Live now', value: Math.max(1, Math.round(visitorsToday * 0.04)), icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Avg read time', value: `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`, icon: Clock, tone: 'text-[var(--text-primary)]' },
+    { label: 'API keys healthy', value: `${extra.apiKeys.length} / ${extra.apiKeys.length}`, icon: Key, tone: 'text-[#C9A227]' },
+  ];
+
+  const sourcesDonut = useMemo(() => {
+    const src = Array.isArray(trafficData?.by_source) ? trafficData.by_source : [];
+    if (src.length > 0) return src.slice(0, 5).map((s) => ({ name: s.source_name || 'Direct', value: s.count || 1 }));
+    return [
+      { name: 'Google Search', value: 45 },
+      { name: 'Direct', value: 25 },
+      { name: 'AI Referrals', value: 18 },
+      { name: 'Social', value: 12 },
+    ];
+  }, [trafficData]);
+
+  return (
+    <div className="space-y-6">
+      <div className="pb-2 border-b-2 border-[#C9A227]">
+        <span className="vd-label-sc block">Overview</span>
+        <h1 className="font-editorial text-2xl font-bold">Verdicts Control Dashboard</h1>
+      </div>
+
+      {/* 8 KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpis.map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="vd-card p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <span>{k.label}</span>
+                <Icon className={`w-4 h-4 ${k.tone}`} />
+              </div>
+              <p className="text-2xl font-bold tabular-nums">{k.value}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 24h Publish Timeline (Navy bars, Gold target line, Oxblood failures) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 vd-card p-5">
+          <h2 className="font-editorial text-base font-bold mb-3">24h Publish Timeline vs Target</h2>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={extra.publishTimeline}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(20,33,61,0.12)" />
+                <XAxis dataKey="hour" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Bar dataKey="published" fill="#14213D" radius={[4, 4, 0, 0]} name="Published" />
+                <Bar dataKey="failed" fill="#7A1F2B" radius={[4, 4, 0, 0]} name="Failed" />
+                <Line type="monotone" dataKey="target" stroke="#C9A227" strokeWidth={2} dot={false} name="Target" />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="vd-card p-5">
+          <h2 className="font-editorial text-base font-bold mb-3">Traffic Sources</h2>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={sourcesDonut} dataKey="value" nameKey="name" innerRadius={45} outerRadius={78} paddingAngle={2}>
+                  {sourcesDonut.map((_, i) => (
+                    <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-1 text-xs">
+            {sourcesDonut.map((s, i) => (
+              <div key={s.name} className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }} />
+                  {s.name}
+                </span>
+                <span className="font-semibold tabular-nums">{s.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Fail Reasons & API Keys + Server Health */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="vd-card p-5 space-y-3">
+          <h2 className="font-editorial text-base font-bold">Top Fail Reasons (24h)</h2>
+          <div className="space-y-2 text-xs">
+            {extra.failReasons.map((f) => (
+              <div key={f.reason} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
+                <span>{f.reason}</span>
+                <span className="px-2 py-0.5 rounded-[4px] bg-[#7A1F2B]/15 text-[#7A1F2B] dark:text-rose-300 font-bold tabular-nums">{f.count}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="vd-card p-5 space-y-3">
+          <h2 className="font-editorial text-base font-bold">API Key Health</h2>
+          <div className="space-y-2 text-xs">
+            {extra.apiKeys.map((k) => (
+              <div key={k.name} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
+                <div>
+                  <p className="font-semibold">{k.name}</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">{k.latencyMs} ms avg</p>
+                </div>
+                <span className="font-bold text-emerald-600 tabular-nums">{k.usagePct}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="vd-card p-5 space-y-3">
+          <h2 className="font-editorial text-base font-bold">Server Health</h2>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">CPU</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.cpuPct}%</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">RAM</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.ramPct}%</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">Disk</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.diskPct}%</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">DB Pool</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.dbConnections}</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

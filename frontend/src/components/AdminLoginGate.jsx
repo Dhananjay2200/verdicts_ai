@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Clock, Eye, EyeOff, Lock, Scale, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Lock, ArrowLeft, AlertTriangle, Clock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { getAuthLockoutStatus, loginAdmin } from '../services/api';
 
-const LOCKOUT_STORAGE_KEY = 'verdicts_admin_lockout_until';
-
 function formatCountdown(totalSec) {
-  const safe = Math.max(0, Math.floor(totalSec));
-  const m = String(Math.floor(safe / 60)).padStart(2, '0');
-  const s = String(safe % 60).padStart(2, '0');
-  return `${m}:${s}`;
+  const s = Math.max(0, Number(totalSec) || 0);
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
 export default function AdminLoginGate({ onSuccess, onBackToSite }) {
@@ -16,165 +14,113 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
-  const [lockoutSeconds, setLockoutSeconds] = useState(() => {
-    try {
-      const until = Number(localStorage.getItem(LOCKOUT_STORAGE_KEY) || 0);
-      const rem = Math.ceil((until - Date.now()) / 1000);
-      return rem > 0 ? rem : 0;
-    } catch {
-      return 0;
-    }
-  });
-
-  const applyLockout = (seconds) => {
-    const cleanSec = Math.max(1, Math.ceil(Number(seconds) || 120));
-    setLockoutSeconds(cleanSec);
-    try {
-      localStorage.setItem(LOCKOUT_STORAGE_KEY, String(Date.now() + cleanSec * 1000));
-    } catch {
-      // Ignore storage errors
-    }
-  };
+  const [errorMsg, setErrorMsg] = useState('');
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
 
   useEffect(() => {
     let active = true;
     getAuthLockoutStatus()
       .then((res) => {
         if (!active) return;
-        if (res?.locked && res.retry_after > 0) {
-          applyLockout(res.retry_after);
-        } else {
-          setLockoutSeconds(0);
-          try {
-            localStorage.removeItem(LOCKOUT_STORAGE_KEY);
-          } catch {
-            // Ignore
-          }
+        if (res?.locked && res?.retry_after > 0) {
+          setLockoutSeconds(res.retry_after);
         }
       })
       .catch(() => {});
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
     if (lockoutSeconds <= 0) return undefined;
     const timer = setInterval(() => {
-      setLockoutSeconds((prev) => {
-        if (prev <= 1) {
-          try {
-            localStorage.removeItem(LOCKOUT_STORAGE_KEY);
-          } catch {
-            // Ignore
-          }
-          setError(null);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setLockoutSeconds((prev) => (prev > 1 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
   }, [lockoutSeconds > 0]);
 
-  const isLocked = lockoutSeconds > 0;
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isLocked) return;
-    if (!username.trim() || !password) {
-      setError('Please enter both username and password.');
+    if (lockoutSeconds > 0 || submitting) return;
+
+    const cleanUser = username.trim();
+    const cleanPass = password.trim();
+    if (!cleanUser || !cleanPass) {
+      setErrorMsg('Please enter both administrator username and password.');
       return;
     }
 
     setSubmitting(true);
-    setError(null);
+    setErrorMsg('');
+
     try {
-      const session = await loginAdmin(username.trim(), password);
-      try {
-        localStorage.removeItem(LOCKOUT_STORAGE_KEY);
-      } catch {
-        // Ignore
-      }
-      onSuccess({
-        token: session.access_token,
-        username: session.username,
-        role: session.role,
-      });
+      const data = await loginAdmin(cleanUser, cleanPass);
+      setPassword('');
+      onSuccess?.(data);
     } catch (err) {
-      if (err?.status === 429 || err?.retryAfter > 0) {
-        applyLockout(err.retryAfter || 120);
-        setError(err.message || 'Too many failed login attempts. Login locked for 2 minutes.');
-      } else {
-        setError(err?.message || 'Invalid administrative credentials.');
+      if (err.status === 429 && err.retryAfter > 0) {
+        setLockoutSeconds(err.retryAfter);
       }
+      setErrorMsg(err.message || 'Authentication failed. Check your credentials.');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const isLocked = lockoutSeconds > 0;
+
   return (
-    <div className="min-h-screen bg-[#070b19] text-slate-100 flex flex-col items-center justify-center px-4 py-10 font-sans">
-      <div className="w-full max-w-md bg-[#0b132b] border border-amber-500/30 rounded-2xl shadow-2xl p-7 sm:p-8 space-y-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-slate-800">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center">
-            <Scale className="w-5 h-5 text-amber-400" />
+    <div className="min-h-screen bg-[#FBF8F1] text-[#14213D] flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-[8px] border border-[#14213D]/15 bg-white p-7 sm:p-9 shadow-lg space-y-6">
+        <div className="text-center space-y-3 pb-4 border-b-2 border-[#C9A227]">
+          <div className="flex justify-center">
+            <img src="/brand/logo-light.svg" alt="Verdicts" className="h-9 w-auto object-contain" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-serif-title text-lg font-bold tracking-wider text-white">
-                VERDICTS<span className="text-amber-400">.AI</span>
-              </span>
-              <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold uppercase tracking-widest">
-                ADMIN LOGIN
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Authentication required on every Admin Suite visit
-            </p>
-          </div>
+          <h1 className="font-editorial text-2xl font-bold text-[#14213D]">
+            Verdicts Admin
+          </h1>
+          <p className="text-xs text-[#5B6475]">
+            Sign in with your administrator credentials
+          </p>
         </div>
 
         {isLocked && (
-          <div className="p-3.5 rounded-xl bg-amber-950/70 border border-amber-500/50 text-amber-200 text-xs flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Too many failed attempts. Please wait 2 minutes before retrying.</span>
+          <div className="p-3.5 rounded-[8px] bg-[#7A1F2B]/10 border border-[#7A1F2B]/35 text-[#7A1F2B] text-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>Too many failed attempts. Login locked.</span>
             </div>
-            <span className="font-mono text-sm font-black text-amber-300 bg-slate-950/80 px-2.5 py-1 rounded-lg border border-amber-500/40 shrink-0">
+            <span className="font-bold tabular-nums bg-white px-2 py-1 rounded-[4px] border border-[#7A1F2B]/25">
               {formatCountdown(lockoutSeconds)}
             </span>
           </div>
         )}
 
-        {error && !isLocked && (
-          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+        {errorMsg && !isLocked && (
+          <div className="p-3.5 rounded-[8px] bg-[#7A1F2B]/10 border border-[#7A1F2B]/35 text-[#7A1F2B] text-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMsg}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5" htmlFor="admin-username">
+            <label className="block text-xs font-semibold text-[#14213D] mb-1.5" htmlFor="admin-username">
               Username
             </label>
             <input
               id="admin-username"
               type="text"
               autoComplete="off"
-              autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               disabled={isLocked}
               placeholder="Enter admin username"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+              className="w-full h-11 px-3.5 rounded-[8px] bg-[#FBF8F1] border border-[#14213D]/20 text-sm text-[#1B1B1B] placeholder-[#5B6475] focus:outline-none focus:border-[#C9A227]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5" htmlFor="admin-password">
+            <label className="block text-xs font-semibold text-[#14213D] mb-1.5" htmlFor="admin-password">
               Password
             </label>
             <div className="relative">
@@ -186,12 +132,12 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLocked}
                 placeholder="Enter admin password"
-                className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                className="w-full h-11 px-3.5 pr-10 rounded-[8px] bg-[#FBF8F1] border border-[#14213D]/20 text-sm text-[#1B1B1B] placeholder-[#5B6475] focus:outline-none focus:border-[#C9A227]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6475] hover:text-[#14213D] cursor-pointer"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -202,34 +148,34 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
           <button
             type="submit"
             disabled={submitting || isLocked}
-            className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed"
+            className="w-full h-11 px-4 rounded-[8px] bg-[#14213D] hover:opacity-95 disabled:opacity-60 text-[#FBF8F1] font-semibold text-sm flex items-center justify-center gap-2 transition-opacity cursor-pointer disabled:cursor-not-allowed"
           >
             {isLocked ? (
               <>
-                <Clock className="w-4 h-4" />
+                <Clock className="w-4 h-4 text-[#C9A227]" />
                 <span>Locked ({formatCountdown(lockoutSeconds)})</span>
               </>
             ) : submitting ? (
               <>
-                <ShieldCheck className="w-4 h-4 animate-pulse" />
+                <ShieldCheck className="w-4 h-4 text-[#C9A227] animate-pulse" />
                 <span>Verifying Credentials...</span>
               </>
             ) : (
               <>
-                <Lock className="w-4 h-4" />
-                <span>Sign In to Admin Suite</span>
+                <Lock className="w-4 h-4 text-[#C9A227]" />
+                <span>Sign In to Verdicts Admin</span>
               </>
             )}
           </button>
         </form>
 
-        <div className="pt-2 border-t border-slate-800/80 flex justify-center">
+        <div className="pt-3 border-t border-[#14213D]/12 flex justify-center">
           <button
             type="button"
             onClick={onBackToSite}
-            className="text-xs text-slate-400 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="text-xs font-medium text-[#5B6475] hover:text-[#14213D] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#C9A227]" />
             <span>Back to Public Site</span>
           </button>
         </div>

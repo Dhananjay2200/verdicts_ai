@@ -6,6 +6,8 @@ import VerdictCard from './components/VerdictCard';
 import FeaturedVerdict from './components/FeaturedVerdict';
 import Timeline from './components/Timeline';
 import Footer from './components/Footer';
+import BrandLoader from './components/BrandLoader';
+import VerdictsSections from './components/VerdictsSections';
 const ArticleDetail = lazy(() => import('./components/ArticleDetail'));
 import PrivacyPolicyModal from './components/PrivacyPolicyModal';
 import {
@@ -38,9 +40,9 @@ function loadInitialTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
-    return 'dark';
+    return 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 
@@ -492,7 +494,7 @@ export default function App() {
     }
 
     return (
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm">Loading Admin Console…</div>}>
+      <Suspense fallback={<div className="min-h-screen bg-[#FBF8F1] flex items-center justify-center"><BrandLoader label="Loading Verdicts Admin…" /></div>}>
         <AdminPortal
           adminSession={adminSession}
           onLockAdmin={() => {
@@ -555,15 +557,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen text-[var(--text-primary)] flex flex-col overflow-x-hidden">
-      {/* Layer 1: Quiet Courtroom Atmospheric Backdrop (mesh, spotlight, film grain, floating orbs) */}
-      <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-        <div className="absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full blur-[110px] animate-mesh" style={{ background: 'var(--orb-1)' }} />
-        <div className="absolute top-1/4 -right-28 w-[460px] h-[460px] rounded-full blur-[110px] animate-mesh" style={{ background: 'var(--orb-2)' }} />
-        <div className="absolute -bottom-32 left-1/3 w-[500px] h-[500px] rounded-full blur-[120px]" style={{ background: 'var(--orb-3)' }} />
-        <div className="absolute inset-0 film-grain" />
-      </div>
-
-      {/* Layer 3: Foreground Floating Shrinking Glass Navbar */}
+      {/* Floating Shrinking Navbar */}
       <Navbar
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -795,6 +789,22 @@ export default function App() {
                   onOpenArticle={handleOpenArticle}
                 />
 
+                <VerdictsSections
+                  articles={sourceArticles}
+                  onOpenArticle={handleOpenArticle}
+                  onSelectCategory={(cat) => {
+                    setRailCategory(cat);
+                    setRulingsPage(1);
+                    document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  onQuickSearch={(q) => {
+                    setSearchQuery(q);
+                    setDebouncedSearch(q);
+                    setRailCategory('All');
+                    handleOpenRulingsArchive();
+                  }}
+                />
+
                 <Timeline
                   articles={sourceArticles}
                   onOpenArticle={handleOpenArticle}
@@ -806,6 +816,7 @@ export default function App() {
       </main>
 
       <Footer
+        theme={theme}
         onSelectCategory={(cat) => {
           setRailCategory(cat);
           setSelectedJurisdiction('All Jurisdictions');

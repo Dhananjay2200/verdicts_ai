@@ -242,9 +242,7 @@ export default function ArticleDetail({
         aria-label="Reading progress"
       >
         <div
-          className={`h-full transition-[width] duration-75 ${
-            isBreaking ? 'bg-[var(--accent-red)]' : 'bg-[var(--accent-brass)]'
-          }`}
+          className="h-full transition-[width] duration-75 bg-[#C9A227]"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
@@ -454,20 +452,54 @@ export default function ArticleDetail({
             </div>
           )}
 
-          {/* Tags Strip */}
-          {article.tags_list && article.tags_list.length > 0 && (
-            <div className="max-w-2xl mx-auto mt-8 pt-6 border-t border-[var(--divider)] flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-[var(--text-secondary)] mr-1">Topics:</span>
-              {article.tags_list.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2.5 py-1 rounded-full text-xs spatial-pill text-[var(--text-secondary)]"
-                >
-                  {tag}
-                </span>
-              ))}
+          {/* Tags Strip & Article Code */}
+          <div className="max-w-2xl mx-auto mt-8 pt-6 border-t border-[var(--divider)] space-y-4">
+            {article.tags_list && article.tags_list.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-[var(--text-secondary)] mr-1">Topics:</span>
+                {article.tags_list.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2.5 py-1 rounded-[8px] text-xs spatial-pill text-[var(--text-secondary)]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Key Takeaways Box */}
+            <div className="rounded-[8px] border border-[#C9A227]/45 bg-[#C9A227]/10 p-4 sm:p-5 space-y-2">
+              <div className="vd-label-sc">Key Takeaways</div>
+              <p className="text-sm text-[var(--text-primary)] leading-relaxed">
+                {verdictSummary}
+              </p>
             </div>
-          )}
+
+            {/* FAQ Accordion */}
+            <details className="rounded-[8px] border border-[var(--divider)] p-4">
+              <summary className="cursor-pointer font-editorial text-base font-bold text-[var(--text-primary)]">
+                Frequently Asked Questions about this Ruling
+              </summary>
+              <div className="mt-3 space-y-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                <p>
+                  <strong>Which court decided this matter?</strong>{' '}
+                  {article.court || article.jurisdiction || 'Appellate Court of Record'} ({article.citation || 'Official Citation'}).
+                </p>
+                <p>
+                  <strong>Is this legal advice?</strong> No. General legal information, not legal advice. Consult a lawyer for your situation.
+                </p>
+              </div>
+            </details>
+
+            {/* Article Code & Legal Disclaimer */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] pt-2">
+              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                Article code: {article.article_code || `VD-${String(article.id || '0001').padStart(4, '0')}`}
+              </span>
+              <span>General legal information, not legal advice. Consult a lawyer for your situation.</span>
+            </div>
+          </div>
 
           {/* Engagement Bar + Share Icons + Reader Comments */}
           <div className="max-w-2xl mx-auto mt-10 pt-6 border-t border-[var(--divider)] space-y-6">
