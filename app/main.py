@@ -315,6 +315,23 @@ async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
 
 if os.path.exists(dist_dir) and os.path.exists(assets_dir):
     app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+    brand_dir = os.path.join(dist_dir, "brand")
+    if os.path.exists(brand_dir):
+        app.mount("/brand", StaticFiles(directory=brand_dir), name="brand")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def serve_favicon_ico():
+        for candidate in (os.path.join(dist_dir, "favicon.ico"), os.path.join(brand_dir, "favicon.ico")):
+            if os.path.exists(candidate):
+                return FileResponse(candidate, media_type="image/x-icon")
+        return Response(status_code=404)
+
+    @app.get("/site.webmanifest", include_in_schema=False)
+    async def serve_manifest():
+        for candidate in (os.path.join(dist_dir, "site.webmanifest"), os.path.join(brand_dir, "site.webmanifest")):
+            if os.path.exists(candidate):
+                return FileResponse(candidate, media_type="application/manifest+json")
+        return Response(status_code=404)
 
     @app.get("/", tags=["Frontend"])
     @app.get("/app", tags=["Frontend"])
