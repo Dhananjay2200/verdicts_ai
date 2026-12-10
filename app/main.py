@@ -315,11 +315,14 @@ async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
 
 if os.path.exists(dist_dir) and os.path.exists(assets_dir):
     app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+    app.mount("/app/assets", StaticFiles(directory=assets_dir), name="app-assets")
     brand_dir = os.path.join(dist_dir, "brand")
     if os.path.exists(brand_dir):
         app.mount("/brand", StaticFiles(directory=brand_dir), name="brand")
+        app.mount("/app/brand", StaticFiles(directory=brand_dir), name="app-brand")
 
     @app.get("/favicon.ico", include_in_schema=False)
+    @app.get("/app/favicon.ico", include_in_schema=False)
     async def serve_favicon_ico():
         for candidate in (os.path.join(dist_dir, "favicon.ico"), os.path.join(brand_dir, "favicon.ico")):
             if os.path.exists(candidate):
@@ -327,6 +330,7 @@ if os.path.exists(dist_dir) and os.path.exists(assets_dir):
         return Response(status_code=404)
 
     @app.get("/site.webmanifest", include_in_schema=False)
+    @app.get("/app/site.webmanifest", include_in_schema=False)
     async def serve_manifest():
         for candidate in (os.path.join(dist_dir, "site.webmanifest"), os.path.join(brand_dir, "site.webmanifest")):
             if os.path.exists(candidate):
@@ -340,6 +344,11 @@ if os.path.exists(dist_dir) and os.path.exists(assets_dir):
     @app.get("/article/{full_path:path}", tags=["Frontend"])
     @app.get("/app/{full_path:path}", tags=["Frontend"])
     async def serve_react_app(full_path: str = ""):
+        if full_path:
+            dist_real = os.path.realpath(dist_dir)
+            candidate = os.path.realpath(os.path.join(dist_dir, full_path.lstrip("/")))
+            if candidate.startswith(dist_real + os.sep) and os.path.isfile(candidate):
+                return FileResponse(candidate)
         return FileResponse(index_html_path)
 else:
     @app.get("/")
