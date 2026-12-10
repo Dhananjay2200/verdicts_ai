@@ -314,6 +314,15 @@ export default function AdminPortal({
     if (navId === 'articles' && subTab) setArticlesTab(subTab);
   };
 
+  const publishedToday = React.useMemo(() => {
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    return articles.filter((a) => {
+      if (a.status !== 'PUBLISHED' || !a.published_at) return false;
+      const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(a.published_at));
+      return d === todayStr;
+    }).length;
+  }, [articles]);
+
   return (
     <AdminShell
       activeTab={activeNav}
@@ -322,7 +331,7 @@ export default function AdminPortal({
       onToggleTheme={handleToggleTheme}
       onLogout={onLockAdmin}
       onExitToPublic={onExitToUserPortal}
-      publishedToday={stats?.daily_published || 0}
+      publishedToday={publishedToday || stats?.daily_published || 0}
       dailyTarget={stats?.daily_limit || 200}
       articles={articles}
       onSelectArticle={onSelectArticle}

@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, CheckCircle2, Clock, Eye, Key, Layers } from 'lucide-react';
+import { Activity, CheckCircle2, Clock, Eye, FileText, Key, Layers } from 'lucide-react';
 import { adminMockService } from '../api/adminMockService';
 
 const DONUT_COLORS = ['#14213D', '#C9A227', '#7A1F2B', '#5B6475', '#2A4365'];
@@ -37,6 +37,7 @@ export default function DashboardPage({ articles = [], trafficData = null, autom
   const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 160;
 
   const kpis = [
+    { label: 'Total articles written', value: articles.length.toLocaleString(), icon: FileText, tone: 'text-[#C9A227]' },
     { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
     { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
