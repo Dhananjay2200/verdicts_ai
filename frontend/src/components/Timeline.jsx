@@ -31,7 +31,7 @@ export default function Timeline({ articles = [], onOpenArticle }) {
       </div>
 
       {/* Gently curved SVG path behind the timeline cards */}
-      <div className="relative">
+      <div className="relative overflow-hidden">
         <svg
           aria-hidden="true"
           viewBox="0 0 1200 110"
@@ -57,7 +57,7 @@ export default function Timeline({ articles = [], onOpenArticle }) {
 
         <motion.div
           style={shouldReduceMotion ? undefined : { x: stripX }}
-          className="relative z-10 flex gap-4 overflow-x-auto no-scrollbar py-6 px-2 snap-x snap-mandatory"
+          className="relative z-10 flex gap-4 overflow-x-auto no-scrollbar py-6 px-2 snap-x snap-mandatory max-w-full"
         >
           {items.map((art, idx) => {
             const curveOffsets = ['md:translate-y-3', 'md:-translate-y-2', 'md:translate-y-0', 'md:-translate-y-3', 'md:translate-y-2'];
