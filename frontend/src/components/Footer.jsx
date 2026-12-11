@@ -271,7 +271,7 @@ export default function Footer({
         </div>
 
         {/* Bottom Divider Bar */}
-        <div className="mt-6 pt-5 border-t border-[var(--divider)] flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 text-xs text-[var(--text-muted)] text-center sm:text-left">
+        <div className="mt-6 pt-5 border-t border-[var(--divider)] flex items-center justify-center gap-3 text-xs text-[var(--text-muted)] text-center">
           <div>
             &copy; {year} Verdicts. All rights reserved. | Developed by{' '}
             <a
