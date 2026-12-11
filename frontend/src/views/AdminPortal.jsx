@@ -445,7 +445,13 @@ export default function AdminPortal({
 
           {activeNav === 'generate' && (
             <GeneratePage
-              categories={topics.map((t) => (typeof t === 'string' ? t : t?.name || t?.category)).filter(Boolean)}
+              categories={Array.from(
+                new Set(
+                  topics
+                    .map((t) => (typeof t === 'string' ? t : t?.category))
+                    .filter(Boolean)
+                )
+              )}
               onTriggerGenerate={handleGenerate}
               onGenerate={handleGenerate}
               generating={generating}
