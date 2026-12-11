@@ -59,6 +59,7 @@ export default function AdminPortal({
   });
 
   const [articles, setArticles] = useState([]);
+  const [totalArticlesCount, setTotalArticlesCount] = useState(0);
   const [stats, setStats] = useState(null);
   const [topics, setTopics] = useState([]);
   const [comments, setComments] = useState([]);
@@ -151,6 +152,7 @@ export default function AdminPortal({
 
         if (fastArts.status === 'fulfilled') {
           const { items, firstCount, total } = fastArts.value;
+          if (total > 0) setTotalArticlesCount(total);
           setArticles((prev) => {
             if (silent && prev.length > items.length && prev[0]?.id === items[0]?.id) {
               return prev;
@@ -419,6 +421,7 @@ export default function AdminPortal({
             <DashboardPage
               stats={stats}
               articles={articles}
+              totalArticlesCount={totalArticlesCount}
               trafficData={trafficData}
               automationStatus={automationStatus}
               onNavigate={handleNavigate}
