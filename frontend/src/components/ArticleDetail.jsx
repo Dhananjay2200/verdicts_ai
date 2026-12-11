@@ -317,6 +317,37 @@ export default function ArticleDetail({
           )}
         </header>
 
+        {/* Lead Courthouse Image (right after heading, auto-recovers on primary error) */}
+        {imageStage !== 'none' && (
+          <div className="px-4 sm:px-10 pt-5 sm:pt-6">
+            <figure className="rounded-2xl overflow-hidden spatial-card">
+              <img
+                src={
+                  imageStage === 'primary' && article.primary_image_url
+                    ? article.primary_image_url
+                    : FALLBACK_COURTHOUSE_IMAGE
+                }
+                alt={article.image_caption || article.title}
+                referrerPolicy="no-referrer"
+                onError={() =>
+                  setImageStage((prev) =>
+                    prev === 'primary' && article.primary_image_url ? 'fallback' : 'none'
+                  )
+                }
+                className="w-full h-52 sm:h-80 lg:h-[420px] object-cover block"
+              />
+              {(article.image_caption || article.image_attribution) && (
+                <figcaption className="px-4 py-2.5 text-xs text-[var(--text-secondary)] border-t border-[var(--divider)] flex flex-wrap items-center justify-between gap-2">
+                  <span>{article.image_caption}</span>
+                  {article.image_attribution && (
+                    <span className="text-[var(--text-muted)]">{article.image_attribution}</span>
+                  )}
+                </figcaption>
+              )}
+            </figure>
+          </div>
+        )}
+
         {/* Verdict at a Glance Callout Box */}
         <div className="px-4 sm:px-10 pt-5 sm:pt-6">
           <section
@@ -385,37 +416,6 @@ export default function ArticleDetail({
             </div>
           </section>
         </div>
-
-        {/* Lead Courthouse Image (auto-recovers on primary error) */}
-        {imageStage !== 'none' && (
-          <div className="px-4 sm:px-10 pt-5 sm:pt-6">
-            <figure className="rounded-2xl overflow-hidden spatial-card">
-              <img
-                src={
-                  imageStage === 'primary' && article.primary_image_url
-                    ? article.primary_image_url
-                    : FALLBACK_COURTHOUSE_IMAGE
-                }
-                alt={article.image_caption || article.title}
-                referrerPolicy="no-referrer"
-                onError={() =>
-                  setImageStage((prev) =>
-                    prev === 'primary' && article.primary_image_url ? 'fallback' : 'none'
-                  )
-                }
-                className="w-full h-52 sm:h-80 lg:h-[420px] object-cover block"
-              />
-              {(article.image_caption || article.image_attribution) && (
-                <figcaption className="px-4 py-2.5 text-xs text-[var(--text-secondary)] border-t border-[var(--divider)] flex flex-wrap items-center justify-between gap-2">
-                  <span>{article.image_caption}</span>
-                  {article.image_attribution && (
-                    <span className="text-[var(--text-muted)]">{article.image_attribution}</span>
-                  )}
-                </figcaption>
-              )}
-            </figure>
-          </div>
-        )}
 
         {/* High-Legibility Article Content */}
         <div className="px-4 sm:px-10 py-6 sm:py-10">
