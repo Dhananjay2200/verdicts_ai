@@ -426,6 +426,9 @@ export default function Navbar({
                     <div
                       role="listbox"
                       aria-label="Jurisdictions"
+                      ref={(el) => {
+                        if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                      }}
                       style={{ background: 'var(--input-bg)' }}
                       className="max-h-[38vh] overflow-y-auto overscroll-contain rounded-[8px] border border-[var(--pill-border)] p-1.5 space-y-1"
                     >
