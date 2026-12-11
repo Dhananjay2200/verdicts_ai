@@ -119,6 +119,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedJurisdiction, setSelectedJurisdiction] = useState('All Jurisdictions');
+  const [selectedDate, setSelectedDate] = useState('');
 
   // Selected article cache for smooth navigation
   const [activeArticle, setActiveArticle] = useState(null);
@@ -434,6 +435,7 @@ export default function App() {
     setSearchQuery('');
     setDebouncedSearch('');
     setSelectedJurisdiction('All Jurisdictions');
+    setSelectedDate('');
     setRulingsPage(1);
   };
 
@@ -459,9 +461,22 @@ export default function App() {
         (art.court || '').toLowerCase().includes(q) ||
         (art.citation || '').toLowerCase().includes(q) ||
         (art.summary || '').toLowerCase().includes(q);
-      return matchesRail && matchesJur && matchesQ;
+      let matchesDate = true;
+      if (selectedDate) {
+        const rawDate = art.published_at || art.created_at || art.decision_date;
+        if (!rawDate) matchesDate = false;
+        else {
+          try {
+            const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(rawDate));
+            matchesDate = ymd === selectedDate;
+          } catch {
+            matchesDate = String(rawDate).slice(0, 10) === selectedDate;
+          }
+        }
+      }
+      return matchesRail && matchesJur && matchesQ && matchesDate;
     });
-  }, [articles, railCategory, selectedJurisdiction, debouncedSearch]);
+  }, [articles, railCategory, selectedJurisdiction, debouncedSearch, selectedDate]);
 
   // /admin route (persists session for 15 days across reloads until Logout or expiry)
   if (route.view === 'admin') {
@@ -603,6 +618,11 @@ export default function App() {
         searchQuery={searchQuery}
         onSearchChange={(q) => {
           setSearchQuery(q);
+          setRulingsPage(1);
+        }}
+        selectedDate={selectedDate}
+        onDateChange={(d) => {
+          setSelectedDate(d);
           setRulingsPage(1);
         }}
       />

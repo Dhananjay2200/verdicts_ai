@@ -127,7 +127,7 @@ export default function Footer({
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Verdicts on ${s.name}`}
-                  className={`w-[44px] h-[44px] rounded-[8px] border flex items-center justify-center transition-colors ${
+                  className={`w-[44px] h-[44px] rounded-full border flex items-center justify-center transition-colors ${
                     isDark
                       ? 'bg-[#0C1426]/50 border-[#FBF8F1]/15 text-[#FBF8F1]/80 hover:border-[#C9A227] hover:text-[#C9A227]'
                       : 'bg-white border-[#14213D]/12 text-[#14213D] hover:border-[#C9A227] hover:text-[#C9A227]'
@@ -174,7 +174,7 @@ export default function Footer({
           </div>
 
           {/* 3. Quick Links Column */}
-          <div className="space-y-4">
+          <div className="space-y-4 text-center md:text-left">
             <h3
               className={`font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
                 isDark ? 'text-[#C9A227]' : 'text-[#14213D]'
@@ -182,7 +182,7 @@ export default function Footer({
             >
               Quick Links
             </h3>
-            <div className="flex flex-col items-start gap-2.5">
+            <div className="flex flex-col items-center md:items-start gap-2.5">
               {[
                 { label: 'Home', action: onGoHome },
                 { label: 'About Us', action: () => setInfoModal('about') },

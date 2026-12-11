@@ -22,6 +22,8 @@ export default function Navbar({
   onLogoutReader,
   searchQuery = '',
   onSearchChange,
+  selectedDate = '',
+  onDateChange,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -195,7 +197,7 @@ export default function Navbar({
           </nav>
 
           {/* Mobile Controls */}
-          <div className="flex md:hidden items-center gap-1.5">
+          <div className="flex md:hidden items-center gap-1">
             {onSearchChange && (
               <button
                 type="button"
@@ -208,9 +210,9 @@ export default function Navbar({
                 }}
                 aria-label="Toggle search"
                 aria-expanded={mobileSearchOpen}
-                className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center text-[#C9A227] cursor-pointer"
               >
-                {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+                {mobileSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
               </button>
             )}
             {reader && (reader.name || reader.email) ? (
@@ -219,7 +221,7 @@ export default function Navbar({
                 onClick={onLogoutReader}
                 aria-label="Sign out"
                 title={`Signed in as ${reader.email || reader.name}`}
-                className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-xs font-bold text-[#C9A227] cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center text-xs font-bold text-[#C9A227] cursor-pointer"
               >
                 {(reader.name || reader.email || 'U').slice(0, 2).toUpperCase()}
               </button>
@@ -233,13 +235,9 @@ export default function Navbar({
                   }}
                   aria-label="Sign in"
                   title="Sign in"
-                  className="w-11 h-11 rounded-[8px] flex items-center justify-center cursor-pointer"
-                  style={{
-                    backgroundColor: isDark ? '#C9A227' : '#14213D',
-                    color: isDark ? '#14213D' : '#FBF8F1',
-                  }}
+                  className="w-10 h-10 flex items-center justify-center cursor-pointer text-[var(--text-primary)]"
                 >
-                  <User className="w-4 h-4" />
+                  <User className="w-5 h-5 text-[#C9A227]" />
                 </button>
               )
             )}
@@ -247,9 +245,9 @@ export default function Navbar({
               type="button"
               onClick={onToggleTheme}
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] cursor-pointer"
+              className="w-10 h-10 flex items-center justify-center text-[#C9A227] cursor-pointer"
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#14213D]" />}
+              {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5 text-[#14213D]" />}
             </button>
             <button
               type="button"
@@ -363,6 +361,37 @@ export default function Navbar({
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+
+              {onDateChange && (
+                <div className="space-y-1.5">
+                  <label htmlFor="vd-mobile-date" className="vd-label-sc block">Filter by Date</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="vd-mobile-date"
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => {
+                        onDateChange(e.target.value);
+                        setSheetOpen(false);
+                      }}
+                      style={{ background: 'var(--input-bg)' }}
+                      className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-[8px] border border-[var(--pill-border)] text-sm text-[var(--text-primary)]"
+                    />
+                    {selectedDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDateChange('');
+                          setSheetOpen(false);
+                        }}
+                        className="min-h-[44px] px-3 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
