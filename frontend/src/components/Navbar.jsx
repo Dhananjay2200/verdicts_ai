@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User } from 'lucide-react';
+import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
@@ -28,7 +28,10 @@ export default function Navbar({
   const [scrolled, setScrolled] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [jurisdictionOpen, setJurisdictionOpen] = useState(false);
+  const [mobileJurisdictionOpen, setMobileJurisdictionOpen] = useState(false);
   const mobileSearchRef = useRef(null);
+  const jurisdictionRef = useRef(null);
   const { scrollY } = useScroll();
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
@@ -36,7 +39,28 @@ export default function Navbar({
   });
 
   useEffect(() => {
-    if (!sheetOpen) return;
+    if (!jurisdictionOpen) return;
+    const onDown = (e) => {
+      if (jurisdictionRef.current && !jurisdictionRef.current.contains(e.target)) {
+        setJurisdictionOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setJurisdictionOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [jurisdictionOpen]);
+
+  useEffect(() => {
+    if (!sheetOpen) {
+      setMobileJurisdictionOpen(false);
+      return;
+    }
     const onKey = (e) => {
       if (e.key === 'Escape') setSheetOpen(false);
     };
@@ -121,24 +145,62 @@ export default function Navbar({
             )}
 
             {onJurisdictionChange && (
-              <div className="relative flex items-center gap-1.5 px-3 min-h-[40px] rounded-[8px] spatial-pill text-xs">
-                <Globe2 className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />
-                <select
+              <div ref={jurisdictionRef} className="relative">
+                <button
+                  type="button"
                   aria-label="Filter by jurisdiction"
-                  value={selectedJurisdiction}
-                  onChange={(e) => onJurisdictionChange(e.target.value)}
-                  className="bg-transparent text-[var(--text-primary)] font-medium focus:outline-none cursor-pointer max-w-[155px] truncate"
+                  aria-haspopup="listbox"
+                  aria-expanded={jurisdictionOpen}
+                  onClick={() => setJurisdictionOpen((v) => !v)}
+                  className="flex items-center gap-1.5 px-3 min-h-[40px] rounded-[8px] spatial-pill text-xs text-[var(--text-primary)] font-medium cursor-pointer max-w-[190px]"
                 >
-                  {jurisdictionOptions.map((j) => (
-                    <option
-                      key={j}
-                      value={j}
-                      className={isDark ? 'bg-[#14213D] text-[#FBF8F1]' : 'bg-[#FFFFFF] text-[#14213D]'}
+                  <Globe2 className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />
+                  <span className="truncate">{selectedJurisdiction}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
+                      jurisdictionOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {jurisdictionOpen && (
+                    <motion.div
+                      role="listbox"
+                      aria-label="Jurisdictions"
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.16 }}
+                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(90vw,280px)] max-h-[55vh] overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--pill-border)] p-1.5 shadow-xl vd-card"
                     >
-                      {j}
-                    </option>
-                  ))}
-                </select>
+                      <div className="flex flex-col gap-0.5">
+                        {jurisdictionOptions.map((j) => {
+                          const active = selectedJurisdiction === j;
+                          return (
+                            <button
+                              key={j}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => {
+                                onJurisdictionChange(j);
+                                setJurisdictionOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2 rounded-[8px] text-xs font-medium transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#C9A227] text-[#14213D] font-semibold'
+                                  : 'text-[var(--text-primary)] hover:bg-[#C9A227]/15'
+                              }`}
+                            >
+                              {j}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
 
@@ -342,25 +404,56 @@ export default function Navbar({
               {onJurisdictionChange && (
                 <div className="space-y-1.5">
                   <label className="vd-label-sc block">Jurisdiction</label>
-                  <select
-                    value={selectedJurisdiction}
-                    onChange={(e) => {
-                      onJurisdictionChange(e.target.value);
-                      setSheetOpen(false);
-                    }}
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={mobileJurisdictionOpen}
+                    onClick={() => setMobileJurisdictionOpen((v) => !v)}
                     style={{ background: 'var(--input-bg)' }}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[8px] border border-[var(--pill-border)] text-sm text-[var(--text-primary)]"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[8px] border border-[var(--pill-border)] text-sm text-[var(--text-primary)] flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    {jurisdictionOptions.map((j) => (
-                      <option
-                        key={j}
-                        value={j}
-                        className={isDark ? 'bg-[#14213D] text-[#FBF8F1]' : 'bg-[#FFFFFF] text-[#14213D]'}
-                      >
-                        {j}
-                      </option>
-                    ))}
-                  </select>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Globe2 className="w-4 h-4 text-[#C9A227] shrink-0" />
+                      <span className="truncate">{selectedJurisdiction}</span>
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${
+                        mobileJurisdictionOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {mobileJurisdictionOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Jurisdictions"
+                      style={{ background: 'var(--input-bg)' }}
+                      className="max-h-[38vh] overflow-y-auto overscroll-contain rounded-[8px] border border-[var(--pill-border)] p-1.5 space-y-1"
+                    >
+                      {jurisdictionOptions.map((j) => {
+                        const active = selectedJurisdiction === j;
+                        return (
+                          <button
+                            key={j}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => {
+                              onJurisdictionChange(j);
+                              setMobileJurisdictionOpen(false);
+                              setSheetOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2.5 rounded-[6px] text-sm font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#C9A227] text-[#14213D] font-semibold'
+                                : 'text-[var(--text-primary)] hover:bg-[#C9A227]/15'
+                            }`}
+                          >
+                            {j}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
