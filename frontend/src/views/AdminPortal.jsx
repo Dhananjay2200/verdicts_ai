@@ -76,6 +76,10 @@ export default function AdminPortal({
   const [generating, setGenerating] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const onAuthExpiredRef = useRef(onAuthExpired);
+  useEffect(() => {
+    onAuthExpiredRef.current = onAuthExpired;
+  }, [onAuthExpired]);
 
   const showToast = useCallback((message, tone = 'info') => {
     setToast({ message, tone });
@@ -161,16 +165,16 @@ export default function AdminPortal({
         if (topicsRes.status === 'fulfilled') setTopics(topicsRes.value?.topics || topicsRes.value || []);
         if (autoRes.status === 'fulfilled') setAutomationStatus(autoRes.value);
         else if (autoRes.reason?.status === 401) {
-          onAuthExpired?.();
+          onAuthExpiredRef.current?.();
         }
       } catch (err) {
-        if (err?.status === 401) onAuthExpired?.();
+        if (err?.status === 401) onAuthExpiredRef.current?.();
       } finally {
         setLoading(false);
         setIsRefreshing(false);
       }
     },
-    [fetchInitialArticlesFast, fetchRemainingArticlesBackground, token, onAuthExpired]
+    [fetchInitialArticlesFast, fetchRemainingArticlesBackground, token]
   );
 
   const loadComments = useCallback(async () => {
@@ -179,11 +183,11 @@ export default function AdminPortal({
       const data = await getAdminComments(token);
       setComments(Array.isArray(data) ? data : data?.comments || []);
     } catch (err) {
-      if (err?.status === 401) onAuthExpired?.();
+      if (err?.status === 401) onAuthExpiredRef.current?.();
     } finally {
       setCommentsLoading(false);
     }
-  }, [token, onAuthExpired]);
+  }, [token]);
 
   const loadTraffic = useCallback(
     async (days = trafficDays, start = trafficStartDate, end = trafficEndDate) => {
@@ -192,19 +196,20 @@ export default function AdminPortal({
         const data = await getTrafficAnalytics(days, 100, token, start, end);
         setTrafficData(data);
       } catch (err) {
-        if (err?.status === 401) onAuthExpired?.();
+        if (err?.status === 401) onAuthExpiredRef.current?.();
       } finally {
         setTrafficLoading(false);
       }
     },
-    [trafficDays, trafficStartDate, trafficEndDate, token, onAuthExpired]
+    [trafficDays, trafficStartDate, trafficEndDate, token]
   );
 
   useEffect(() => {
     loadAll();
     loadComments();
     loadTraffic(30);
-  }, [loadAll, loadComments, loadTraffic]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   // Live refresh in Admin Panel every 25s when tab is visible
   useEffect(() => {
