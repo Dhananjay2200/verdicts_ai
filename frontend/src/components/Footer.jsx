@@ -119,7 +119,7 @@ export default function Footer({
               Plain-English court rulings, Supreme Court and High Court judgments, and legal analysis at verdicts.in.
             </p>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-center md:justify-start gap-2.5">
               {SOCIAL_LINKS.map((s) => (
                 <a
                   key={s.name}
@@ -222,18 +222,6 @@ export default function Footer({
                 SEND US A MAIL
               </div>
               <form onSubmit={handleSubscribe} className="space-y-2.5">
-                <input
-                  type="text"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Your message (optional)"
-                  aria-label="Your message"
-                  className={`w-full h-9 px-3.5 rounded-[8px] border text-xs focus:outline-none focus:border-[#C9A227] ${
-                    isDark
-                      ? 'bg-[#14213D] border-[#FBF8F1]/15 text-[#FBF8F1] placeholder:text-[#A9B0BF]'
-                      : 'bg-[#FBF8F1] border-[#14213D]/15 text-[#1B1B1B] placeholder:text-[#5B6475]'
-                  }`}
-                />
                 <div className="flex items-center gap-2">
                   <label htmlFor="vd-footer-email" className="sr-only">
                     Your email
@@ -260,6 +248,18 @@ export default function Footer({
                     {sending ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                   </button>
                 </div>
+                <input
+                  type="text"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Your message (optional)"
+                  aria-label="Your message"
+                  className={`w-full h-9 px-3.5 rounded-[8px] border text-xs focus:outline-none focus:border-[#C9A227] ${
+                    isDark
+                      ? 'bg-[#14213D] border-[#FBF8F1]/15 text-[#FBF8F1] placeholder:text-[#A9B0BF]'
+                      : 'bg-[#FBF8F1] border-[#14213D]/15 text-[#1B1B1B] placeholder:text-[#5B6475]'
+                  }`}
+                />
               </form>
               {statusMsg && (
                 <p className={`text-xs font-medium ${statusError ? 'text-[#7A1F2B] dark:text-rose-400' : 'text-[#C9A227]'}`}>
@@ -270,21 +270,10 @@ export default function Footer({
           </div>
         </div>
 
-        {/* Mandatory Legal Disclaimer on Every Page Footer */}
-        <div
-          className={`mt-7 rounded-[8px] border px-4 py-2.5 text-xs font-medium text-center ${
-            isDark
-              ? 'bg-[#0C1426]/60 border-[#C9A227]/30 text-[#FBF8F1]/85'
-              : 'bg-white border-[#14213D]/12 text-[#5B6475]'
-          }`}
-        >
-          General legal information, not legal advice. Consult a lawyer for your situation.
-        </div>
-
         {/* Bottom Divider Bar */}
-        <div className="mt-5 pt-5 border-t border-[var(--divider)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+        <div className="mt-6 pt-5 border-t border-[var(--divider)] flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 text-xs text-[var(--text-muted)] text-center sm:text-left">
           <div>
-            &copy; {year}{' '}
+            &copy; {year} Verdicts. All rights reserved. | Developed by{' '}
             <a
               href="https://kalpitevolution.com/"
               target="_blank"
@@ -293,19 +282,7 @@ export default function Footer({
             >
               Kalpit Evolution
             </a>
-            . All rights reserved.
           </div>
-
-          {onOpenPrivacy && (
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
-              className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)] hover:text-[#C9A227] cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-[#C9A227]" />
-              <span>Privacy Policy</span>
-            </button>
-          )}
         </div>
       </div>
 

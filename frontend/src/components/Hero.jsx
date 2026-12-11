@@ -37,30 +37,6 @@ export default function Hero({
             Supreme Court and High Court rulings, new laws, and landmark precedents—distilled in plain English with exact citations.
           </p>
 
-          {/* Editorial Search Bar */}
-          <div className="max-w-xl">
-            <div className="relative vd-card p-1 flex items-center">
-              <Search className="w-4 h-4 text-[#C9A227] ml-3.5 shrink-0" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search rulings, courts, citations, or laws…"
-                aria-label="Search court rulings"
-                className="w-full bg-transparent px-3 py-2.5 text-sm sm:text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  aria-label="Clear search"
-                  className="p-2 mr-1 rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
         </motion.div>
 
         {/* Right: Judgment Stamp Card */}

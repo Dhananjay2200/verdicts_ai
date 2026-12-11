@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import BrandLoader from '../../components/BrandLoader';
 
-export default function GeneratePage({ categories = [], onTriggerGenerate }) {
+export default function GeneratePage({ categories = [], onTriggerGenerate, onGenerate }) {
   const [brief, setBrief] = useState('');
   const [category, setCategory] = useState(categories[0] || 'Constitutional & Democratic Law');
   const [mode, setMode] = useState('buffer'); // 'publish' | 'buffer' | 'draft'
   const [bulkText, setBulkText] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState('');
+  const triggerFn = onTriggerGenerate || onGenerate;
 
   const handleSingle = async (e) => {
     e.preventDefault();
@@ -16,7 +17,7 @@ export default function GeneratePage({ categories = [], onTriggerGenerate }) {
     setRunning(true);
     setResult('');
     try {
-      await onTriggerGenerate?.({ brief: brief.trim(), category, mode });
+      await triggerFn?.({ brief: brief.trim(), category, mode });
       setResult(`Generated ruling brief for "${brief.trim()}" (${mode}).`);
       setBrief('');
     } catch (err) {
@@ -34,10 +35,12 @@ export default function GeneratePage({ categories = [], onTriggerGenerate }) {
     setResult('');
     try {
       for (const line of lines) {
-        await onTriggerGenerate?.({ brief: line, category, mode });
+        await triggerFn?.({ brief: line, category, mode });
       }
       setResult(`Queued ${lines.length} briefs from bulk list.`);
       setBulkText('');
+    } catch (err) {
+      setResult(err?.message || 'Bulk generation failed.');
     } finally {
       setRunning(false);
     }

@@ -558,9 +558,12 @@ export async function trackVisit(payload) {
   return res.data;
 }
 
-export async function getTrafficAnalytics(days = 30, limit = 80, token = null) {
+export async function getTrafficAnalytics(days = 30, limit = 80, token = null, startDate = '', endDate = '') {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const res = await requestJson(`/api/v1/analytics/traffic?days=${days}&limit=${limit}`, {
+  const params = new URLSearchParams({ days: String(days), limit: String(limit) });
+  if (startDate) params.set('start_date', startDate);
+  if (endDate) params.set('end_date', endDate);
+  const res = await requestJson(`/api/v1/analytics/traffic?${params.toString()}`, {
     credentials: 'include',
     cache: 'no-store',
     headers,

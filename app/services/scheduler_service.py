@@ -16,6 +16,7 @@ from app.database.models import VerdictArticle, SystemSetting
 from app.utils.logging import logger
 
 AUTOMATION_STATE_KEY = "automation_state"
+IST = timezone(timedelta(hours=5, minutes=30))
 _scheduler_task: Optional[asyncio.Task] = None
 _stop_event: Optional[asyncio.Event] = None
 
@@ -58,7 +59,10 @@ def _parse_iso(val: Optional[str]) -> Optional[datetime]:
     if not val:
         return None
     try:
-        return datetime.fromisoformat(val)
+        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
     except Exception:
         return None
 
@@ -111,9 +115,14 @@ class AutomationManager:
     def get_articles_today_count(self, last_reset_iso: Optional[str] = None) -> int:
         db = SessionLocal()
         try:
-            today_start = datetime.combine(date.today(), datetime.min.time())
-            last_reset = _parse_iso(last_reset_iso) or today_start
-            effective_start = max(today_start, last_reset)
+            now_ist = datetime.now(IST)
+            today_start_ist_utc = (
+                datetime(now_ist.year, now_ist.month, now_ist.day, tzinfo=IST)
+                .astimezone(timezone.utc)
+                .replace(tzinfo=None)
+            )
+            last_reset = _parse_iso(last_reset_iso) or today_start_ist_utc
+            effective_start = max(today_start_ist_utc, last_reset)
             return db.query(VerdictArticle).filter(VerdictArticle.created_at >= effective_start).count()
         except Exception as e:
             logger.warning(f"Error checking today's articles: {e}")
@@ -123,7 +132,7 @@ class AutomationManager:
 
     def reset_counter(self) -> Dict[str, Any]:
         """Manually resets the 24-hour daily articles counter across all workers."""
-        now_iso = datetime.utcnow().isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat()
         self._mutate_state(lambda s: s.__setitem__("last_reset_at", now_iso))
         logger.info("[Automation] Daily articles counter has been manually reset.")
         return self.get_status()
@@ -143,9 +152,9 @@ class AutomationManager:
             delta = (next_run_dt - datetime.utcnow()).total_seconds()
             seconds_until = max(0, int(delta))
 
-        now_utc = datetime.now(timezone.utc)
-        midnight_utc = (now_utc + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-        seconds_until_reset = int((midnight_utc - now_utc).total_seconds())
+        now_ist = datetime.now(IST)
+        midnight_ist = (now_ist + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        seconds_until_reset = int((midnight_ist - now_ist).total_seconds())
 
         return {
             "is_running": is_running,
@@ -156,7 +165,7 @@ class AutomationManager:
             "progress_percent": min(100.0, progress),
             "seconds_until_next_run": seconds_until,
             "seconds_until_reset": seconds_until_reset,
-            "current_cycle_date": now_utc.date().isoformat(),
+            "current_cycle_date": now_ist.date().isoformat(),
             "total_runs": int(state.get("total_runs") or 0),
             "successful_runs": int(state.get("successful_runs") or 0),
             "failed_runs": int(state.get("failed_runs") or 0),
@@ -172,7 +181,7 @@ class AutomationManager:
 
         def _mark_start(s: Dict[str, Any]) -> None:
             s["total_runs"] = int(s.get("total_runs") or 0) + 1
-            s["last_run_at"] = datetime.utcnow().isoformat()
+            s["last_run_at"] = datetime.now(timezone.utc).isoformat()
 
         state = self._mutate_state(_mark_start)
         run_num = int(state.get("total_runs") or 1)
@@ -282,7 +291,7 @@ class AutomationManager:
                     if not st_after.get("is_running") or st_after.get("owner_pid") != my_pid:
                         break
 
-                    next_dt = (datetime.utcnow() + timedelta(seconds=interval)).isoformat()
+                    next_dt = (datetime.now(timezone.utc) + timedelta(seconds=interval)).isoformat()
                     self._mutate_state(lambda s: s.__setitem__("next_run_at", next_dt))
 
                     if not await _sleep_checking_state(interval):
@@ -313,11 +322,17 @@ class AutomationManager:
         claimed = {"won": False, "interval": 300, "target": settings.DAILY_ARTICLE_LIMIT, "delay": 10}
 
         def _try_claim(s: Dict[str, Any]) -> None:
+            if settings.AUTO_START_AUTOMATION and not s.get("manual_pause"):
+                s["is_running"] = True
             if not s.get("is_running"):
                 return
             owner = s.get("owner_pid")
-            if owner and _pid_is_alive(owner):
-                return
+            if owner:
+                if owner == my_pid:
+                    if _scheduler_task and not _scheduler_task.done():
+                        return
+                elif _pid_is_alive(owner):
+                    return
 
             interval = int(s.get("interval_seconds") or 300)
             target = int(s.get("daily_target") or settings.DAILY_ARTICLE_LIMIT)
@@ -325,7 +340,7 @@ class AutomationManager:
             remaining = int((next_dt - datetime.utcnow()).total_seconds()) if next_dt else 10
             delay = max(10, min(interval, remaining))
             s["owner_pid"] = my_pid
-            s["next_run_at"] = (datetime.utcnow() + timedelta(seconds=delay)).isoformat()
+            s["next_run_at"] = (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()
             claimed["won"] = True
             claimed["interval"] = interval
             claimed["target"] = target
@@ -379,8 +394,9 @@ class AutomationManager:
             s["interval_seconds"] = interval_seconds
             s["daily_target"] = daily_target
             s["is_running"] = True
+            s["manual_pause"] = False
             s["owner_pid"] = my_pid
-            s["next_run_at"] = datetime.utcnow().isoformat()
+            s["next_run_at"] = datetime.now(timezone.utc).isoformat()
 
         self._mutate_state(_activate)
         if state_holder["already_live"]:
@@ -405,6 +421,7 @@ class AutomationManager:
 
         def _deactivate(s: Dict[str, Any]) -> None:
             s["is_running"] = False
+            s["manual_pause"] = True
             s["owner_pid"] = None
             s["next_run_at"] = None
 

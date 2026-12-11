@@ -33,6 +33,7 @@ export default function ArticlesPage({
   comments = [],
   onPreviewArticle,
   onPublishArticle,
+  onBatchPublish,
   onToggleStatus,
   onDeleteArticle,
   onToggleCommentVisibility,
@@ -44,7 +45,6 @@ export default function ArticlesPage({
   const [catFilter, setCatFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [minQuality, setMinQuality] = useState(0);
-  const [aiOnly, setAiOnly] = useState('all');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(new Set());
   const [notice, setNotice] = useState('');
@@ -62,12 +62,10 @@ export default function ArticlesPage({
         if (ymd !== dateFilter) return false;
       }
       if (minQuality > 0 && Number(a.score || 0) < minQuality) return false;
-      if (aiOnly === 'yes' && !a.ai_image) return false;
-      if (aiOnly === 'no' && a.ai_image) return false;
       if (!q) return true;
       return `${a.title} ${a.slug} ${a.citation || ''} ${a.article_code || ''}`.toLowerCase().includes(q);
     });
-  }, [articles, tab, search, catFilter, dateFilter, minQuality, aiOnly]);
+  }, [articles, tab, search, catFilter, dateFilter, minQuality]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -203,12 +201,6 @@ export default function ArticlesPage({
               <option value={8.5}>Quality ≥ 8.5</option>
             </select>
 
-            <select value={aiOnly} onChange={(e) => setAiOnly(e.target.value)} className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] px-3 text-xs">
-              <option value="all">AI Image: All</option>
-              <option value="yes">AI Image: Yes</option>
-              <option value="no">AI Image: No</option>
-            </select>
-
             <div className="flex items-center gap-1.5">
               <input
                 type="date"
@@ -235,9 +227,53 @@ export default function ArticlesPage({
             </div>
           </div>
 
+          {tab === 'IN_REVIEW' && filtered.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#C9A227]/60 bg-[#C9A227]/10 px-4 py-2.5 text-xs">
+              <span className="font-semibold">
+                {filtered.length} held ruling(s) awaiting review
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {selected.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await onBatchPublish?.(Array.from(selected));
+                      setSelected(new Set());
+                    }}
+                    className="rounded-[8px] bg-[#14213D] text-[#C9A227] border border-[#C9A227] px-3.5 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Publish Selected ({selected.size})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onBatchPublish?.(filtered.map((a) => a.id));
+                    setSelected(new Set());
+                  }}
+                  className="rounded-[8px] bg-[#C9A227] text-[#14213D] px-3.5 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Publish All Held ({filtered.length})
+                </button>
+              </div>
+            </div>
+          )}
+
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-[8px] border border-[#C9A227] bg-[#C9A227]/12 px-4 py-2.5 text-xs">
               <span className="font-bold">{selected.size} selected</span>
+              {(tab === 'IN_REVIEW' || tab === 'READY') && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onBatchPublish?.(Array.from(selected));
+                    setSelected(new Set());
+                  }}
+                  className="rounded-[8px] bg-[#C9A227] text-[#14213D] px-3 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Publish selected
+                </button>
+              )}
               <button type="button" onClick={() => notify(`Archived ${selected.size} rulings.`)} className="rounded-[8px] bg-[var(--vd-surface)] border border-[var(--divider)] px-3 py-1.5 font-semibold cursor-pointer">
                 Archive selected
               </button>

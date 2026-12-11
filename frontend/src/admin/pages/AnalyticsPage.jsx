@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Bot, Download, RefreshCw } from 'lucide-react';
 
-const VIEWS = ['Overview', 'AI Tools & Bots', 'Per Article', 'Per Page Type', 'Per Category', 'Sources', 'Devices', 'Countries', 'Search Keywords', 'Real-time'];
+const VIEWS = ['Overview', 'Search Engines', 'AI Tools & Bots', 'Per Article', 'Per Page Type', 'Per Category', 'Sources', 'Devices', 'Countries', 'Search Keywords', 'Real-time'];
 
 function countBy(items, getKey, limit = 10) {
   const map = {};
@@ -16,10 +16,22 @@ function countBy(items, getKey, limit = 10) {
     .slice(0, limit);
 }
 
-export default function AnalyticsPage({ trafficData = null, trafficLoading = false, articles = [], onDaysChange, onRefresh }) {
+export default function AnalyticsPage({
+  trafficData = null,
+  trafficLoading = false,
+  days: propDays = 30,
+  startDate = '',
+  endDate = '',
+  articles = [],
+  onDaysChange,
+  onDateRangeChange,
+  onRefresh,
+}) {
   const [view, setView] = useState('Overview');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(propDays);
   const [dateFilter, setDateFilter] = useState('');
+  const [fromDate, setFromDate] = useState(startDate);
+  const [toDate, setToDate] = useState(endDate);
 
   const summary = trafficData?.summary || {};
   const bySource = Array.isArray(trafficData?.by_source)
@@ -40,9 +52,18 @@ export default function AnalyticsPage({ trafficData = null, trafficLoading = fal
   const aiBots =
     summary.ai_crawlers ??
     bySource.filter((s) => (s.source_type || '').toLowerCase() === 'ai_crawler').reduce((sum, s) => sum + (s.count || 0), 0);
-  const searchBots =
-    summary.search_crawlers ??
-    bySource.filter((s) => (s.source_type || '').toLowerCase() === 'search_crawler').reduce((sum, s) => sum + (s.count || 0), 0);
+  const searchVisits =
+    trafficData?.search_visits ??
+    bySource.filter((s) => ['search_engine', 'search_crawler'].includes((s.source_type || '').toLowerCase())).reduce((sum, s) => sum + (s.count || 0), 0);
+  const searchEngineSources = useMemo(
+    () =>
+      bySource.filter(
+        (s) =>
+          ['search_engine', 'search_crawler'].includes((s.source_type || '').toLowerCase()) ||
+          /google|bing|duckduckgo|yahoo|brave|yandex|baidu/i.test(s.source_name || '')
+      ),
+    [bySource]
+  );
   const avgDurationSec = useMemo(() => {
     if (summary.avg_duration_seconds != null) return summary.avg_duration_seconds;
     const withDur = allRecent.filter((r) => Number(r.duration_seconds || 0) > 0);
@@ -77,6 +98,11 @@ export default function AnalyticsPage({ trafficData = null, trafficLoading = fal
 
   const activeChartData = useMemo(() => {
     switch (view) {
+      case 'Search Engines':
+        return searchEngineSources.slice(0, 8).map((s) => ({
+          name: (s.source_name || 'Search').slice(0, 18),
+          count: s.count ?? 0,
+        }));
       case 'AI Tools & Bots':
         return aiSources.slice(0, 8).map((s) => ({
           name: (s.source_name || 'AI').slice(0, 18),
@@ -138,7 +164,7 @@ export default function AnalyticsPage({ trafficData = null, trafficLoading = fal
   }, [view, recent]);
 
   const exportCsv = () => {
-    const csv = `Metric,Value\nTotal Visits,${totalVisits}\nAI Referrals,${aiReferrals}\nAI & Search Bots,${aiBots + searchBots}\nAvg Duration,${avgDurationSec}`;
+    const csv = `Metric,Value\nTotal Visits,${totalVisits}\nAI Referrals,${aiReferrals}\nSearch Engine Visits,${searchVisits}\nAI Crawlers,${aiBots}\nAvg Duration,${avgDurationSec}`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -156,30 +182,61 @@ export default function AnalyticsPage({ trafficData = null, trafficLoading = fal
           <h1 className="font-editorial text-2xl font-bold">Analytics &amp; AI Tracking</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="Filter traffic by date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-3 text-xs font-semibold"
-          />
-          {dateFilter && (
-            <button type="button" onClick={() => setDateFilter('')} className="h-10 px-3 rounded-[8px] border border-[var(--divider)] text-xs font-semibold cursor-pointer">
-              Clear
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-[var(--text-muted)] font-semibold">From</span>
+            <input
+              type="date"
+              aria-label="Analytics from date"
+              value={fromDate}
+              onChange={(e) => {
+                const v = e.target.value;
+                setFromDate(v);
+                onDateRangeChange?.(v, toDate);
+              }}
+              className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] text-[var(--text-primary)] px-2.5 text-xs font-semibold"
+            />
+            <span className="text-[var(--text-muted)] font-semibold">To</span>
+            <input
+              type="date"
+              aria-label="Analytics to date"
+              value={toDate}
+              onChange={(e) => {
+                const v = e.target.value;
+                setToDate(v);
+                onDateRangeChange?.(fromDate, v);
+              }}
+              className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] text-[var(--text-primary)] px-2.5 text-xs font-semibold"
+            />
+            {(fromDate || toDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFromDate('');
+                  setToDate('');
+                  onDateRangeChange?.('', '');
+                }}
+                className="h-10 px-2.5 rounded-[8px] border border-[var(--divider)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
           <select
             value={days}
             onChange={(e) => {
               const next = Number(e.target.value);
               setDays(next);
+              setFromDate('');
+              setToDate('');
               onDaysChange?.(next);
             }}
-            className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-3 text-xs font-semibold"
+            className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] text-[var(--text-primary)] px-3 text-xs font-semibold"
           >
+            <option value={1}>Today / 24h</option>
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
             <option value={90}>Last 90 days</option>
+            <option value={365}>Last 1 year</option>
           </select>
           {onRefresh && (
             <button type="button" onClick={onRefresh} className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-3 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
@@ -201,10 +258,10 @@ export default function AnalyticsPage({ trafficData = null, trafficLoading = fal
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">Total Visits</p><p className="mt-1 text-2xl font-bold tabular-nums">{totalVisits}</p></div>
-        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">AI Referrals</p><p className="mt-1 text-2xl font-bold text-[#C9A227] tabular-nums">{aiReferrals}</p></div>
-        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">AI &amp; Search Bots</p><p className="mt-1 text-2xl font-bold tabular-nums">{aiBots + searchBots}</p></div>
-        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">Avg Duration</p><p className="mt-1 text-2xl font-bold tabular-nums">{avgDurationSec}s</p></div>
+        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">Total Visits</p><p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-primary)]">{totalVisits}</p></div>
+        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">Search Engines (Google/Bing)</p><p className="mt-1 text-2xl font-bold text-[#C9A227] tabular-nums">{searchVisits}</p></div>
+        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">AI Referrals &amp; Bots</p><p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-primary)]">{aiReferrals + aiBots}</p></div>
+        <div className="vd-card p-4"><p className="text-xs text-[var(--text-muted)]">Avg Duration</p><p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-primary)]">{avgDurationSec}s</p></div>
       </div>
 
       <div className="vd-card p-5">
@@ -236,14 +293,21 @@ export default function AnalyticsPage({ trafficData = null, trafficLoading = fal
               No {view.toLowerCase()} data recorded for this range yet.
             </div>
           ) : (
-            <div className="h-64">
+            <div className="h-64 min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={activeChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(20,33,61,0.12)" />
-                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#14213D" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--divider)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-muted)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--vd-surface)',
+                      borderColor: 'var(--divider)',
+                      color: 'var(--text-primary)',
+                    }}
+                    labelStyle={{ color: 'var(--text-primary)' }}
+                  />
+                  <Bar dataKey="count" fill="#C9A227" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -1,16 +1,13 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import AdminShell from '../admin/AdminShell';
 import DashboardPage from '../admin/pages/DashboardPage';
-import ArticlesPage from '../admin/pages/ArticlesPage';
-import GeneratePage from '../admin/pages/GeneratePage';
-import CategoriesPage from '../admin/pages/CategoriesPage';
-import MediaPage from '../admin/pages/MediaPage';
-import PipelinePage from '../admin/pages/PipelinePage';
-import AnalyticsPage from '../admin/pages/AnalyticsPage';
-import SourceRequestsPage from '../admin/pages/SourceRequestsPage';
-import SettingsPage from '../admin/pages/SettingsPage';
-import UsersPage from '../admin/pages/UsersPage';
 import BrandLoader from '../components/BrandLoader';
+const ArticlesPage = lazy(() => import('../admin/pages/ArticlesPage'));
+const GeneratePage = lazy(() => import('../admin/pages/GeneratePage'));
+const CategoriesPage = lazy(() => import('../admin/pages/CategoriesPage'));
+const MediaPage = lazy(() => import('../admin/pages/MediaPage'));
+const PipelinePage = lazy(() => import('../admin/pages/PipelinePage'));
+const AnalyticsPage = lazy(() => import('../admin/pages/AnalyticsPage'));
 import {
   buildApiUrl,
   fetchArticles,
@@ -68,11 +65,14 @@ export default function AdminPortal({
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [trafficData, setTrafficData] = useState(null);
   const [trafficDays, setTrafficDays] = useState(30);
+  const [trafficStartDate, setTrafficStartDate] = useState('');
+  const [trafficEndDate, setTrafficEndDate] = useState('');
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [automationStatus, setAutomationStatus] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [togglingAutomation, setTogglingAutomation] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
@@ -94,40 +94,42 @@ export default function AdminPortal({
     });
   }, []);
 
-  const fetchAllArticlesChunked = useCallback(async () => {
+  const fetchInitialArticlesFast = useCallback(async () => {
+    const [firstRes, heldRes] = await Promise.allSettled([
+      fetchArticles({ status: 'ALL', limit: 120, offset: 0, bypassCache: true }),
+      fetchArticles({ status: 'IN_REVIEW', limit: 200, offset: 0, bypassCache: true }),
+    ]);
+    const firstBatch = firstRes.status === 'fulfilled' ? firstRes.value?.articles || [] : [];
+    const total = firstRes.status === 'fulfilled' ? Number(firstRes.value?.total || firstBatch.length) : firstBatch.length;
+    const heldBatch = heldRes.status === 'fulfilled' ? heldRes.value?.articles || [] : [];
+    const byId = new Map(firstBatch.map((a) => [a.id, a]));
+    for (const item of heldBatch) {
+      if (item?.id != null) byId.set(item.id, item);
+    }
+    return { items: Array.from(byId.values()), total, firstCount: firstBatch.length };
+  }, []);
+
+  const fetchRemainingArticlesBackground = useCallback(async (startOffset, total) => {
+    if (startOffset >= total) return;
     const chunkSize = 500;
-    let offset = 0;
-    const combined = [];
-    // Fetch across all statuses without a 1000-record cap
-    while (offset < 10000) {
-      const res = await fetchArticles({
-        status: 'ALL',
-        limit: chunkSize,
-        offset,
-        bypassCache: true,
-      });
+    let offset = startOffset;
+    const extra = [];
+    while (offset < Math.min(total, 10000)) {
+      const res = await fetchArticles({ status: 'ALL', limit: chunkSize, offset, bypassCache: true });
       const batch = res?.articles || [];
-      combined.push(...batch);
-      if (batch.length < chunkSize || combined.length >= (res?.total || 0)) break;
+      if (!batch.length) break;
+      extra.push(...batch);
+      if (batch.length < chunkSize) break;
       offset += chunkSize;
     }
-
-    // Explicitly also fetch IN_REVIEW (Held) items in case ALL cache was warm
-    try {
-      const heldRes = await fetchArticles({
-        status: 'IN_REVIEW',
-        limit: chunkSize,
-        offset: 0,
-        bypassCache: true,
+    if (extra.length) {
+      setArticles((prev) => {
+        const byId = new Map(prev.map((a) => [a.id, a]));
+        for (const item of extra) {
+          if (item?.id != null) byId.set(item.id, item);
+        }
+        return Array.from(byId.values());
       });
-      const heldBatch = heldRes?.articles || [];
-      const byId = new Map(combined.map((a) => [a.id, a]));
-      for (const item of heldBatch) {
-        if (item?.id != null) byId.set(item.id, item);
-      }
-      return Array.from(byId.values());
-    } catch {
-      return combined;
     }
   }, []);
 
@@ -136,14 +138,25 @@ export default function AdminPortal({
       if (!silent) setLoading(true);
       else setIsRefreshing(true);
       try {
-        const [allArts, statsRes, topicsRes, autoRes] = await Promise.allSettled([
-          fetchAllArticlesChunked(),
+        const [fastArts, statsRes, topicsRes, autoRes] = await Promise.allSettled([
+          fetchInitialArticlesFast(),
           fetchPublishingStats({ bypassCache: true }),
           fetchTopics({ limit: 100 }),
           adminFetch('/api/v1/automation/status', { token }),
         ]);
 
-        if (allArts.status === 'fulfilled') setArticles(allArts.value);
+        if (fastArts.status === 'fulfilled') {
+          const { items, firstCount, total } = fastArts.value;
+          setArticles((prev) => {
+            if (silent && prev.length > items.length && prev[0]?.id === items[0]?.id) {
+              return prev;
+            }
+            return items;
+          });
+          if (firstCount > 0 && total > firstCount && !silent) {
+            fetchRemainingArticlesBackground(firstCount, total).catch(() => {});
+          }
+        }
         if (statsRes.status === 'fulfilled' && statsRes.value?.stats) setStats(statsRes.value.stats);
         if (topicsRes.status === 'fulfilled') setTopics(topicsRes.value?.topics || topicsRes.value || []);
         if (autoRes.status === 'fulfilled') setAutomationStatus(autoRes.value);
@@ -157,7 +170,7 @@ export default function AdminPortal({
         setIsRefreshing(false);
       }
     },
-    [fetchAllArticlesChunked, token, onAuthExpired]
+    [fetchInitialArticlesFast, fetchRemainingArticlesBackground, token, onAuthExpired]
   );
 
   const loadComments = useCallback(async () => {
@@ -173,10 +186,10 @@ export default function AdminPortal({
   }, [token, onAuthExpired]);
 
   const loadTraffic = useCallback(
-    async (days = trafficDays) => {
+    async (days = trafficDays, start = trafficStartDate, end = trafficEndDate) => {
       setTrafficLoading(true);
       try {
-        const data = await getTrafficAnalytics(days, 100, token);
+        const data = await getTrafficAnalytics(days, 100, token, start, end);
         setTrafficData(data);
       } catch (err) {
         if (err?.status === 401) onAuthExpired?.();
@@ -184,7 +197,7 @@ export default function AdminPortal({
         setTrafficLoading(false);
       }
     },
-    [trafficDays, token, onAuthExpired]
+    [trafficDays, trafficStartDate, trafficEndDate, token, onAuthExpired]
   );
 
   useEffect(() => {
@@ -192,6 +205,16 @@ export default function AdminPortal({
     loadComments();
     loadTraffic(30);
   }, [loadAll, loadComments, loadTraffic]);
+
+  // Live refresh in Admin Panel every 25s when tab is visible
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadAll({ silent: true });
+      }
+    }, 25000);
+    return () => clearInterval(id);
+  }, [loadAll]);
 
   const handleToggleStatus = async (articleId, nextStatus) => {
     try {
@@ -246,18 +269,39 @@ export default function AdminPortal({
     }
   };
 
+  const handleBatchPublish = async (articleIds) => {
+    if (!Array.isArray(articleIds) || articleIds.length === 0) return;
+    try {
+      await Promise.all(
+        articleIds.map((id) =>
+          adminFetch(`/api/v1/articles/${id}/status`, {
+            method: 'PATCH',
+            token,
+            body: { status: 'PUBLISHED' },
+          })
+        )
+      );
+      const idSet = new Set(articleIds);
+      setArticles((prev) => prev.map((a) => (idSet.has(a.id) ? { ...a, status: 'PUBLISHED' } : a)));
+      notifyCatalogUpdated('batch_publish');
+      showToast(`Published ${articleIds.length} ruling(s).`);
+    } catch (err) {
+      if (err?.status === 401) onAuthExpired?.();
+      else showToast(err.message || 'Batch publish failed', 'error');
+    }
+  };
+
   const handleGenerate = async ({ brief, category, mode, onProgress }) => {
     setGenerating(true);
     try {
       onProgress?.(0, 'Dispatching brief to legal research pipeline...');
-      await adminFetch('/api/v1/workflows/trigger', {
+      await adminFetch('/api/v1/workflow/run', {
         method: 'POST',
         token,
         body: {
-          topic_override: brief,
-          category,
-          mode,
-          count: 1,
+          name: brief || undefined,
+          category: category || undefined,
+          article_type: mode === 'news' ? 'LEGAL_NEWS' : 'VERDICT_BRIEF',
         },
       });
       onProgress?.(2, 'Ruling drafted & scored. Refreshing catalog...');
@@ -267,45 +311,58 @@ export default function AdminPortal({
     } catch (err) {
       if (err?.status === 401) onAuthExpired?.();
       else showToast(err.message || 'Generation failed', 'error');
+      throw err;
     } finally {
       setGenerating(false);
     }
   };
 
   const handleStartAutomation = async () => {
+    setTogglingAutomation(true);
     try {
-      await adminFetch('/api/v1/automation/start', { method: 'POST', token });
+      await adminFetch('/api/v1/automation/start', {
+        method: 'POST',
+        token,
+        body: { interval_seconds: 300, daily_target: 200 },
+      });
       showToast('Automation pipeline resumed.');
-      loadAll({ silent: true });
+      await loadAll({ silent: true });
     } catch (err) {
       if (err?.status === 401) onAuthExpired?.();
       else showToast(err.message || 'Could not start automation', 'error');
+    } finally {
+      setTogglingAutomation(false);
     }
   };
 
   const handleStopAutomation = async () => {
+    setTogglingAutomation(true);
     try {
       await adminFetch('/api/v1/automation/stop', { method: 'POST', token });
       showToast('Automation pipeline paused.');
-      loadAll({ silent: true });
+      await loadAll({ silent: true });
     } catch (err) {
       if (err?.status === 401) onAuthExpired?.();
       else showToast(err.message || 'Could not stop automation', 'error');
+    } finally {
+      setTogglingAutomation(false);
     }
   };
 
   const handleRunWorkflow = async () => {
+    setTogglingAutomation(true);
     try {
-      await adminFetch('/api/v1/workflows/trigger', {
+      await adminFetch('/api/v1/automation/trigger-single', {
         method: 'POST',
         token,
-        body: { count: 1 },
       });
       showToast('Manual workflow cycle triggered.');
-      loadAll({ silent: true });
+      await loadAll({ silent: true });
     } catch (err) {
       if (err?.status === 401) onAuthExpired?.();
       else showToast(err.message || 'Workflow trigger failed', 'error');
+    } finally {
+      setTogglingAutomation(false);
     }
   };
 
@@ -352,12 +409,13 @@ export default function AdminPortal({
       {loading ? (
         <BrandLoader label="Loading Verdicts editorial desk..." />
       ) : (
-        <>
+        <Suspense fallback={<BrandLoader label="Loading section..." />}>
           {activeNav === 'dashboard' && (
             <DashboardPage
               stats={stats}
               articles={articles}
               trafficData={trafficData}
+              automationStatus={automationStatus}
               onNavigate={handleNavigate}
             />
           )}
@@ -368,6 +426,7 @@ export default function AdminPortal({
               comments={comments}
               onPreviewArticle={onSelectArticle}
               onPublishArticle={(art) => handleToggleStatus(art.id, 'PUBLISHED')}
+              onBatchPublish={handleBatchPublish}
               onToggleStatus={handleToggleStatus}
               onDeleteArticle={handleDeleteArticle}
               onToggleCommentVisibility={handleToggleComment}
@@ -381,6 +440,8 @@ export default function AdminPortal({
 
           {activeNav === 'generate' && (
             <GeneratePage
+              categories={topics.map((t) => (typeof t === 'string' ? t : t?.name || t?.category)).filter(Boolean)}
+              onTriggerGenerate={handleGenerate}
               onGenerate={handleGenerate}
               generating={generating}
               onShowToast={showToast}
@@ -401,9 +462,9 @@ export default function AdminPortal({
               topics={topics}
               articles={articles}
               automationStatus={automationStatus}
-              onStartAutomation={handleStartAutomation}
-              onStopAutomation={handleStopAutomation}
-              onRunWorkflow={handleRunWorkflow}
+              toggling={togglingAutomation}
+              onToggleAutopilot={automationStatus?.is_running ? handleStopAutomation : handleStartAutomation}
+              onTriggerSingle={handleRunWorkflow}
               onShowToast={showToast}
             />
           )}
@@ -413,27 +474,24 @@ export default function AdminPortal({
               trafficData={trafficData}
               trafficLoading={trafficLoading}
               days={trafficDays}
+              startDate={trafficStartDate}
+              endDate={trafficEndDate}
               onDaysChange={(d) => {
                 setTrafficDays(d);
-                loadTraffic(d);
+                setTrafficStartDate('');
+                setTrafficEndDate('');
+                loadTraffic(d, '', '');
+              }}
+              onDateRangeChange={(start, end) => {
+                setTrafficStartDate(start);
+                setTrafficEndDate(end);
+                loadTraffic(trafficDays, start, end);
               }}
               articles={articles}
-              onRefresh={() => loadTraffic(trafficDays)}
+              onRefresh={() => loadTraffic(trafficDays, trafficStartDate, trafficEndDate)}
             />
           )}
-
-          {(activeNav === 'sources' || activeNav === 'source_requests') && (
-            <SourceRequestsPage onShowToast={showToast} />
-          )}
-
-          {activeNav === 'settings' && (
-            <SettingsPage onShowToast={showToast} />
-          )}
-
-          {activeNav === 'users' && (
-            <UsersPage onShowToast={showToast} />
-          )}
-        </>
+        </Suspense>
       )}
     </AdminShell>
   );

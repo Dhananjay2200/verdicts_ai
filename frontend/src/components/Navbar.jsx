@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
@@ -20,9 +20,13 @@ export default function Navbar({
   reader = null,
   onOpenLogin,
   onLogoutReader,
+  searchQuery = '',
+  onSearchChange,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const mobileSearchRef = useRef(null);
   const { scrollY } = useScroll();
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
@@ -76,6 +80,29 @@ export default function Navbar({
 
           {/* Desktop Controls */}
           <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-2">
+            {onSearchChange && (
+              <label className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-[#C9A227] absolute left-3 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder="Search rulings..."
+                  aria-label="Search rulings"
+                  className="h-10 w-44 lg:w-52 rounded-[8px] spatial-pill pl-8 pr-7 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#C9A227]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
+                    aria-label="Clear search"
+                    className="absolute right-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </label>
+            )}
             {onSelectLegalNews && (
               <button
                 type="button"
@@ -143,10 +170,16 @@ export default function Navbar({
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="min-h-[40px] px-4 rounded-[8px] bg-[#14213D] text-[#FBF8F1] dark:bg-[#C9A227] dark:text-[#14213D] text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-                  style={isDark ? { backgroundColor: '#C9A227', color: '#14213D' } : undefined}
+                  aria-label="Sign in"
+                  title="Sign in"
+                  className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:opacity-90 transition cursor-pointer"
+                  style={
+                    isDark
+                      ? { backgroundColor: '#C9A227', color: '#14213D' }
+                      : { backgroundColor: '#14213D', color: '#FBF8F1' }
+                  }
                 >
-                  Sign in
+                  <User className="w-4 h-4" />
                 </button>
               )
             )}
@@ -163,14 +196,32 @@ export default function Navbar({
 
           {/* Mobile Controls */}
           <div className="flex md:hidden items-center gap-1.5">
+            {onSearchChange && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSearchOpen((prev) => {
+                    const next = !prev;
+                    if (next) setTimeout(() => mobileSearchRef.current?.focus(), 60);
+                    return next;
+                  });
+                }}
+                aria-label="Toggle search"
+                aria-expanded={mobileSearchOpen}
+                className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] cursor-pointer"
+              >
+                {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+              </button>
+            )}
             {reader && (reader.name || reader.email) ? (
               <button
                 type="button"
                 onClick={onLogoutReader}
                 aria-label="Sign out"
-                className="min-h-[44px] px-3 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)]"
+                title={`Signed in as ${reader.email || reader.name}`}
+                className="w-11 h-11 rounded-[8px] spatial-pill flex items-center justify-center text-xs font-bold text-[#C9A227] cursor-pointer"
               >
-                {reader.name || (reader.email || '').split('@')[0]}
+                {(reader.name || reader.email || 'U').slice(0, 2).toUpperCase()}
               </button>
             ) : (
               onOpenLogin && (
@@ -180,13 +231,15 @@ export default function Navbar({
                     setSheetOpen(false);
                     onOpenLogin();
                   }}
-                  className="min-h-[44px] px-3.5 rounded-[8px] text-xs font-semibold"
+                  aria-label="Sign in"
+                  title="Sign in"
+                  className="w-11 h-11 rounded-[8px] flex items-center justify-center cursor-pointer"
                   style={{
                     backgroundColor: isDark ? '#C9A227' : '#14213D',
                     color: isDark ? '#14213D' : '#FBF8F1',
                   }}
                 >
-                  Sign in
+                  <User className="w-4 h-4" />
                 </button>
               )
             )}
@@ -208,6 +261,48 @@ export default function Navbar({
             </button>
           </div>
         </div>
+
+        {/* Mobile Expandable Search Bar under Header */}
+        <AnimatePresence>
+          {mobileSearchOpen && onSearchChange && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="pointer-events-auto md:hidden mx-auto max-w-7xl mt-2"
+            >
+              <div className="vd-navbar-glass rounded-[8px] p-2 flex items-center gap-2">
+                <Search className="w-4 h-4 text-[#C9A227] shrink-0 ml-1.5" />
+                <input
+                  ref={mobileSearchRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  onBlur={() => {
+                    if (!searchQuery.trim()) setMobileSearchOpen(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setMobileSearchOpen(false);
+                  }}
+                  placeholder="Search court rulings, sections, judges..."
+                  aria-label="Search rulings on mobile"
+                  className="flex-1 min-w-0 h-10 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearchChange('');
+                    setMobileSearchOpen(false);
+                  }}
+                  aria-label="Close search"
+                  className="w-9 h-9 rounded-[8px] spatial-pill flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* Mobile Bottom Sheet Menu */}

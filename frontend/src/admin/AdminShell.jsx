@@ -31,9 +31,6 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'media', label: 'Media', icon: ImageIcon },
   { id: 'pipeline', label: 'Pipeline', icon: Workflow },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'source_requests', label: 'Source requests', icon: Inbox },
-  { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'users', label: 'Users', icon: Users },
 ];
 
 export default function AdminShell({
@@ -209,16 +206,6 @@ export default function AdminShell({
               className="hidden lg:inline-flex p-2 rounded-[8px] border border-[var(--divider)] hover:border-[#C9A227] cursor-pointer"
             >
               {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              className="hidden sm:flex items-center gap-2 h-9 w-64 md:w-80 rounded-[8px] border border-[var(--divider)] px-3 text-xs text-[var(--text-muted)] hover:border-[#C9A227] cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5 text-[#C9A227]" />
-              <span className="truncate">Search rulings, code, categories…</span>
-              <kbd className="ml-auto rounded-[4px] border border-[var(--divider)] px-1.5 py-0.5 text-[10px]">Ctrl+K</kbd>
             </button>
           </div>
 

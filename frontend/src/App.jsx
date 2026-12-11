@@ -600,6 +600,11 @@ export default function App() {
         reader={reader}
         onOpenLogin={() => setReaderLoginOpen(true)}
         onLogoutReader={handleReaderLogout}
+        searchQuery={searchQuery}
+        onSearchChange={(q) => {
+          setSearchQuery(q);
+          setRulingsPage(1);
+        }}
       />
       <ReaderLoginModal open={readerLoginOpen} onClose={() => setReaderLoginOpen(false)} onSuccess={handleReaderLogin} />
 

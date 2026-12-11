@@ -13,12 +13,22 @@ const TABS = [
   { id: 'workflow', label: 'Workflow' },
 ];
 
-export default function PipelinePage({ automationStatus, onToggleAutopilot, onTriggerSingle, toggling }) {
+export default function PipelinePage({
+  automationStatus,
+  onToggleAutopilot,
+  onStartAutomation,
+  onStopAutomation,
+  onTriggerSingle,
+  onRunWorkflow,
+  toggling = false,
+}) {
   const [tab, setTab] = useState('live');
   const [data] = useState(() => adminMockService.getPipelineData());
   const [sources, setSources] = useState(data.sources);
   const [notice, setNotice] = useState('');
   const isRunning = Boolean(automationStatus?.is_running);
+  const handleTrigger = onTriggerSingle || onRunWorkflow;
+  const handleToggle = onToggleAutopilot || (isRunning ? onStopAutomation : onStartAutomation);
 
   return (
     <div className="space-y-5">
@@ -28,13 +38,18 @@ export default function PipelinePage({ automationStatus, onToggleAutopilot, onTr
           <h1 className="font-editorial text-2xl font-bold">Pipeline &amp; Workflow Studio</h1>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onTriggerSingle} className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#C9A227]">
-            <RefreshCw className="w-3.5 h-3.5 text-[#C9A227]" /> Trigger 1 Run
+          <button
+            type="button"
+            disabled={toggling}
+            onClick={handleTrigger}
+            className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[#C9A227] disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-[#C9A227] ${toggling ? 'animate-spin' : ''}`} /> Trigger 1 Run
           </button>
           <button
             type="button"
             disabled={toggling}
-            onClick={onToggleAutopilot}
+            onClick={handleToggle}
             className={`h-10 rounded-[8px] px-4 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
               isRunning ? 'bg-[#7A1F2B] text-[#FBF8F1]' : 'bg-[#14213D] text-[#C9A227]'
             }`}
@@ -163,7 +178,7 @@ export default function PipelinePage({ automationStatus, onToggleAutopilot, onTr
               <h2 className="font-editorial text-lg font-bold">Manual Workflow Studio</h2>
               <p className="text-xs text-[var(--text-muted)]">Trigger a full 10-stage LangGraph legal research &amp; quality-gate run immediately.</p>
             </div>
-            <button type="button" onClick={onTriggerSingle} className="h-10 px-5 rounded-[8px] bg-[#14213D] text-[#C9A227] text-xs font-bold cursor-pointer">
+            <button type="button" disabled={toggling} onClick={handleTrigger} className="h-10 px-5 rounded-[8px] bg-[#14213D] text-[#C9A227] text-xs font-bold cursor-pointer disabled:opacity-60">
               Run Full Pipeline
             </button>
           </div>
