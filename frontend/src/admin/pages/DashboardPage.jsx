@@ -18,11 +18,17 @@ import { adminMockService } from '../api/adminMockService';
 
 const DONUT_COLORS = ['#14213D', '#C9A227', '#7A1F2B', '#5B6475', '#2A4365'];
 
-const NextPublishCountdown = React.memo(function NextPublishCountdown({ automationStatus }) {
+const NextPublishCountdown = React.memo(function NextPublishCountdown({ automationStatus, publishedToday = 0 }) {
   const [countdown, setCountdown] = useState(null);
+  const dailyLimit = Number(automationStatus?.daily_target ?? automationStatus?.daily_limit ?? 200) || 200;
+  const todayTotal = Math.max(
+    Number(publishedToday || 0),
+    Number(automationStatus?.articles_generated_today ?? automationStatus?.articles_today ?? 0)
+  );
+  const quotaReached = dailyLimit > 0 && todayTotal >= dailyLimit;
 
   useEffect(() => {
-    if (!automationStatus?.is_running) {
+    if (!automationStatus?.is_running || quotaReached) {
       setCountdown(null);
       return;
     }
@@ -40,8 +46,9 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
       setCountdown((prev) => (prev !== null && prev > 0 ? prev - 1 : computeRemaining()));
     }, 1000);
     return () => clearInterval(id);
-  }, [automationStatus?.is_running, automationStatus?.next_run_at, automationStatus?.seconds_until_next_run]);
+  }, [automationStatus?.is_running, automationStatus?.next_run_at, automationStatus?.seconds_until_next_run, quotaReached]);
 
+  if (quotaReached) return <span className="text-base sm:text-lg leading-tight font-bold">Daily quota reached</span>;
   if (!automationStatus?.is_running) return <>Paused</>;
   if (countdown == null) return <>5m 00s</>;
   const m = Math.floor(countdown / 60);
@@ -73,7 +80,7 @@ export default React.memo(function DashboardPage({ articles = [], trafficData = 
     { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
     { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
-    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} />, icon: Clock, tone: 'text-[#C9A227]' },
+    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#C9A227]' },
     { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--text-primary)]' },
     { label: 'Total visitors', value: totalVisitors.toLocaleString(), icon: Eye, tone: 'text-[#C9A227]' },
     { label: 'Live now', value: Math.max(1, Math.round(visitorsToday * 0.04)), icon: Activity, tone: 'text-emerald-600' },
