@@ -273,7 +273,8 @@ export default function Footer({
         {/* Bottom Divider Bar */}
         <div className="mt-6 pt-5 border-t border-[var(--divider)] flex items-center justify-center gap-3 text-xs text-[var(--text-muted)] text-center">
           <div>
-            &copy; {year} Verdicts. All rights reserved. | Developed by{' '}
+            &copy; {year} Verdicts. All rights reserved.<span className="hidden md:inline"> |</span>{' '}
+            Developed by{' '}
             <a
               href="https://kalpitevolution.com/"
               target="_blank"
