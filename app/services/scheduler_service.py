@@ -146,9 +146,10 @@ class AutomationManager:
 
         articles_today = self.get_articles_today_count(state.get("last_reset_at"))
         progress = round((articles_today / daily_target) * 100, 1) if daily_target > 0 else 0
+        quota_reached = daily_target > 0 and articles_today >= daily_target
 
         seconds_until = 0
-        if is_running and next_run_dt:
+        if is_running and not quota_reached and next_run_dt:
             delta = (next_run_dt - datetime.utcnow()).total_seconds()
             seconds_until = max(0, int(delta))
 
@@ -162,6 +163,7 @@ class AutomationManager:
             "interval_minutes": round(interval_seconds / 60, 2),
             "daily_target": daily_target,
             "articles_generated_today": articles_today,
+            "quota_reached": quota_reached,
             "progress_percent": min(100.0, progress),
             "seconds_until_next_run": seconds_until,
             "seconds_until_reset": seconds_until_reset,
@@ -170,7 +172,7 @@ class AutomationManager:
             "successful_runs": int(state.get("successful_runs") or 0),
             "failed_runs": int(state.get("failed_runs") or 0),
             "last_run_at": state.get("last_run_at"),
-            "next_run_at": state.get("next_run_at"),
+            "next_run_at": None if quota_reached else state.get("next_run_at"),
             "last_reset_at": state.get("last_reset_at"),
             "last_run_result": state.get("last_run_result"),
         }
