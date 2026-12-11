@@ -368,17 +368,29 @@ export default function Navbar({
                 <div className="space-y-1.5">
                   <label htmlFor="vd-mobile-date" className="vd-label-sc block">Filter by Date</label>
                   <div className="flex items-center gap-2">
-                    <input
-                      id="vd-mobile-date"
-                      type="date"
-                      value={selectedDate}
-                      onChange={(e) => {
-                        onDateChange(e.target.value);
-                        setSheetOpen(false);
-                      }}
-                      style={{ background: 'var(--input-bg)' }}
-                      className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-[8px] border border-[var(--pill-border)] text-sm text-[var(--text-primary)]"
-                    />
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        id="vd-mobile-date"
+                        type="date"
+                        placeholder="dd/mm/yyyy"
+                        value={selectedDate}
+                        onChange={(e) => {
+                          onDateChange(e.target.value);
+                          setSheetOpen(false);
+                        }}
+                        style={{ background: 'var(--input-bg)' }}
+                        className={`w-full min-h-[44px] px-3.5 py-2 rounded-[8px] border border-[var(--pill-border)] text-sm ${
+                          selectedDate
+                            ? 'text-[var(--text-primary)]'
+                            : 'text-transparent [&::-webkit-datetime-edit]:text-transparent'
+                        }`}
+                      />
+                      {!selectedDate && (
+                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--text-muted)]">
+                          dd/mm/yyyy
+                        </span>
+                      )}
+                    </div>
                     {selectedDate && (
                       <button
                         type="button"
