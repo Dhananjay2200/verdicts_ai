@@ -97,6 +97,12 @@
     outline: 2px solid var(--vd-gold);
     outline-offset: 2px;
   }
+
+  header :is(button, a, select, input, [tabindex]):focus,
+  header :is(button, a, select, input, [tabindex]):focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 .font-editorial {
