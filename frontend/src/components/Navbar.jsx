@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
@@ -422,41 +423,46 @@ export default function Navbar({
                       }`}
                     />
                   </button>
-                  {mobileJurisdictionOpen && (
-                    <div
-                      role="listbox"
-                      aria-label="Jurisdictions"
-                      ref={(el) => {
-                        if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                      }}
-                      style={{ background: 'var(--input-bg)' }}
-                      className="max-h-[38vh] overflow-y-auto overscroll-contain rounded-[8px] border border-[var(--pill-border)] p-1.5 space-y-1"
-                    >
-                      {jurisdictionOptions.map((j) => {
-                        const active = selectedJurisdiction === j;
-                        return (
-                          <button
-                            key={j}
-                            type="button"
-                            role="option"
-                            aria-selected={active}
-                            onClick={() => {
-                              onJurisdictionChange(j);
-                              setMobileJurisdictionOpen(false);
-                              setSheetOpen(false);
-                            }}
-                            className={`w-full text-left px-3 py-2.5 rounded-[6px] text-sm font-medium transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#C9A227] text-[#14213D] font-semibold'
-                                : 'text-[var(--text-primary)] hover:bg-[#C9A227]/15'
-                            }`}
-                          >
-                            {j}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {mobileJurisdictionOpen &&
+                    typeof document !== 'undefined' &&
+                    createPortal(
+                      <div
+                        onClick={() => setMobileJurisdictionOpen(false)}
+                        className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/55"
+                      >
+                        <div
+                          role="listbox"
+                          aria-label="Jurisdictions"
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full max-w-[340px] max-h-[65vh] overflow-y-auto overscroll-contain rounded-[12px] border border-[var(--pill-border)] vd-card p-2 space-y-1 shadow-2xl"
+                        >
+                          {jurisdictionOptions.map((j) => {
+                            const active = selectedJurisdiction === j;
+                            return (
+                              <button
+                                key={j}
+                                type="button"
+                                role="option"
+                                aria-selected={active}
+                                onClick={() => {
+                                  onJurisdictionChange(j);
+                                  setMobileJurisdictionOpen(false);
+                                  setSheetOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-2.5 rounded-[8px] text-sm font-medium transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[#C9A227] text-[#14213D] font-semibold'
+                                    : 'text-[var(--text-primary)] hover:bg-[#C9A227]/15'
+                                }`}
+                              >
+                                {j}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>,
+                      document.body
+                    )}
                 </div>
               )}
 
