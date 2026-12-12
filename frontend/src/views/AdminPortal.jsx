@@ -515,7 +515,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'settings' && (
-            <SettingsPage token={token} onShowToast={showToast} />
+            <SettingsPage token={token} onShowToast={showToast} onAuthExpired={onLockAdmin} />
           )}
 
           {activeNav === 'users' && (

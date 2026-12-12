@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Globe, KeyRound, Layout, Megaphone, Save, Send, Shield, Sliders } from 'lucide-react';
 
 const TABS = [
@@ -11,21 +11,43 @@ const TABS = [
   { id: 'ads', label: 'Ads', icon: Megaphone },
 ];
 
-export default function SettingsPage({ token = '', onShowToast }) {
+export default function SettingsPage({ token = '', onShowToast, onAuthExpired }) {
   const [tab, setTab] = useState('general');
   const [settings, setSettings] = useState(null);
   const [integrationsStatus, setIntegrationsStatus] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [testEmail, setTestEmail] = useState('');
   const [saving, setSaving] = useState(false);
+  const authExpiredRef = useRef(onAuthExpired);
+  authExpiredRef.current = onAuthExpired;
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
   const loadSettings = useCallback(async () => {
-    const res = await fetch('/api/v1/admin-ops/settings', { headers });
-    if (res.ok) {
-      const data = await res.json();
-      setSettings(data.settings);
-      setIntegrationsStatus(data.integrations_status || []);
+    setLoading(true);
+    setLoadError('');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const res = await fetch('/api/v1/admin-ops/settings', { headers, signal: ctrl.signal });
+      if (res.ok) {
+        const data = await res.json();
+        setSettings(data.settings);
+        setIntegrationsStatus(data.integrations_status || []);
+      } else {
+        if (res.status === 401 && authExpiredRef.current) {
+          authExpiredRef.current();
+          return;
+        }
+        const errData = await res.json().catch(() => ({}));
+        setLoadError(errData.detail || `Failed to load settings (HTTP ${res.status}). Make sure backend is updated & restarted.`);
+      }
+    } catch (err) {
+      setLoadError(err?.name === 'AbortError' ? 'Settings request timed out. Please retry.' : (err?.message || 'Network error loading settings.'));
+    } finally {
+      clearTimeout(timer);
+      setLoading(false);
     }
   }, [token]);
 
@@ -72,8 +94,23 @@ export default function SettingsPage({ token = '', onShowToast }) {
     onShowToast?.(data.message || 'SMTP check complete.');
   };
 
-  if (!settings) {
+  if (loading && !settings) {
     return <p className="text-xs p-4" style={{ color: 'var(--vd-text-muted)' }}>Loading platform settings...</p>;
+  }
+  if (!settings) {
+    return (
+      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 space-y-3 text-xs">
+        <p className="font-semibold text-rose-400">{loadError || 'Unable to load settings.'}</p>
+        <button
+          type="button"
+          onClick={loadSettings}
+          className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+          style={{ background: '#14213D', color: '#FBF8F1' }}
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
