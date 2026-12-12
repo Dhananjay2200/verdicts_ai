@@ -104,8 +104,15 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) throw new Error(data.detail || 'Upload failed.');
-      update('ads', `${slotKey}ImageUrl`, data.url);
-      onShowToast?.('Ad photo uploaded. Click Save Changes to publish it.');
+      setSettings((prev) => ({
+        ...prev,
+        ads: {
+          ...prev.ads,
+          [`${slotKey}Slot`]: true,
+          [`${slotKey}ImageUrl`]: data.url,
+        },
+      }));
+      onShowToast?.('Ad photo uploaded & slot enabled. Click Save Changes to publish it.');
     } catch (err) {
       onShowToast?.(err?.message || 'Could not upload ad photo.', 'error');
     }
@@ -312,13 +319,63 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
                         />
                       </label>
                     </div>
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const f = e.dataTransfer?.files?.[0];
+                        if (f) handleAdImageUpload(slot.key, f);
+                      }}
+                      className="rounded-lg border-2 border-dashed p-3 flex flex-col sm:flex-row items-center justify-between gap-3"
+                      style={{ borderColor: 'var(--vd-border)' }}
+                    >
+                      {imgUrl ? (
+                        <div className="flex items-center gap-3 w-full justify-between">
+                          <img src={imgUrl} alt={`${slot.label} preview`} className="max-h-20 rounded border object-contain" style={{ borderColor: 'var(--vd-border)' }} />
+                          <div className="flex items-center gap-2 shrink-0">
+                            <label className="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
+                              Change Photo
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) handleAdImageUpload(slot.key, f);
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => update('ads', `${slot.key}ImageUrl`, '')}
+                              className="px-3 py-1.5 rounded-lg border text-[11px] font-semibold text-rose-400 cursor-pointer"
+                              style={{ borderColor: 'var(--vd-border)' }}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className="w-full py-4 text-center text-xs cursor-pointer" style={{ color: 'var(--vd-text-muted)' }}>
+                          <span className="font-semibold" style={{ color: '#C9A227' }}>Click to add photo</span> or drag &amp; drop here (PNG, JPG, WEBP, GIF)
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) handleAdImageUpload(slot.key, f);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Field label="Ad Photo URL" value={imgUrl} onChange={(v) => update('ads', `${slot.key}ImageUrl`, v)} />
                       <Field label="Click Link URL (optional)" value={targetUrl} onChange={(v) => update('ads', `${slot.key}TargetUrl`, v)} />
                     </div>
-                    {imgUrl && (
-                      <img src={imgUrl} alt={`${slot.label} preview`} className="max-h-24 rounded border object-contain" style={{ borderColor: 'var(--vd-border)' }} />
-                    )}
                   </div>
                 );
               })}
