@@ -227,10 +227,10 @@ export default function ArticlesPage({
             </div>
           </div>
 
-          {tab === 'IN_REVIEW' && filtered.length > 0 && (
+          {(tab === 'IN_REVIEW' || tab === 'ARCHIVED') && filtered.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#C9A227]/60 bg-[#C9A227]/10 px-4 py-2.5 text-xs">
               <span className="font-semibold">
-                {filtered.length} held ruling(s) awaiting review
+                {filtered.length} {tab === 'ARCHIVED' ? 'archived' : 'held'} ruling(s) {tab === 'ARCHIVED' ? 'ready to publish' : 'awaiting review'}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {selected.size > 0 && (
@@ -253,7 +253,7 @@ export default function ArticlesPage({
                   }}
                   className="rounded-[8px] bg-[#C9A227] text-[#14213D] px-3.5 py-1.5 font-bold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Publish All Held ({filtered.length})
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {tab === 'ARCHIVED' ? `Publish All Archived (${filtered.length})` : `Publish All Held (${filtered.length})`}
                 </button>
               </div>
             </div>
@@ -262,7 +262,7 @@ export default function ArticlesPage({
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-[8px] border border-[#C9A227] bg-[#C9A227]/12 px-4 py-2.5 text-xs">
               <span className="font-bold">{selected.size} selected</span>
-              {(tab === 'IN_REVIEW' || tab === 'READY') && (
+              {(tab === 'IN_REVIEW' || tab === 'READY' || tab === 'ARCHIVED') && (
                 <button
                   type="button"
                   onClick={async () => {
@@ -359,7 +359,7 @@ export default function ArticlesPage({
                             <button type="button" title="Preview" onClick={() => onPreviewArticle?.(a)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
                               <Eye className="w-4 h-4 text-[#C9A227]" />
                             </button>
-                            {(tab === 'IN_REVIEW' || tab === 'READY') && (
+                            {(tab === 'IN_REVIEW' || tab === 'READY' || tab === 'ARCHIVED') && (
                               <button type="button" onClick={() => onPublishArticle?.(a.id)} className="inline-flex items-center gap-1 rounded-[8px] bg-[#14213D] text-[#C9A227] px-2.5 py-1 text-[11px] font-bold cursor-pointer">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Publish
                               </button>

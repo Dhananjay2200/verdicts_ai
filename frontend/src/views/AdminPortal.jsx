@@ -437,7 +437,7 @@ export default function AdminPortal({
               articles={articles}
               comments={comments}
               onPreviewArticle={onSelectArticle}
-              onPublishArticle={(art) => handleToggleStatus(art.id, 'PUBLISHED')}
+              onPublishArticle={(artOrId) => handleToggleStatus(typeof artOrId === 'object' ? artOrId.id : artOrId, 'PUBLISHED')}
               onBatchPublish={handleBatchPublish}
               onToggleStatus={handleToggleStatus}
               onDeleteArticle={handleDeleteArticle}
