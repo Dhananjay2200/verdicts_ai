@@ -13,6 +13,7 @@ import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import TrustPage from './components/TrustPage';
 import RequestSourcePage from './components/RequestSourcePage';
 import CookieConsentBanner from './components/CookieConsentBanner';
+import AdBanner from './components/AdBanner';
 import {
   BroadsheetEmptyState,
   BroadsheetSkeleton,
@@ -653,6 +654,8 @@ export default function App() {
       />
       <ReaderLoginModal open={readerLoginOpen} onClose={() => setReaderLoginOpen(false)} onSuccess={handleReaderLogin} />
 
+      <AdBanner slot="header" />
+
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {route.view === 'privacy' ? (
           <PrivacyPolicyPage onBack={handleGoHome} />
@@ -669,6 +672,7 @@ export default function App() {
               isBookmarked={isBookmarked(route.slug)}
               onToggleBookmark={toggleBookmark}
             />
+            <AdBanner slot="inArticle" className="mt-6" />
           </Suspense>
         ) : route.view === 'rulings' ? (
           <div className="space-y-6">
@@ -870,6 +874,8 @@ export default function App() {
           </div>
         )}
       </main>
+
+      <AdBanner slot="footer" />
 
       <Footer
         theme={theme}
