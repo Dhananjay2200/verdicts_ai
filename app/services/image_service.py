@@ -293,6 +293,33 @@ class ImageService:
             "User-Agent": "VerdictsAI-LegalBot/2.0 (https://verdicts.ai; editorial@verdicts.ai)"
         }
 
+    async def fetch_openverse_image(self, query: str) -> Optional[Dict[str, str]]:
+        """Fetches a Creative Commons image from Openverse API (no API key required)."""
+        q = (query or "").strip()
+        if not q:
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=8.0, headers=self.headers) as client:
+                resp = await client.get(
+                    "https://api.openverse.org/v1/images/",
+                    params={"q": q[:120], "license_type": "commercial", "page_size": 5},
+                )
+                if resp.status_code == 200:
+                    for item in resp.json().get("results", []):
+                        img_url = (item.get("url") or "").strip()
+                        if img_url.startswith("http") and not img_url.lower().endswith(".svg"):
+                            creator = clean_html(item.get("creator") or "Openverse Contributor")
+                            lic = (item.get("license") or "CC").upper()
+                            return {
+                                "url": sanitize_image_url(img_url),
+                                "caption": clean_html(item.get("title") or q)[:180],
+                                "attribution": f"Photo by {creator} via Openverse ({lic})",
+                                "source": "Openverse",
+                            }
+        except Exception as exc:
+            logger.debug(f"Openverse image lookup note: {exc}")
+        return None
+
     async def get_image_for_verdict(
         self,
         topic_name: str,
@@ -326,7 +353,14 @@ class ImageService:
                         "source": "Judicial Archive",
                     }
 
-        # 2. Resolve target regional gallery
+        # 2. Keyless Openverse Creative Commons lookup (free, no API key)
+        openverse_img = await self.fetch_openverse_image(
+            f"{court_name or ''} {jurisdiction or ''} courthouse justice law".strip()
+        )
+        if openverse_img:
+            return openverse_img
+
+        # 3. Resolve target regional gallery
         target_jur = resolve_jurisdiction(jurisdiction, country, region)
         gallery = REGIONAL_COURTHOUSE_GALLERY.get(target_jur, REGIONAL_COURTHOUSE_GALLERY["United States"])
 

@@ -255,7 +255,66 @@ class ResearchService:
                 limit=limit,
             )
 
+        if len(results) < limit:
+            gdelt_items = await self.fetch_gdelt_legal_news(
+                jurisdiction=jurisdiction,
+                category=category,
+                query=query,
+                limit=max(1, limit - len(results)),
+            )
+            seen = {r.get("title", "").lower() for r in results}
+            for item in gdelt_items:
+                if item.get("title", "").lower() not in seen:
+                    results.append(item)
+
         return results[:limit]
+
+    async def fetch_gdelt_legal_news(
+        self,
+        jurisdiction: Optional[str] = None,
+        category: Optional[str] = None,
+        query: Optional[str] = None,
+        limit: int = 6,
+    ) -> List[Dict[str, Any]]:
+        """Keyless global legal news lookup via GDELT Project 2.0 Doc API."""
+        parts = [query.strip()] if query and query.strip() else []
+        if jurisdiction and jurisdiction != "All Jurisdictions":
+            parts.append(jurisdiction)
+        if category and category != "All Categories":
+            parts.append(category.split("&")[0].strip())
+        parts.append("court ruling judgment")
+        search_q = " ".join(parts)
+        items: List[Dict[str, Any]] = []
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    "https://api.gdeltproject.org/api/v2/doc/doc",
+                    params={
+                        "query": search_q,
+                        "mode": "artlist",
+                        "format": "json",
+                        "maxrecords": min(max(limit, 1), 15),
+                        "sourcelang": "eng",
+                    },
+                )
+                if resp.status_code == 200:
+                    for art in resp.json().get("articles", [])[:limit]:
+                        title = (art.get("title") or "").strip()
+                        if not title:
+                            continue
+                        items.append({
+                            "title": title[:240],
+                            "url": (art.get("url") or "").strip(),
+                            "source": (art.get("domain") or "GDELT Legal Wire").strip(),
+                            "published_date": _format_news_date(art.get("seendate")),
+                            "snippet": f"{title} ({art.get('domain', 'GDELT')})",
+                            "jurisdiction": jurisdiction or "Global",
+                            "category": category or "Constitutional & Democratic Law",
+                            "discovery_source": "gdelt_legal",
+                        })
+        except Exception as exc:
+            logger.debug(f"GDELT legal news lookup note: {exc}")
+        return items
 
     async def synthesize_research(self, topic: Dict[str, Any]) -> Dict[str, Any]:
         """Combines Wikipedia legal archives and Tavily search results."""
