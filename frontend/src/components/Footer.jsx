@@ -56,6 +56,8 @@ export default function Footer({
   onOpenAll,
   onGoHome,
   onOpenPrivacy,
+  onNavigatePage,
+  onOpenCookieSettings,
   theme = 'light',
 }) {
   const [email, setEmail] = useState('');
@@ -271,7 +273,34 @@ export default function Footer({
         </div>
 
         {/* Bottom Divider Bar */}
-        <div className="mt-6 pt-5 border-t border-[var(--divider)] flex items-center justify-center gap-3 text-xs text-[var(--text-muted)] text-center">
+        <div className="mt-6 pt-5 border-t border-[var(--divider)] flex flex-col items-center justify-center gap-3 text-xs text-[var(--text-muted)] text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            {[
+              { label: 'Editorial Policy', path: '/editorial-policy' },
+              { label: 'Corrections', path: '/corrections' },
+              { label: 'Terms', path: '/terms' },
+              { label: 'Disclaimer', path: '/disclaimer' },
+              { label: 'Request a Source', path: '/request-source' },
+              { label: 'Grievance Officer', path: '/grievance' },
+              { label: 'Image Credits', path: '/credits' },
+            ].map((item) => (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => (onNavigatePage ? onNavigatePage(item.path) : (window.location.href = item.path))}
+                className="hover:text-[#C9A227] transition-colors cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => onOpenCookieSettings?.()}
+              className="hover:text-[#C9A227] transition-colors cursor-pointer"
+            >
+              Cookie Settings
+            </button>
+          </div>
           <div>
             &copy; {year} Verdicts. All rights reserved.<span className="hidden md:inline"> |</span>{' '}
             Developed by{' '}

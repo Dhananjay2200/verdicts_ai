@@ -10,6 +10,9 @@ import BrandLoader from './components/BrandLoader';
 import VerdictsSections from './components/VerdictsSections';
 const ArticleDetail = lazy(() => import('./components/ArticleDetail'));
 import PrivacyPolicyPage from './components/PrivacyPolicyPage';
+import TrustPage from './components/TrustPage';
+import RequestSourcePage from './components/RequestSourcePage';
+import CookieConsentBanner from './components/CookieConsentBanner';
 import {
   BroadsheetEmptyState,
   BroadsheetSkeleton,
@@ -77,11 +80,27 @@ function parseRoute() {
     return { view: 'privacy', slug: null };
   }
 
+  if (path === '/request-source') {
+    return { view: 'request-source', slug: null };
+  }
+
+  const trustMatch = path.match(/^\/(editorial-policy|corrections|terms|disclaimer|grievance|credits)$/);
+  if (trustMatch) {
+    return { view: 'trust', slug: trustMatch[1] };
+  }
+
   return { view: 'home', slug: null };
 }
 
 export default function App() {
   const [route, setRoute] = useState(parseRoute);
+  const [cookieBannerOpen, setCookieBannerOpen] = useState(() => {
+    try {
+      return !localStorage.getItem('vd_cookie_consent');
+    } catch {
+      return false;
+    }
+  });
   const [theme, setTheme] = useState(loadInitialTheme);
   const [bookmarks, setBookmarks] = useState(loadSavedBookmarks);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
@@ -637,6 +656,10 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {route.view === 'privacy' ? (
           <PrivacyPolicyPage onBack={handleGoHome} />
+        ) : route.view === 'request-source' ? (
+          <RequestSourcePage onBack={handleGoHome} />
+        ) : route.view === 'trust' ? (
+          <TrustPage pageKey={route.slug} onBack={handleGoHome} />
         ) : route.view === 'article' ? (
           <Suspense fallback={<BroadsheetSkeleton />}>
             <ArticleDetail
@@ -857,10 +880,35 @@ export default function App() {
         }}
         onOpenAll={handleOpenRulingsArchive}
         onOpenPrivacy={handleOpenPrivacy}
+        onNavigatePage={(p) => {
+          setActiveArticle(null);
+          const trustMatch = p.match(/^\/(editorial-policy|corrections|terms|disclaimer|grievance|credits)$/);
+          if (p === '/request-source') {
+            navigateTo('/request-source', { view: 'request-source', slug: null });
+          } else if (trustMatch) {
+            navigateTo(p, { view: 'trust', slug: trustMatch[1] });
+          } else {
+            navigateTo(p, { view: 'home', slug: null });
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenCookieSettings={() => setCookieBannerOpen(true)}
         onGoHome={() => {
           handleResetFilters();
           handleGoHome();
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      <CookieConsentBanner
+        open={cookieBannerOpen}
+        onAcceptAll={() => {
+          try { localStorage.setItem('vd_cookie_consent', 'all'); } catch {}
+          setCookieBannerOpen(false);
+        }}
+        onNecessaryOnly={() => {
+          try { localStorage.setItem('vd_cookie_consent', 'necessary'); } catch {}
+          setCookieBannerOpen(false);
         }}
       />
 

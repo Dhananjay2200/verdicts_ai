@@ -131,5 +131,13 @@ class PublisherService:
         self.db.commit()
         self.db.refresh(article)
         cache_service.invalidate()
+        if str(article.status or "").upper() == "PUBLISHED":
+            try:
+                from app.config import get_settings
+                from app.services.indexnow_service import ping_indexnow
+                base = get_settings().SITE_URL.rstrip("/")
+                ping_indexnow(f"{base}/article/{article.slug}", base)
+            except Exception:
+                pass
         logger.info(f"Successfully published verdict article: id={article.id}, title='{article.title}'")
         return article

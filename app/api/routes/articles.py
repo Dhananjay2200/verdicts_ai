@@ -175,6 +175,8 @@ async def get_article_by_slug(slug: str, request: Request):
                 article = db.query(VerdictArticle).filter(VerdictArticle.slug == slug).first()
                 if not article:
                     return None
+                if str(article.status or "").upper() in ("ARCHIVED", "DELETED"):
+                    return {"__gone__": True}
                 audits = db.query(QualityAudit).filter(QualityAudit.article_id == article.id).all()
                 return jsonable_encoder({
                     "article": article,
@@ -191,6 +193,8 @@ async def get_article_by_slug(slug: str, request: Request):
 
     cached_obj, _ = cache_service.get(cache_key)
     if isinstance(cached_obj, dict):
+        if cached_obj.get("__gone__"):
+            raise HTTPException(status_code=410, detail="This article has been archived or removed.")
         art = cached_obj.get("article")
         if isinstance(art, dict) and art.get("id"):
             cache_service.record_view(int(art["id"]))
