@@ -381,10 +381,7 @@ export default function ArticlesPage({
                             <button
                               type="button"
                               title="Archive / Delete"
-                              onClick={() => {
-                                const reason = window.prompt('Reason for archiving/deleting:');
-                                if (reason !== null) onDeleteArticle?.(a.id);
-                              }}
+                              onClick={() => onDeleteArticle?.(a.id)}
                               className="p-1.5 rounded-[8px] hover:bg-[#7A1F2B]/15 text-[#7A1F2B] dark:text-rose-400 cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
