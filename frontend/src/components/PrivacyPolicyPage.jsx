@@ -45,10 +45,10 @@ export default function PrivacyPolicyPage({ onBack }) {
 
           <section className="space-y-2">
             <h2 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
-              2. Local Bookmarks &amp; Administrative Sessions
+              2. Local Bookmarks &amp; Preferences
             </h2>
             <p>
-              Saved bookmarks and reading preferences (such as dark or light theme) remain inside your browser&apos;s local storage. Administrative access (<code className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--divider)] text-[var(--text-primary)]">/admin</code>) requires credential authentication and uses short-lived tokens restricted exclusively to authorized administrators.
+              Saved bookmarks and reading preferences (such as dark or light theme) remain inside your browser&apos;s local storage and are never shared with third-party advertisers.
             </p>
           </section>
 
