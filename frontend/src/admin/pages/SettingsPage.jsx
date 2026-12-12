@@ -1,19 +1,37 @@
-import React, { useState } from 'react';
-import { Save, Shield, Bell, Sliders, Layout, Megaphone, KeyRound } from 'lucide-react';
-import { getAdminSettings, saveAdminSettings } from '../api/adminMockService';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Bell, Globe, KeyRound, Layout, Megaphone, Save, Send, Shield, Sliders } from 'lucide-react';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Sliders },
   { id: 'publishing', label: 'Publishing', icon: Shield },
   { id: 'hero', label: 'Hero', icon: Layout },
+  { id: 'languages', label: 'Languages', icon: Globe },
   { id: 'integrations', label: 'Integrations', icon: KeyRound },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'ads', label: 'Ads', icon: Megaphone },
 ];
 
-export default function SettingsPage({ onShowToast }) {
+export default function SettingsPage({ token = '', onShowToast }) {
   const [tab, setTab] = useState('general');
-  const [settings, setSettings] = useState(() => getAdminSettings());
+  const [settings, setSettings] = useState(null);
+  const [integrationsStatus, setIntegrationsStatus] = useState([]);
+  const [testEmail, setTestEmail] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+  const loadSettings = useCallback(async () => {
+    const res = await fetch('/api/v1/admin-ops/settings', { headers });
+    if (res.ok) {
+      const data = await res.json();
+      setSettings(data.settings);
+      setIntegrationsStatus(data.integrations_status || []);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   const update = (section, key, value) => {
     setSettings((prev) => ({
@@ -22,10 +40,41 @@ export default function SettingsPage({ onShowToast }) {
     }));
   };
 
-  const handleSave = () => {
-    saveAdminSettings(settings);
-    onShowToast?.('Settings saved.');
+  const handleSave = async () => {
+    if (!settings) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/v1/admin-ops/settings', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ settings }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSettings(data.settings);
+        setIntegrationsStatus(data.integrations_status || []);
+        onShowToast?.('Settings saved to database.');
+      } else {
+        onShowToast?.('Failed to save settings.');
+      }
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const handleSmtpTest = async () => {
+    const res = await fetch('/api/v1/admin-ops/settings/smtp-test', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ email: testEmail }),
+    });
+    const data = await res.json().catch(() => ({}));
+    onShowToast?.(data.message || 'SMTP check complete.');
+  };
+
+  if (!settings) {
+    return <p className="text-xs p-4" style={{ color: 'var(--vd-text-muted)' }}>Loading platform settings...</p>;
+  }
 
   return (
     <div className="space-y-6">
@@ -37,11 +86,13 @@ export default function SettingsPage({ onShowToast }) {
           </h1>
         </div>
         <button
+          type="button"
+          disabled={saving}
           onClick={handleSave}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-60"
           style={{ background: '#14213D', color: '#FBF8F1' }}
         >
-          <Save size={14} style={{ color: '#C9A227' }} /> Save Changes
+          <Save size={14} style={{ color: '#C9A227' }} /> {saving ? 'Saving...' : 'Save Changes'}
         </button>
       </div>
 
@@ -52,6 +103,7 @@ export default function SettingsPage({ onShowToast }) {
           return (
             <button
               key={t.id}
+              type="button"
               onClick={() => setTab(t.id)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
               style={{
@@ -66,52 +118,129 @@ export default function SettingsPage({ onShowToast }) {
         })}
       </div>
 
-      <div className="vd-card p-6 max-w-3xl space-y-5">
+      <div className="vd-card p-6 max-w-3xl space-y-4">
         {tab === 'general' && (
           <>
-            <Field label="Publication Name" value={settings.general.siteName} onChange={(v) => update('general', 'siteName', v)} />
+            <Field label="Site Name" value={settings.general.siteName} onChange={(v) => update('general', 'siteName', v)} />
             <Field label="Canonical Domain" value={settings.general.domain} onChange={(v) => update('general', 'domain', v)} />
-            <Field label="Mandatory Legal Disclaimer" value={settings.general.disclaimer} onChange={(v) => update('general', 'disclaimer', v)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Light Logo Path" value={settings.general.logoLightUrl} onChange={(v) => update('general', 'logoLightUrl', v)} />
+              <Field label="Dark Logo Path" value={settings.general.logoDarkUrl} onChange={(v) => update('general', 'logoDarkUrl', v)} />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="YouTube URL" value={settings.general.socialYoutube} onChange={(v) => update('general', 'socialYoutube', v)} />
+              <Field label="Instagram URL" value={settings.general.socialInstagram} onChange={(v) => update('general', 'socialInstagram', v)} />
+              <Field label="Facebook URL" value={settings.general.socialFacebook} onChange={(v) => update('general', 'socialFacebook', v)} />
+              <Field label="X (Twitter) URL" value={settings.general.socialX} onChange={(v) => update('general', 'socialX', v)} />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Grievance Officer Name" value={settings.general.grievanceOfficerName} onChange={(v) => update('general', 'grievanceOfficerName', v)} />
+              <Field label="Grievance Officer Email" value={settings.general.grievanceOfficerEmail} onChange={(v) => update('general', 'grievanceOfficerEmail', v)} />
+            </div>
+            <Field label="Legal Disclaimer" value={settings.general.disclaimer} onChange={(v) => update('general', 'disclaimer', v)} />
           </>
         )}
 
         {tab === 'publishing' && (
           <>
-            <Field label="Daily Publish Target" type="number" value={settings.publishing.dailyTarget} onChange={(v) => update('publishing', 'dailyTarget', Number(v))} />
-            <Field label="Publish Cadence (minutes)" type="number" value={settings.publishing.cadenceMinutes} onChange={(v) => update('publishing', 'cadenceMinutes', Number(v))} />
-            <Toggle label="Hold sensitive criminal/minor cases in Review" checked={settings.publishing.autoHoldSensitive} onChange={(v) => update('publishing', 'autoHoldSensitive', v)} />
+            <Field label="Daily Target (min 200)" type="number" min={200} value={settings.publishing.dailyTarget} onChange={(v) => update('publishing', 'dailyTarget', Math.max(200, Number(v) || 200))} />
+            <Field label="Cadence Interval (minutes)" type="number" min={1} value={settings.publishing.cadenceMinutes} onChange={(v) => update('publishing', 'cadenceMinutes', Number(v) || 5)} />
+            <Field label="Cadence Mode" value={settings.publishing.cadenceMode} onChange={(v) => update('publishing', 'cadenceMode', v)} />
+            <Field label="Category Mix" value={settings.publishing.categoryMix} onChange={(v) => update('publishing', 'categoryMix', v)} />
+            <Toggle label="Hold sensitive cases in Review" checked={settings.publishing.autoHoldSensitive} onChange={(v) => update('publishing', 'autoHoldSensitive', v)} />
           </>
         )}
 
         {tab === 'hero' && (
           <>
-            <Field label="Lead Story Layout" value={settings.hero.layoutMode} onChange={(v) => update('hero', 'layoutMode', v)} />
+            <Field label="Hero Half-Life (hours)" type="number" value={settings.hero.halfLifeHours} onChange={(v) => update('hero', 'halfLifeHours', Number(v) || 12)} />
+            <Field label="Max Hero Time (hours)" type="number" value={settings.hero.maxHeroHours} onChange={(v) => update('hero', 'maxHeroHours', Number(v) || 48)} />
+            <Field label="Layout Mode" value={settings.hero.layoutMode} onChange={(v) => update('hero', 'layoutMode', v)} />
             <Toggle label="Show Supreme Court Today Strip" checked={settings.hero.showSupremeCourtStrip} onChange={(v) => update('hero', 'showSupremeCourtStrip', v)} />
+          </>
+        )}
+
+        {tab === 'languages' && (
+          <>
+            <Field
+              label="Enabled Languages (comma-separated)"
+              value={(settings.languages.enabledLanguages || ['en']).join(', ')}
+              onChange={(v) => update('languages', 'enabledLanguages', v.split(',').map((s) => s.trim()).filter(Boolean))}
+            />
+            <Toggle label="Allow Search Engine Indexing" checked={settings.languages.indexingEnabled} onChange={(v) => update('languages', 'indexingEnabled', v)} />
           </>
         )}
 
         {tab === 'integrations' && (
           <div className="space-y-4">
-            <p className="text-xs" style={{ color: 'var(--vd-text-muted)' }}>
-              API keys are managed via server environment variables and masked in the UI.
-            </p>
-            <MaskedField label="Gemini / LLM Key" value="AIza••••••••••••••••••••••••9F2Q" />
-            <MaskedField label="Google OAuth Client ID" value="7849••••••••••••apps.googleusercontent.com" />
-            <MaskedField label="SMTP Relay Secret" value="smtp_••••••••••••••••••••81a" />
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: '#C9A227' }}>Environment API Keys</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {integrationsStatus.map((item) => (
+                  <div key={item.name} className="p-3 rounded-lg border flex items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--vd-border)' }}>
+                    <div>
+                      <p className="font-semibold" style={{ color: 'var(--vd-text)' }}>{item.name}</p>
+                      <p className="font-mono text-[11px]" style={{ color: 'var(--vd-text-muted)' }}>{item.masked || 'Not set'}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.configured ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+                      {item.configured ? 'Configured' : 'Missing'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="GA4 Measurement ID" value={settings.integrations.ga4Id} onChange={(v) => update('integrations', 'ga4Id', v)} />
+              <Field label="Microsoft Clarity ID" value={settings.integrations.clarityId} onChange={(v) => update('integrations', 'clarityId', v)} />
+            </div>
+            <div className="pt-2 border-t flex flex-col sm:flex-row gap-2" style={{ borderColor: 'var(--vd-border)' }}>
+              <input
+                type="email"
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="Test recipient email (for SMTP test)"
+                className="flex-1 px-3 py-2 rounded-lg border text-xs outline-none"
+                style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
+              />
+              <button
+                type="button"
+                onClick={handleSmtpTest}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+                style={{ background: '#14213D', color: '#FBF8F1' }}
+              >
+                <Send size={13} style={{ color: '#C9A227' }} /> SMTP Test
+              </button>
+            </div>
           </div>
         )}
 
         {tab === 'notifications' && (
           <>
-            <Field label="Alert Email" value={settings.notifications.alertEmail} onChange={(v) => update('notifications', 'alertEmail', v)} />
-            <Toggle label="Notify on Held Sensitivity Flags" checked={settings.notifications.notifyOnHold} onChange={(v) => update('notifications', 'notifyOnHold', v)} />
+            <Field label="Recipient Emails (comma-separated)" value={settings.notifications.recipientEmails} onChange={(v) => update('notifications', 'recipientEmails', v)} />
+            <Field label="Failure Alert Threshold" type="number" value={settings.notifications.failureThreshold} onChange={(v) => update('notifications', 'failureThreshold', Number(v) || 3)} />
+            <Toggle label="Email on pipeline failures" checked={settings.notifications.notifyOnFailure} onChange={(v) => update('notifications', 'notifyOnFailure', v)} />
+            <Toggle label="Email when daily 200 quota reached" checked={settings.notifications.notifyOnQuota} onChange={(v) => update('notifications', 'notifyOnQuota', v)} />
           </>
         )}
 
         {tab === 'ads' && (
           <>
-            <Toggle label="Enable Editorial Sponsorship Slots" checked={settings.ads.enabled} onChange={(v) => update('ads', 'enabled', v)} />
-            <Field label="ads.txt Publisher ID" value={settings.ads.publisherId} onChange={(v) => update('ads', 'publisherId', v)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Toggle label="Header Ad Slot" checked={settings.ads.headerSlot} onChange={(v) => update('ads', 'headerSlot', v)} />
+              <Toggle label="In-Article Ad Slot" checked={settings.ads.inArticleSlot} onChange={(v) => update('ads', 'inArticleSlot', v)} />
+              <Toggle label="Sidebar Ad Slot" checked={settings.ads.sidebarSlot} onChange={(v) => update('ads', 'sidebarSlot', v)} />
+              <Toggle label="Footer Ad Slot" checked={settings.ads.footerSlot} onChange={(v) => update('ads', 'footerSlot', v)} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--vd-text-muted)' }}>ads.txt Content</label>
+              <textarea
+                rows={5}
+                value={settings.ads.adsTxt}
+                onChange={(e) => update('ads', 'adsTxt', e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border text-xs font-mono outline-none"
+                style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
+              />
+            </div>
           </>
         )}
       </div>
@@ -119,7 +248,7 @@ export default function SettingsPage({ onShowToast }) {
   );
 }
 
-function Field({ label, value, onChange, type = 'text' }) {
+function Field({ label, value, onChange, type = 'text', min }) {
   return (
     <div>
       <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--vd-text-muted)' }}>
@@ -127,27 +256,11 @@ function Field({ label, value, onChange, type = 'text' }) {
       </label>
       <input
         type={type}
+        min={min}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3.5 py-2.5 rounded-lg border text-sm outline-none"
+        className="w-full px-3 py-2 rounded-lg border text-xs outline-none"
         style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
-      />
-    </div>
-  );
-}
-
-function MaskedField({ label, value }) {
-  return (
-    <div>
-      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--vd-text-muted)' }}>
-        {label}
-      </label>
-      <input
-        type="text"
-        readOnly
-        value={value}
-        className="w-full px-3.5 py-2.5 rounded-lg border text-xs font-mono opacity-80"
-        style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text-muted)' }}
       />
     </div>
   );
@@ -155,14 +268,9 @@ function MaskedField({ label, value }) {
 
 function Toggle({ label, checked, onChange }) {
   return (
-    <label className="flex items-center justify-between gap-4 py-2 cursor-pointer">
-      <span className="text-sm font-medium" style={{ color: 'var(--vd-text)' }}>{label}</span>
-      <input
-        type="checkbox"
-        checked={Boolean(checked)}
-        onChange={(e) => onChange(e.target.checked)}
-        className="w-4 h-4 accent-[#14213D] cursor-pointer"
-      />
+    <label className="flex items-center justify-between gap-4 py-1.5 cursor-pointer">
+      <span className="text-xs font-medium" style={{ color: 'var(--vd-text)' }}>{label}</span>
+      <input type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 accent-[#C9A227]" />
     </label>
   );
 }

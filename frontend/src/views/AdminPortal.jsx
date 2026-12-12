@@ -8,6 +8,9 @@ const CategoriesPage = lazy(() => import('../admin/pages/CategoriesPage'));
 const MediaPage = lazy(() => import('../admin/pages/MediaPage'));
 const PipelinePage = lazy(() => import('../admin/pages/PipelinePage'));
 const AnalyticsPage = lazy(() => import('../admin/pages/AnalyticsPage'));
+const SourceRequestsPage = lazy(() => import('../admin/pages/SourceRequestsPage'));
+const SettingsPage = lazy(() => import('../admin/pages/SettingsPage'));
+const UsersPage = lazy(() => import('../admin/pages/UsersPage'));
 import {
   buildApiUrl,
   fetchArticles,
@@ -504,6 +507,18 @@ export default function AdminPortal({
               articles={articles}
               onRefresh={() => loadTraffic(trafficDays, trafficStartDate, trafficEndDate)}
             />
+          )}
+
+          {activeNav === 'sources' && (
+            <SourceRequestsPage token={token} articles={articles} onShowToast={showToast} />
+          )}
+
+          {activeNav === 'settings' && (
+            <SettingsPage token={token} onShowToast={showToast} />
+          )}
+
+          {activeNav === 'users' && (
+            <UsersPage token={token} onShowToast={showToast} />
           )}
         </Suspense>
       )}

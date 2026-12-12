@@ -27,6 +27,7 @@ from app.api.routes import (
     automation,
     engagement,
     analytics,
+    admin_ops,
 )
 from app.api.routes.analytics import (
     classify_traffic_source,
@@ -119,6 +120,7 @@ app.include_router(workflow.router, prefix="/api/v1")
 app.include_router(automation.router, prefix="/api/v1")
 app.include_router(engagement.router, prefix="/api/v1")
 app.include_router(analytics.router, prefix="/api/v1")
+app.include_router(admin_ops.router, prefix="/api/v1")
 
 
 @app.middleware("http")
