@@ -4,8 +4,9 @@ Verdicts AI - Application Configuration Module.
 
 from functools import lru_cache
 import json
+import secrets
 from typing import Any, List, Literal, Optional
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
     # App Settings
     APP_NAME: str = "Verdicts AI"
     APP_ENV: Literal["development", "testing", "production"] = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     HOST: str = "127.0.0.1"
     PORT: int = 8088
     SITE_URL: str = "https://verdicts.in"
@@ -81,10 +82,10 @@ class Settings(BaseSettings):
     DEFAULT_QUALITY_THRESHOLD: float = 8.0
     AUTO_START_AUTOMATION: bool = True
 
-    # Admin Portal Authentication & HTTPS Cookie Settings
-    ADMIN_USERNAME: str = "admin"
-    ADMIN_PASSWORD: str = "verdictsadmin123"
-    JWT_SECRET_KEY: str = "verdicts-ai-super-secret-judicial-jwt-key-2026"
+    # Admin Portal Authentication & HTTPS Cookie Settings (Compulsory from .env)
+    ADMIN_USERNAME: str = ""
+    ADMIN_PASSWORD: str = ""
+    JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 15
     COOKIE_DOMAIN: str = ".verdicts.in"
