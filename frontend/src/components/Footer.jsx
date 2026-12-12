@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { sendFooterContactMail } from '../services/api';
 
@@ -66,6 +66,24 @@ export default function Footer({
   const [statusMsg, setStatusMsg] = useState('');
   const [statusError, setStatusError] = useState(false);
   const [infoModal, setInfoModal] = useState(null);
+  const [liveSocial, setLiveSocial] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/admin-ops/public/site-config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.social) setLiveSocial(d.social);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const resolvedSocials = SOCIAL_LINKS.map((s) => {
+    const key = s.name === 'YouTube' ? 'youtube' : s.name === 'Instagram' ? 'instagram' : s.name === 'Facebook' ? 'facebook' : 'x';
+    const href = liveSocial ? liveSocial[key] : s.href;
+    return { ...s, href };
+  }).filter((s) => Boolean(s.href && s.href.trim()));
   const year = new Date().getFullYear();
   const topicList = (categories.length > 0 ? categories : DEFAULT_TOPICS).slice(0, 8);
   const isDark = theme === 'dark';
@@ -122,7 +140,7 @@ export default function Footer({
             </p>
 
             <div className="flex items-center justify-center md:justify-start gap-2.5">
-              {SOCIAL_LINKS.map((s) => (
+              {resolvedSocials.map((s) => (
                 <a
                   key={s.name}
                   href={s.href}
