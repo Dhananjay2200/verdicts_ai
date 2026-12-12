@@ -427,6 +427,7 @@ export default function AdminPortal({
               totalArticlesCount={totalArticlesCount}
               trafficData={trafficData}
               automationStatus={automationStatus}
+              token={token}
               onNavigate={handleNavigate}
             />
           )}

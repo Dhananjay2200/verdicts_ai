@@ -56,8 +56,25 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
   return <>{`${m}m ${String(s).padStart(2, '0')}s`}</>;
 });
 
-export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, trafficData = null, automationStatus = null }) {
+export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, trafficData = null, automationStatus = null, token = '' }) {
   const extra = useMemo(() => adminMockService.getDashboardExtra(articles), [articles]);
+  const [envProviders, setEnvProviders] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    fetch('/api/v1/admin-ops/settings', { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && Array.isArray(d?.integrations_status)) {
+          setEnvProviders(d.integrations_status);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token]);
+
+  const healthyCount = envProviders.filter((p) => p.configured).length;
 
   const publishedToday = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -87,7 +104,7 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
     { label: 'Total visitors', value: totalVisitors.toLocaleString(), icon: Eye, tone: 'text-[#C9A227]' },
     { label: 'Live now', value: Math.max(1, Math.round(visitorsToday * 0.04)), icon: Activity, tone: 'text-emerald-600' },
     { label: 'Avg read time', value: `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`, icon: Clock, tone: 'text-[var(--text-primary)]' },
-    { label: 'API keys healthy', value: `${extra.apiKeys.length} / ${extra.apiKeys.length}`, icon: Key, tone: 'text-[#C9A227]' },
+    { label: 'API keys healthy', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-[#C9A227]' },
   ];
 
   const sourcesDonut = useMemo(() => {
@@ -192,13 +209,12 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         <div className="vd-card p-5 space-y-3">
           <h2 className="font-editorial text-base font-bold">API Key Health</h2>
           <div className="space-y-2 text-xs">
-            {extra.apiKeys.map((k) => (
+            {(envProviders.length ? envProviders : [{ name: 'Loading .env integrations...', configured: false }]).map((k) => (
               <div key={k.name} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
-                <div>
-                  <p className="font-semibold">{k.name}</p>
-                  <p className="text-[11px] text-[var(--text-muted)]">{k.latencyMs} ms avg</p>
-                </div>
-                <span className="font-bold text-emerald-600 tabular-nums">{k.usagePct}%</span>
+                <p className="font-semibold">{k.name}</p>
+                <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${k.configured ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+                  {k.configured ? 'healthy' : 'not set'}
+                </span>
               </div>
             ))}
           </div>
