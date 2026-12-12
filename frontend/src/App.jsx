@@ -9,7 +9,7 @@ import Footer from './components/Footer';
 import BrandLoader from './components/BrandLoader';
 import VerdictsSections from './components/VerdictsSections';
 const ArticleDetail = lazy(() => import('./components/ArticleDetail'));
-import PrivacyPolicyModal from './components/PrivacyPolicyModal';
+import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import {
   BroadsheetEmptyState,
   BroadsheetSkeleton,
@@ -73,6 +73,10 @@ function parseRoute() {
     return { view: 'rulings', slug: null };
   }
 
+  if (path === '/privacy-policy' || path === '/privacy') {
+    return { view: 'privacy', slug: null };
+  }
+
   return { view: 'home', slug: null };
 }
 
@@ -129,9 +133,11 @@ export default function App() {
   const [adminSession, setAdminSession] = useState(() => getStoredAdminSession());
   // Newly published notice banner (auto-dismissed)
   const [liveUpdateBanner, setLiveUpdateBanner] = useState(null);
-  const [privacyOpen, setPrivacyOpen] = useState(
-    () => window.location.pathname.toLowerCase().includes('/privacy')
-  );
+  const handleOpenPrivacy = () => {
+    setActiveArticle(null);
+    navigateTo('/privacy-policy', { view: 'privacy', slug: null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -629,7 +635,9 @@ export default function App() {
       <ReaderLoginModal open={readerLoginOpen} onClose={() => setReaderLoginOpen(false)} onSuccess={handleReaderLogin} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {route.view === 'article' ? (
+        {route.view === 'privacy' ? (
+          <PrivacyPolicyPage onBack={handleGoHome} />
+        ) : route.view === 'article' ? (
           <Suspense fallback={<BroadsheetSkeleton />}>
             <ArticleDetail
               slug={route.slug}
@@ -848,17 +856,12 @@ export default function App() {
           handleOpenRulingsArchive();
         }}
         onOpenAll={handleOpenRulingsArchive}
-        onOpenPrivacy={() => setPrivacyOpen(true)}
+        onOpenPrivacy={handleOpenPrivacy}
         onGoHome={() => {
           handleResetFilters();
           handleGoHome();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-      />
-
-      <PrivacyPolicyModal
-        isOpen={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
       />
 
       {bookmarksOpen && (
