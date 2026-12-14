@@ -155,6 +155,20 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
     }
   };
 
+  const handleSendNewsletterDigest = async () => {
+    try {
+      const res = await fetch('/api/v1/auth/newsletter/send-digest', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not send newsletter.');
+      onShowToast?.(data.total_subscribers ? `Queued latest headlines to ${data.total_subscribers} subscriber(s).` : 'No active subscribers yet.');
+    } catch (err) {
+      onShowToast?.(err?.message || 'Failed to queue newsletter digest.', 'error');
+    }
+  };
+
   if (loading && !settings) {
     return <p className="text-xs p-4" style={{ color: 'var(--vd-text-muted)' }}>Loading platform settings...</p>;
   }
@@ -324,6 +338,15 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
             <Field label="Failure Alert Threshold" type="number" value={settings.notifications.failureThreshold} onChange={(v) => update('notifications', 'failureThreshold', Number(v) || 3)} />
             <Toggle label="Email on pipeline failures" checked={settings.notifications.notifyOnFailure} onChange={(v) => update('notifications', 'notifyOnFailure', v)} />
             <Toggle label="Email when daily 200 quota reached" checked={settings.notifications.notifyOnQuota} onChange={(v) => update('notifications', 'notifyOnQuota', v)} />
+            <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-3" style={{ borderColor: 'var(--vd-border)' }}>
+              <div>
+                <p className="text-xs font-bold">Subscriber Newsletter Digest</p>
+                <p className="text-[11px]" style={{ color: 'var(--vd-text-muted)' }}>Manually send the latest published headlines to all active subscribers.</p>
+              </div>
+              <button type="button" onClick={handleSendNewsletterDigest} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
+                <Send className="w-3.5 h-3.5" style={{ color: '#C9A227' }} /> Send Latest Headlines Now
+              </button>
+            </div>
           </>
         )}
 

@@ -496,3 +496,9 @@ def logout(response: Response):
         path="/",
     )
     return {"status": "logged_out"}
+
+
+@router.post("/newsletter/send-digest")
+def trigger_newsletter_digest(_admin: str = Depends(require_admin)):
+    from app.services.newsletter_service import send_digest_to_all
+    return send_digest_to_all()
