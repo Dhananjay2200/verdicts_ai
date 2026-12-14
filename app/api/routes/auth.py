@@ -280,10 +280,18 @@ class ContactMailRequest(BaseModel):
 def send_footer_contact_mail(req: ContactMailRequest):
     from app.config import Settings
 
-    cfg = Settings()
     sender_email = (req.email or "").strip()
     if len(sender_email) > 320 or "@" not in sender_email:
         raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+
+    if not (req.message or "").strip():
+        from app.services.newsletter_service import subscribe_user
+        try:
+            return subscribe_user(sender_email)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    cfg = Settings()
 
     host = (cfg.SMTP_HOST or "").strip()
     smtp_user = (cfg.SMTP_USERNAME or "").strip()
@@ -321,6 +329,28 @@ def send_footer_contact_mail(req: ContactMailRequest):
         raise HTTPException(status_code=502, detail="Could not send email right now. Please try again.") from exc
 
     return {"status": "sent", "to": to_addr}
+
+
+class SubscribeRequest(BaseModel):
+    email: str
+
+
+@router.post("/subscribe")
+def subscribe_newsletter(req: SubscribeRequest):
+    from app.services.newsletter_service import subscribe_user
+    try:
+        return subscribe_user(req.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.get("/unsubscribe")
+def unsubscribe_newsletter(token: str = ""):
+    from fastapi.responses import HTMLResponse
+    from app.services.newsletter_service import unsubscribe_by_token
+    ok = unsubscribe_by_token(token)
+    msg = "You have been unsubscribed from Verdicts updates." if ok else "Unsubscribe link is invalid or already used."
+    return HTMLResponse(f"<html><body style='font-family:sans-serif;padding:40px;text-align:center'><h2>{msg}</h2></body></html>")
 
 
 def hash_pw(pw: str) -> str:

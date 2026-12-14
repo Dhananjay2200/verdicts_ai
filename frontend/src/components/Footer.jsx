@@ -96,9 +96,8 @@ export default function Footer({
     setStatusError(false);
     try {
       await sendFooterContactMail(email.trim(), message.trim());
-      setStatusMsg('Sent! Your message has been delivered.');
+      setStatusMsg('Thanks for subscribing! Latest headlines have been sent to your email.');
       setEmail('');
-      setMessage('');
     } catch (err) {
       setStatusError(true);
       setStatusMsg(err.message || 'Could not send email right now.');
@@ -268,18 +267,6 @@ export default function Footer({
                     {sending ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                   </button>
                 </div>
-                <input
-                  type="text"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Your message (optional)"
-                  aria-label="Your message"
-                  className={`w-full h-9 px-3.5 rounded-[8px] border text-xs focus:outline-none focus:border-[#C9A227] ${
-                    isDark
-                      ? 'bg-[#14213D] border-[#FBF8F1]/15 text-[#FBF8F1] placeholder:text-[#A9B0BF]'
-                      : 'bg-[#FBF8F1] border-[#14213D]/15 text-[#1B1B1B] placeholder:text-[#5B6475]'
-                  }`}
-                />
               </form>
               {statusMsg && (
                 <p className={`text-xs font-medium ${statusError ? 'text-[#7A1F2B] dark:text-rose-400' : 'text-[#C9A227]'}`}>
