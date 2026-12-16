@@ -785,13 +785,28 @@ def ga4_report(response: Response, days: int = Query(30, ge=1, le=366), start: s
 
 @router.get("/server-usage")
 def server_usage(response: Response, _admin=Depends(require_admin)):
-    import psutil
-    import shutil
-    disk = shutil.disk_usage(os.getcwd())
-    response.headers["Cache-Control"] = "no-store"
-    return {"cpuPct": psutil.cpu_percent(interval=.2), "ramPct": psutil.virtual_memory().percent,
-            "diskPct": round(100 * disk.used / disk.total, 1),
-            "dbConnections": getattr(engine.pool, "checkedout", lambda: None)()}
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        import psutil
+        import shutil
+        cpu = psutil.cpu_percent(interval=.3)
+        ram = psutil.virtual_memory()
+        disk = shutil.disk_usage(os.getcwd())
+    except (ImportError, OSError):
+        raise HTTPException(503, "Server metrics unavailable.")
+
+    def capacity(used, total):
+        return {"used": used, "total": total, "percent": round(100 * used / total, 1)}
+
+    memory = capacity(ram.total - ram.available, ram.total)
+    storage = capacity(disk.used, disk.total)
+    return {
+        "sampledAt": datetime.now(timezone.utc).isoformat(),
+        "cpu": {"percent": cpu, "cores": psutil.cpu_count()},
+        "ram": memory, "disk": storage,
+        "cpuPct": cpu, "ramPct": memory["percent"], "diskPct": storage["percent"],
+        "dbConnections": getattr(engine.pool, "checkedout", lambda: None)(),
+    }
 
 
 @router.get("/image-usage")

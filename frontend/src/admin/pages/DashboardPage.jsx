@@ -1,3 +1,4 @@
+import { Cpu, HardDrive, MemoryStick } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
@@ -57,7 +58,7 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
 });
 
 export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, automationStatus = null, onNavigate, token = '' }) {
-  const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [], serverHealth: {} });
+  const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [] });
   const [envProviders, setEnvProviders] = useState([]);
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
@@ -81,13 +82,8 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
     load('provider-health').then(data => setEnvProviders(data.providers)).catch(() => {
       if (!abort.signal.aborted) setEnvProviders([{ name: 'Provider check', status: 'Unavailable' }]);
     });
-    const poll = () => load('server-usage').catch(() => ({})).then(serverHealth => {
-      if (!abort.signal.aborted) setExtra(old => ({ ...old, serverHealth }));
-    });
-    poll();
-    const timer = setInterval(poll, 15000);
     load('desk-report').then(data => setExtra(old => ({ ...old, ...data }))).catch(() => {});
-    return () => { abort.abort(); clearInterval(timer); clearInterval(gaTimer); };
+    return () => { abort.abort(); clearInterval(gaTimer); };
   }, [token, refresh]);
   const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
 
@@ -197,8 +193,8 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
       <section className="vd-card desk-readers">
         {readerMetrics.map(k => <div key={k.label}><span>{k.label}</span><strong>{k.value}</strong></div>)}
       </section>
-      {/* Fail Reasons & API Keys + Server Health */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <ServerUsage token={token} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="vd-card p-5 space-y-3">
           <h2 className="font-editorial text-base font-bold">Publishing issues · 24h</h2>
           <div className="space-y-2 text-xs">
@@ -213,12 +209,18 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         </div>
 
         <div className="vd-card p-5 space-y-3">
-          <h2 className="font-editorial text-base font-bold">API key health <span className="text-xs text-[var(--text-muted)]">{envProviders.length ? healthyCount + ' / ' + envProviders.length : '—'}</span> <button className="text-xs underline" onClick={() => setRefresh(n => n + 1)}>Refresh</button></h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-editorial text-base font-bold">API key health</h2>
+            <span className="text-xs text-[var(--text-muted)]">{healthyCount} / {envProviders.length}</span>
+            <button className="ml-auto rounded-lg border border-[var(--divider)] px-3 py-1 text-xs" onClick={() => setRefresh(n => n + 1)}>Refresh</button>
+          </div>
           <div className="space-y-2 text-xs">
             {(envProviders.length ? envProviders : [{ name: 'Loading providers…', configured: false }]).map((k) => (
-              <div key={k.name} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
-                <p className="font-semibold">{k.name}</p>
-                <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${k.status === 'Healthy' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+              <div key={k.name} className="flex gap-3 items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
+                <p className="min-w-0 font-semibold">{k.name.split(' · ')[0]}
+                  {k.name.includes(' · ') && <span className="block text-[var(--text-muted)] font-normal">{k.name.split(' · ').slice(1).join(' · ')}</span>}
+                </p>
+                <span className={`shrink-0 whitespace-nowrap font-semibold px-2.5 py-1 rounded-full text-[11px] ${k.status === 'Healthy' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
                   {k.status || 'Checking'}
                 </span>
               </div>
@@ -226,16 +228,91 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
           </div>
         </div>
 
-        <div className="vd-card p-5 space-y-3">
-          <h2 className="font-editorial text-base font-bold">Server health</h2>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">CPU</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.cpuPct ?? '-'}%</p></div>
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">RAM</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.ramPct ?? '-'}%</p></div>
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">Disk</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.diskPct ?? '-'}%</p></div>
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">DB Pool</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.dbConnections ?? '-'}</p></div>
-          </div>
-        </div>
+
       </div>
     </div>
   );
 });
+
+const resources = [['cpu', 'CPU', Cpu], ['ram', 'RAM', MemoryStick], ['disk', 'Disk', HardDrive]];
+const gib = bytes => (bytes / 1024 ** 3).toFixed(2);
+
+function ServerUsage({ token }) {
+  const [sample, setSample] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let timer;
+    let current;
+    async function poll() {
+      clearTimeout(timer);
+      current?.abort();
+      current = null;
+      if (document.hidden) return;
+      const controller = new AbortController();
+      current = controller;
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(apiUrl('/api/v1/admin-ops/server-usage'), {
+          headers: { Authorization: 'Bearer ' + token },
+          signal: controller.signal, cache: 'no-store',
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (current === controller) {
+          if (!resources.every(([key]) => Number.isFinite(data[key]?.percent)) || !data.sampledAt) throw new Error();
+          setSample(data);
+          setFailed(false);
+        }
+      } catch {
+        if (current === controller) setFailed(true);
+      } finally {
+        clearTimeout(timeout);
+        if (current === controller && !document.hidden) timer = setTimeout(poll, 5000);
+      }
+    }
+    poll();
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      document.removeEventListener('visibilitychange', poll);
+      clearTimeout(timer);
+      current?.abort();
+      current = null;
+    };
+  }, [token]);
+
+  return (
+    <section className="vd-card p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-editorial text-base font-bold">Live server health</h2>
+        <span className={failed ? 'text-xs text-amber-500' : 'text-xs text-[var(--text-muted)]'}>
+          {failed ? 'Unavailable. Retrying...' : sample ? 'Every 5s' : 'Measuring...'}
+          {sample && ' · Updated ' + new Date(sample.sampledAt).toLocaleTimeString()}
+        </span>
+      </div>
+      <div className="grid gap-5 md:grid-cols-3">
+        {resources.map(([key, label, Icon]) => {
+          const item = sample?.[key];
+          const pct = item?.percent;
+          const color = pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-emerald-500';
+          return (
+            <div key={key} className="space-y-2">
+              <div className="flex items-center gap-2 text-sm">
+                <Icon size={16} /><span>{label}</span>
+                <strong className="ml-auto tabular-nums">{item ? pct.toFixed(1) + '%' : '—'}</strong>
+              </div>
+              <div className="h-2 rounded-full bg-[var(--divider)] overflow-hidden">
+                {item && <div className={'h-full rounded-full ' + color} style={{ width: pct + '%' }} />}
+              </div>
+              <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                {!item ? '—' : key === 'cpu' ? (item.cores ? item.cores + ' logical CPUs' : 'All CPUs')
+                  : gib(item.used) + ' / ' + gib(item.total) + ' GiB used'}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      {sample?.dbConnections != null && <p className="border-t border-[var(--divider)] pt-3 text-xs text-[var(--text-muted)]">DB pool · {sample.dbConnections} connections in use</p>}
+    </section>
+  );
+}
