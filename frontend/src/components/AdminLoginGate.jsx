@@ -1,3 +1,4 @@
+import '../admin/desk.css';
 import React, { useEffect, useState } from 'react';
 import { Lock, ArrowLeft, AlertTriangle, Clock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { getAuthLockoutStatus, loginAdmin } from '../services/api';
@@ -76,22 +77,22 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
   const isLocked = lockoutSeconds > 0;
 
   return (
-    <div className="min-h-screen bg-[#FBF8F1] text-[#14213D] flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-[8px] border border-[#14213D]/15 bg-white p-7 sm:p-9 shadow-lg space-y-6">
-        <div className="text-center space-y-3 pb-4 border-b-2 border-[#C9A227]">
+    <div data-theme="dark" className="vd-desk vd-login min-h-screen flex flex-col items-center justify-center p-4">
+      <div className="vd-card w-full max-w-md p-7 sm:p-9 shadow-lg space-y-6">
+        <div className="text-center space-y-3 pb-1">
           <div className="flex justify-center">
-            <img src="/brand/logo-light.svg" alt="Verdicts" className="h-9 w-auto object-contain" />
+            <img src="/brand/logo-dark-transparent.svg" alt="Verdicts" className="h-9 w-auto object-contain" />
           </div>
           <h1 className="font-editorial text-2xl font-bold text-[#14213D]">
             Verdicts Admin
           </h1>
           <p className="text-xs text-[#5B6475]">
-            Sign in with your administrator credentials
+             {mailbox ? 'Check your inbox to finish signing in.' : 'Enter your credentials to receive a sign-in code.'}
           </p>
         </div>
 
         {isLocked && (
-          <div className="p-3.5 rounded-[8px] bg-[#7A1F2B]/10 border border-[#7A1F2B]/35 text-[#7A1F2B] text-xs flex items-center justify-between gap-3">
+          <div role="alert" className="p-3.5 rounded-[8px] bg-[#7A1F2B]/10 border border-[#7A1F2B]/35 text-[#7A1F2B] text-xs flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 shrink-0" />
               <span>Too many failed attempts. Login locked.</span>
@@ -103,7 +104,7 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
         )}
 
         {errorMsg && !isLocked && (
-          <div className="p-3.5 rounded-[8px] bg-[#7A1F2B]/10 border border-[#7A1F2B]/35 text-[#7A1F2B] text-xs flex items-start gap-2">
+          <div role="alert" className="p-3.5 rounded-[8px] bg-[#7A1F2B]/10 border border-[#7A1F2B]/35 text-[#7A1F2B] text-xs flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
@@ -181,7 +182,7 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
             ) : submitting ? (
               <>
                 <ShieldCheck className="w-4 h-4 text-[#C9A227] animate-pulse" />
-                <span>Verifying Credentials...</span>
+                <span>{mailbox ? 'Verifying code…' : 'Sending code…'}</span>
               </>
             ) : (
               <>

@@ -101,10 +101,10 @@ export default function ArticlesPage({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b-2 border-[#C9A227]">
         <div>
           <span className="vd-label-sc block">Editorial Desk</span>
-          <h1 className="font-editorial text-2xl font-bold">Articles &amp; Moderation (100/page)</h1>
+          <h1 className="font-editorial text-2xl font-bold">Articles &amp; moderation</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-3.5 flex items-center gap-3 text-xs font-semibold tabular-nums">
+          <div className="desk-totals h-10 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] px-3.5 flex items-center gap-3 text-xs font-semibold tabular-nums">
             <span>Total Likes: <strong className="text-[#7A1F2B] dark:text-rose-400">{totalLikes}</strong></span>
             <span className="opacity-40">|</span>
             <span>Total Shares: <strong className="text-[#C9A227]">{totalShares}</strong></span>
@@ -128,13 +128,14 @@ export default function ArticlesPage({
       )}
 
       {/* Status + Comments Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[var(--divider)] pb-3">
+      <div className="desk-tabs flex flex-wrap gap-2 border-b border-[var(--divider)] pb-3">
         {TABS.map((t) => {
           const count = t.id === 'COMMENTS' ? comments.length : articles.filter((a) => a.status === t.id).length;
           const active = tab === t.id;
           return (
             <button
               key={t.id}
+              aria-pressed={active}
               type="button"
               onClick={() => {
                 setTab(t.id);
@@ -338,6 +339,7 @@ export default function ArticlesPage({
                         <td className="p-3">
                           <input
                             type="checkbox"
+                            aria-label={"Select " + a.title}
                             checked={selected.has(a.id)}
                             onChange={() => {
                               const next = new Set(selected);
@@ -366,6 +368,7 @@ export default function ArticlesPage({
                         <td className="p-3">
                           <button
                             type="button"
+                            data-state={a.status}
                             onClick={() => onToggleStatus?.(a.id, a.status === 'PUBLISHED' ? 'IN_REVIEW' : 'PUBLISHED')}
                             className="rounded-[4px] bg-[#14213D] text-[#C9A227] px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
                           >

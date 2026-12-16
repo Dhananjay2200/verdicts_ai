@@ -201,20 +201,21 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
           type="button"
           disabled={saving}
           onClick={handleSave}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="desk-action inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-60"
           style={{ background: '#14213D', color: '#FBF8F1' }}
         >
           <Save size={14} style={{ color: '#C9A227' }} /> {saving ? 'Saving...' : 'Save Changes'}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b pb-3" style={{ borderColor: 'var(--vd-border)' }}>
+      <div className="desk-tabs flex flex-wrap gap-2 border-b pb-3" style={{ borderColor: 'var(--vd-border)' }}>
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
             <button
               key={t.id}
+              aria-pressed={active}
               type="button"
               onClick={() => setTab(t.id)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors"

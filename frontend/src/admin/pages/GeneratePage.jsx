@@ -111,7 +111,7 @@ export default function GeneratePage({ token, categories: discovered = [], onTri
               </select>
             </label>
           </div>
-          <button type="submit" disabled={running} className="h-10 rounded-[8px] bg-[#14213D] text-[#C9A227] px-5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50">
+          <button type="submit" disabled={running} className="desk-action h-10 rounded-[8px] bg-[#14213D] text-[#C9A227] px-5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50">
             <Sparkles className="w-4 h-4" /> Generate Article
           </button>
         </form>

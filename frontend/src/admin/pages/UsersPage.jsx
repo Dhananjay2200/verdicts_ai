@@ -111,7 +111,7 @@ export default function UsersPage({ token = '', onShowToast }) {
             <option value="Editor">Editor</option>
             <option value="Viewer">Viewer</option>
           </select>
-          <button type="submit" className="w-full py-2.5 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
+          <button type="submit" className="desk-action w-full py-2.5 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
             Send Invite
           </button>
         </form>

@@ -13,10 +13,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, CheckCircle2, Clock, Eye, FileText, Key, Layers } from 'lucide-react';
+import { Sparkles, Activity, CheckCircle2, Clock, Eye, FileText, Key, Layers } from 'lucide-react';
 import { apiUrl } from '../../config';
 
-const DONUT_COLORS = ['#14213D', '#C9A227', '#7A1F2B', '#5B6475', '#2A4365'];
+const DONUT_COLORS = ['#e5b95f', '#68c8b4', '#889fff', '#c3a3fd', '#e98394'];
 
 const NextPublishCountdown = React.memo(function NextPublishCountdown({ automationStatus, publishedToday = 0 }) {
   const [countdown, setCountdown] = useState(null);
@@ -56,7 +56,7 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
   return <>{`${m}m ${String(s).padStart(2, '0')}s`}</>;
 });
 
-export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, automationStatus = null, token = '' }) {
+export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, automationStatus = null, onNavigate, token = '' }) {
   const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [], serverHealth: {} });
   const [envProviders, setEnvProviders] = useState([]);
   const [refresh, setRefresh] = useState(0);
@@ -107,58 +107,59 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
 
   const totalWritten = Math.max(articles.length, Number(totalArticlesCount || 0));
 
-  const kpis = [
-    { label: 'Total articles written', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#C9A227]' },
+  const publishingMetrics = [
+    { label: 'Total articles', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#C9A227]' },
     { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? 200}`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
-    { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
-    { label: 'Pass rate (24h)', value: extra.passRate == null ? '—' : extra.passRate + '%', icon: Activity, tone: 'text-emerald-600' },
-    { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#C9A227]' },
+    { label: 'Ready to publish', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
+    { label: 'Pass rate · 24h', value: extra.passRate == null ? '—' : extra.passRate + '%', icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Next run', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#C9A227]' },
+  ];
+  const readerMetrics = [
     { label: 'GA4 users today', value: ga?.activeUsers ?? '—', icon: Eye, tone: 'text-[var(--text-primary)]' },
     { label: 'Sessions today', value: ga?.sessions ?? '—', icon: Eye, tone: 'text-[#C9A227]' },
     { label: 'Active in 30 min', value: ga?.liveUsers ?? '—', icon: Activity, tone: 'text-emerald-600' },
     { label: 'Average session', value: ga ? Math.floor(avgReadSec / 60) + 'm ' + avgReadSec % 60 + 's' : '—', icon: Clock, tone: 'text-[var(--text-primary)]' },
-    { label: 'API keys healthy', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-[#C9A227]' },
   ];
 
   const sourcesDonut = (ga?.sessionSourceMedium || []).slice(0,5);
 
   return (
     <div className="space-y-6">
-      <div className="pb-2 border-b-2 border-[#C9A227]">
-        <span className="vd-label-sc block">Overview</span>
-        <h1 className="font-editorial text-2xl font-bold">Verdicts Control Dashboard</h1>
+      <div className="flex flex-wrap gap-4 items-center justify-between">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">Publishing and reader activity for the legal desk</p>
+        </div>
+        <button className="desk-primary" onClick={() => onNavigate('generate')}>
+          <Sparkles size={16}/> Generate article
+        </button>
       </div>
-
-      {/* 8 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((k) => {
-          const Icon = k.icon;
-          return (
-            <div key={k.label} className="vd-card p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                <span>{k.label}</span>
-                <Icon className={`w-4 h-4 ${k.tone}`} />
-              </div>
-              <p className="text-2xl font-bold tabular-nums">{k.value}</p>
-            </div>
-          );
-        })}
+      <div className="desk-stats">
+        {[publishingMetrics[1],publishingMetrics[0],...publishingMetrics.slice(2)].map(k => (
+          <section key={k.label} className="vd-card desk-stat">
+            <div><span>{k.label}</span><k.icon size={16} /></div>
+            <strong>{k.value}</strong>
+          </section>
+        ))}
       </div>
 
       {/* 24h Publish Timeline (Navy bars, Gold target line, Oxblood failures) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 vd-card p-5">
-          <h2 className="font-editorial text-base font-bold mb-3">24h Publish Timeline vs Target</h2>
-          <div className="h-64">
+          <h2 className="font-editorial text-base font-bold mb-3">Publishing activity</h2>
+          <div className="desk-legend">
+            <span>Published</span><span>Failed</span><span>Hourly target</span><small>Last 24 hours · IST</small>
+          </div>
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%" debounce={150}>
               <ComposedChart data={extra.publishTimeline}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--divider)" />
-                <XAxis dataKey="hour" tick={{ fontSize: 10, fill: 'var(--text-muted)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <XAxis minTickGap={16} axisLine={false} tickLine={false} dataKey="hour" tick={{ fontSize: 10, fill: 'var(--text-muted)' }} />
+                <YAxis width={32} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                 <Tooltip contentStyle={{ backgroundColor: 'var(--vd-surface)', borderColor: 'var(--divider)', color: 'var(--text-primary)' }} />
-                <Bar isAnimationActive={false} dataKey="published" fill="#C9A227" radius={[4, 4, 0, 0]} name="Published" />
-                <Bar isAnimationActive={false} dataKey="failed" fill="#7A1F2B" radius={[4, 4, 0, 0]} name="Failed" />
-                <Line isAnimationActive={false} type="monotone" dataKey="target" stroke="#C9A227" strokeWidth={2} dot={false} name="Target" />
+                <Bar isAnimationActive={false} dataKey="published" fill="#e6b960" radius={[4, 4, 0, 0]} name="Published" />
+                <Bar isAnimationActive={false} dataKey="failed" fill="#ec818c" radius={[4, 4, 0, 0]} name="Failed" />
+                <Line isAnimationActive={false} type="monotone" dataKey="target" stroke="#63c8b4" strokeDasharray="5 4" strokeWidth={2} dot={false} name="Target" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -167,10 +168,10 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         <div className="vd-card p-5">
           <h2 className="font-editorial text-base font-bold mb-3">GA4 traffic sources today</h2>
           {!sourcesDonut.length && <p className="text-sm">{ga === undefined ? 'Loading Google Analytics…' : ga ? 'No sessions reported yet.' : 'GA4 unavailable. Open Analytics to check the connection.'}</p>}
-          <div className="h-52">
+          {sourcesDonut.length > 0 && <div className="h-40">
             <ResponsiveContainer width="100%" height="100%" debounce={150}>
               <PieChart>
-                <Pie isAnimationActive={false} data={sourcesDonut} dataKey="value" nameKey="name" innerRadius={45} outerRadius={78} paddingAngle={2}>
+                <Pie isAnimationActive={false} data={sourcesDonut} dataKey="value" nameKey="name" stroke="none" innerRadius={49} outerRadius={71} paddingAngle={2}>
                   {sourcesDonut.map((_, i) => (
                     <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
                   ))}
@@ -178,7 +179,7 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
                 <Tooltip />
               </PieChart>
             </ResponsiveContainer>
-          </div>
+          </div>}
           <div className="space-y-1 text-xs">
             {sourcesDonut.map((s, i) => (
               <div key={s.name} className="flex items-center justify-between">
@@ -193,11 +194,15 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         </div>
       </div>
 
+      <section className="vd-card desk-readers">
+        {readerMetrics.map(k => <div key={k.label}><span>{k.label}</span><strong>{k.value}</strong></div>)}
+      </section>
       {/* Fail Reasons & API Keys + Server Health */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="vd-card p-5 space-y-3">
-          <h2 className="font-editorial text-base font-bold">Top Fail Reasons (24h)</h2>
+          <h2 className="font-editorial text-base font-bold">Publishing issues · 24h</h2>
           <div className="space-y-2 text-xs">
+            {extra.passRate !== undefined && !extra.failReasons.length && <p className="text-[var(--text-muted)]">No failed quality checks recorded.</p>}
             {extra.failReasons.map((f) => (
               <div key={f.reason} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
                 <span>{f.reason}</span>
@@ -208,9 +213,9 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         </div>
 
         <div className="vd-card p-5 space-y-3">
-          <h2 className="font-editorial text-base font-bold">API Key Health <button className="text-xs underline" onClick={() => setRefresh(n => n + 1)}>Refresh</button></h2>
+          <h2 className="font-editorial text-base font-bold">API key health <span className="text-xs text-[var(--text-muted)]">{envProviders.length ? healthyCount + ' / ' + envProviders.length : '—'}</span> <button className="text-xs underline" onClick={() => setRefresh(n => n + 1)}>Refresh</button></h2>
           <div className="space-y-2 text-xs">
-            {(envProviders.length ? envProviders : [{ name: 'Loading .env integrations...', configured: false }]).map((k) => (
+            {(envProviders.length ? envProviders : [{ name: 'Loading providers…', configured: false }]).map((k) => (
               <div key={k.name} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
                 <p className="font-semibold">{k.name}</p>
                 <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${k.status === 'Healthy' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
@@ -222,7 +227,7 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         </div>
 
         <div className="vd-card p-5 space-y-3">
-          <h2 className="font-editorial text-base font-bold">Server Health</h2>
+          <h2 className="font-editorial text-base font-bold">Server health</h2>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">CPU</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.cpuPct ?? '-'}%</p></div>
             <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">RAM</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.ramPct ?? '-'}%</p></div>

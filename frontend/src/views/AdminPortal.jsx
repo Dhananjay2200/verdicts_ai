@@ -53,11 +53,8 @@ export default function AdminPortal({
   const [activeNav, setActiveNav] = useState('dashboard');
   const [articlesTab, setArticlesTab] = useState('published');
   const [theme, setTheme] = useState(() => {
-    try {
-      return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
+    try { return localStorage.getItem('vd_admin_theme') === 'light' ? 'light' : 'dark'; }
+    catch { return 'dark'; }
   });
 
   const [articles, setArticles] = useState([]);
@@ -88,9 +85,8 @@ export default function AdminPortal({
   const handleToggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
       try {
-        localStorage.setItem('verdicts_theme', next);
+        localStorage.setItem('vd_admin_theme', next);
       } catch {}
       return next;
     });
@@ -383,7 +379,8 @@ export default function AdminPortal({
       onLogout={onLockAdmin}
       onExitToPublic={onExitToUserPortal}
       publishedToday={publishedToday || stats?.daily_published || 0}
-      dailyTarget={stats?.daily_limit || 200}
+      dailyTarget={automationStatus?.daily_target || stats?.daily_limit || 200}
+      username={adminSession?.username}
       articles={articles}
       onSelectArticle={onSelectArticle}
     >

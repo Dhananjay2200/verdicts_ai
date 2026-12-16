@@ -1,3 +1,4 @@
+import './desk.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -39,7 +40,8 @@ export const ADMIN_NAV_ITEMS = [
 export default function AdminShell({
   activeTab,
   onSelectTab,
-  adminTheme = 'light',
+  username = 'VD',
+  adminTheme = 'dark',
   onToggleTheme,
   onExitToPublic,
   onLogout,
@@ -70,6 +72,7 @@ export default function AdminShell({
         setCmdOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setCmdOpen(false);
+        setMobileOpen(false);
         setBellOpen(false);
         setProfileOpen(false);
       }
@@ -87,13 +90,20 @@ export default function AdminShell({
     return () => document.removeEventListener('pointerdown', onDown);
   }, []);
 
+  useEffect(() => {
+    setMobileOpen(false);
+    setBellOpen(false);
+    setProfileOpen(false);
+    window.scrollTo({top:0, behavior:'instant'});
+  }, [activeTab]);
+
   const statusInfo = useMemo(() => {
     const now = new Date();
     const istMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
     const expected = Math.round((dailyTarget * istMinutes) / 1440);
     if (publishedToday >= expected - 8) return { label: 'On track', dot: 'bg-emerald-500' };
     if (publishedToday >= expected - 25) return { label: 'Catch-up', dot: 'bg-[#C9A227]' };
-    return { label: 'Behind', dot: 'bg-[#7A1F2B]' };
+    return { label: 'Behind', dot: 'bg-rose-400' };
   }, [publishedToday, dailyTarget]);
 
   const cmdResults = useMemo(() => {
@@ -111,32 +121,26 @@ export default function AdminShell({
   return (
     <div
       data-theme={adminTheme}
-      className={`min-h-screen flex transition-colors ${
-        isDark ? 'bg-[#0C1426] text-[#FBF8F1]' : 'bg-[#FBF8F1] text-[#14213D]'
-      }`}
+      className="vd-desk min-h-screen flex"
     >
       {mobileOpen && (
         <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />
       )}
 
-      {/* Court Navy Sidebar (#14213D) with Gold (#C9A227) Active Indicator */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#14213D] text-[#FBF8F1] border-r border-[#FBF8F1]/12 transition-all duration-200 lg:static ${
-          collapsed ? 'lg:w-[72px]' : 'lg:w-64'
+        className={`vd-rail fixed inset-y-0 left-0 z-50 flex flex-col w-64 shrink-0 transition-[width,transform] duration-200 lg:sticky lg:top-0 ${
+          collapsed ? 'lg:w-[76px]' : 'lg:w-64'
         } ${mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'}`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-[#FBF8F1]/12 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--divider)] px-5">
           <button
             type="button"
-            onClick={() => onSelectTab('dashboard')}
+            onClick={() => {onSelectTab('dashboard');setMobileOpen(false);}}
             className="flex items-center gap-2 cursor-pointer"
             aria-label="Verdicts Admin Dashboard"
           >
-            {collapsed ? (
-              <img src="/brand/icon.svg" alt="Verdicts" className="h-9 w-9 shrink-0" />
-            ) : (
-              <img src="/brand/logo-dark-transparent.svg" alt="Verdicts" className="h-7 w-auto object-contain" />
-            )}
+            <img src="/brand/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
+            <span className={collapsed ? 'lg:hidden desk-wordmark' : 'desk-wordmark'}>VERDICTS</span>
           </button>
           <button
             type="button"
@@ -161,38 +165,32 @@ export default function AdminShell({
                   setMobileOpen(false);
                 }}
                 title={collapsed ? item.label : undefined}
-                className={`w-full flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer border-l-[3px] ${
-                  active
-                    ? 'border-[#C9A227] bg-[#FBF8F1]/10 text-[#C9A227] font-semibold'
-                    : 'border-transparent text-[#FBF8F1]/80 hover:bg-[#FBF8F1]/5 hover:text-white'
-                }`}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className="desk-link"
               >
-                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#C9A227]' : ''}`} />
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                <Icon size={17} aria-hidden="true" />
+                <span className={collapsed ? 'lg:hidden' : ''}>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-[#FBF8F1]/12 p-3">
+        <div className="border-t border-[var(--divider)] p-3">
           <button
             type="button"
             onClick={onExitToPublic}
-            className="w-full flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold text-[#FBF8F1]/80 hover:bg-[#FBF8F1]/10 cursor-pointer"
+            className="w-full flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold text-[var(--desk-accent)] hover:bg-[var(--input-bg)] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#C9A227] shrink-0" />
-            {!collapsed && <span>Back to Public Site</span>}
+            <span className={collapsed ? 'lg:hidden' : ''}>Return to Verdicts</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header
-          className={`sticky top-0 z-30 h-16 border-b px-4 sm:px-6 flex items-center justify-between gap-3 ${
-            isDark ? 'bg-[#14213D] border-[#FBF8F1]/12' : 'bg-white border-[#14213D]/12'
-          }`}
-        >
+        <header className="desk-bar sticky top-0 z-30 h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -210,14 +208,21 @@ export default function AdminShell({
             >
               {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
             </button>
+            <button type="button" className="desk-find" aria-label="Search pages and articles" onClick={()=>setCmdOpen(true)}>
+              <Search size={16} /><span className="hidden sm:block">Search the desk</span>
+              <kbd className="hidden xl:block">Ctrl K</kbd>
+            </button>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="hidden md:inline-flex items-center gap-2 rounded-[8px] border border-[var(--divider)] px-3 py-1.5 text-xs font-semibold tabular-nums">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden md:inline-flex items-center gap-2 rounded-full border border-[var(--divider)] px-3 py-1.5 text-xs font-semibold tabular-nums">
               <span className={`w-2 h-2 rounded-full ${statusInfo.dot}`} />
               <span>Today {publishedToday} / {dailyTarget} · {statusInfo.label}</span>
             </div>
 
+            <button type="button" className="desk-tool" aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={onToggleTheme}>
+              {isDark ? <Sun size={17}/> : <Moon size={17}/>}
+            </button>
             {/* Bell */}
             <div ref={bellRef} className="relative">
               <button
@@ -235,7 +240,7 @@ export default function AdminShell({
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 top-[calc(100%+8px)] w-80 sm:w-96 rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] shadow-xl p-3 z-50">
+                <div className="absolute -right-16 sm:right-0 top-[calc(100%+8px)] w-[min(22rem,calc(100vw-2rem))] rounded-[8px] border border-[var(--divider)] bg-[var(--vd-surface)] shadow-xl p-3 z-50">
                   <div className="flex gap-2 border-b border-[var(--divider)] pb-2 mb-2">
                     {['alerts', 'activity'].map((t) => (
                       <button
@@ -251,6 +256,7 @@ export default function AdminShell({
                     ))}
                   </div>
                   <div className="max-h-64 overflow-y-auto space-y-2 text-xs">
+                    {!(bellTab === 'alerts' ? alerts : activities).length && <p className="p-3 text-[var(--text-muted)]">No recent {bellTab}.</p>}
                     {bellTab === 'alerts'
                       ? alerts.map((a) => (
                           <div key={a.id} className="rounded-[8px] border border-[var(--divider)] p-2.5">
@@ -276,11 +282,12 @@ export default function AdminShell({
             <div ref={profileRef} className="relative">
               <button
                 type="button"
+                aria-label="Account menu" aria-expanded={profileOpen}
                 onClick={() => setProfileOpen((v) => !v)}
                 className="h-9 rounded-[8px] border border-[var(--divider)] px-2.5 flex items-center gap-1.5 text-xs font-semibold hover:border-[#C9A227] cursor-pointer"
               >
-                <span className="w-6 h-6 rounded-[4px] bg-[#14213D] text-[#C9A227] font-bold flex items-center justify-center text-[11px]">
-                  VD
+                <span className="w-6 h-6 rounded-full bg-[#efc675] text-[#14213D] font-bold flex items-center justify-center text-[11px]">
+                  {username.slice(0,2).toUpperCase()}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               </button>
@@ -320,7 +327,7 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main data-page={activeTab} className="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 max-w-[1520px] w-full mx-auto">{children}</main>
       </div>
 
       {/* Ctrl+K Command Palette */}
@@ -334,7 +341,7 @@ export default function AdminShell({
                 type="search"
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
-                placeholder="Jump to page, ruling title, code, or category…"
+                placeholder="Jump to a page, ruling title or code…"
                 className="w-full bg-transparent text-sm outline-none"
               />
             </div>
