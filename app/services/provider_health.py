@@ -69,7 +69,7 @@ async def check_providers():
                    if s.NVIDIA_FALLBACK_MODEL == "nvidia/nemotron-3.5-lightning-30b-a3b" else {})
         chat("NVIDIA_API_KEY", "NVIDIA backup", s.NVIDIA_BASE_URL, s.NVIDIA_FALLBACK_MODEL, **options)
     add("TAVILY_API_KEY", "Tavily", "https://api.tavily.com/usage", "key")
-    add("UNSPLASH_ACCESS_KEY", "Unsplash", "https://api.unsplash.com/search/photos?query=sport&per_page=1",
+    add("UNSPLASH_ACCESS_KEY", "Unsplash", "https://api.unsplash.com/search/photos?query=courthouse&per_page=1",
         "results", auth="Client-ID ")
     add("LECTO_API_KEY", "Lecto Translation", "https://api.lecto.ai/v1/translate/languages",
         "languages", header="X-API-Key", auth="")

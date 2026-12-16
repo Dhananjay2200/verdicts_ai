@@ -114,14 +114,19 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
       const res = await fetch(`/api/v1/admin-ops/source-requests/${selected.id}/reject`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ reason: rejectReason.trim() }),
+        body: JSON.stringify({ reason: rejectReason.trim(), notify_existing: selected.status === "rejected" }),
       });
       if (res.ok) {
         const outcome = await res.json();
         onShowToast?.(outcome.emailed ? 'Rejected and emailed.' : 'Rejected. ' + outcome.note);
         setSelected(null);
         await loadRequests();
+      } else {
+        const error = await res.json().catch(() => ({}));
+        onShowToast?.(error.detail || 'Unable to save the rejection.');
       }
+    } catch {
+      onShowToast?.('Connection failed. Refresh the inbox before retrying.');
     } finally {
       setBusy(false);
     }
@@ -323,7 +328,7 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
                 />
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || selected.status !== 'pending'}
                   onClick={handleSendEmail}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
                   style={{ background: '#14213D', color: '#FBF8F1' }}
@@ -347,12 +352,12 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
                   />
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || selected.status === 'sent' || Boolean(selected.sent_email_body)}
                     onClick={handleReject}
                     className="px-4 py-2 rounded-lg text-xs font-bold text-white cursor-pointer"
                     style={{ background: '#7A1F2B' }}
                   >
-                    Reject
+                    {selected.status === 'rejected' ? (selected.sent_email_body ? 'Rejection sent' : 'Email rejection') : 'Reject'}
                   </button>
                 </div>
               </div>

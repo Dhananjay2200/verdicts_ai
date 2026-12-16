@@ -1,3 +1,4 @@
+import AdBanner, { AdsProvider } from './components/AdBanner';
 import { labels } from './legalLabels';
 import { publicSiteConfig, useGoogleAnalytics } from './services/googleAnalytics';
 import { prepareTranslation, useTranslations } from './useTranslations';
@@ -16,7 +17,6 @@ import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import TrustPage from './components/TrustPage';
 import RequestSourcePage from './components/RequestSourcePage';
 import CookieConsentBanner from './components/CookieConsentBanner';
-import AdBanner from './components/AdBanner';
 import {
   BroadsheetEmptyState,
   BroadsheetSkeleton,
@@ -36,7 +36,6 @@ import {
   getReaderSession,
   logoutReader,
   subscribeCatalogUpdates,
-  trackVisit,
 } from './services/api';
 import { Bookmark, Trash2, X, ArrowLeft, ChevronLeft, ChevronRight, ArrowUp } from 'lucide-react';
 
@@ -168,42 +167,6 @@ export default function App() {
       localStorage.setItem(THEME_KEY, theme);
     } catch {}
   }, [theme]);
-
-  useEffect(() => {
-    if (route.view === 'admin') return;
-    const slug = route.view === 'article' ? route.slug : null;
-    const qs = window.location.search || '';
-    const path = `${slug ? `/article/${slug}` : window.location.pathname || '/'}${qs}`;
-    trackVisit({
-      path,
-      referrer: document.referrer || '',
-      article_slug: slug,
-    }).catch(() => {});
-
-    const sendDurationPing = () => {
-      trackVisit({
-        path,
-        article_slug: slug,
-        is_heartbeat: true,
-      }).catch(() => {});
-    };
-
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') sendDurationPing();
-    }, 30000);
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') sendDurationPing();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', sendDurationPing);
-
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', sendDurationPing);
-    };
-  }, [route.view, route.slug]);
 
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
@@ -631,6 +594,7 @@ export default function App() {
     null;
 
   return (
+    <AdsProvider>
     <div className="relative min-h-screen text-[var(--text-primary)] flex flex-col overflow-x-hidden">
       <div className="bg-[#14213D] text-white px-4 py-2 text-xs flex gap-3 items-center justify-center flex-wrap">
         <span>General legal information, not legal advice. Consult a lawyer for your specific situation.</span>
@@ -734,7 +698,6 @@ export default function App() {
               isBookmarked={isBookmarked(route.slug)}
               onToggleBookmark={toggleBookmark}
             />
-            <AdBanner slot="inArticle" className="mt-6" />
           </Suspense>
         ) : route.view === 'rulings' ? (
           <div className="space-y-6">
@@ -938,8 +901,8 @@ export default function App() {
         )}
       </main>
 
-      <AdBanner slot="footer" />
 
+      <AdBanner slot="footer" />
       <Footer
         theme={theme}
         onSelectCategory={(cat) => {
@@ -1059,5 +1022,6 @@ export default function App() {
         </button>
       )}
     </div>
+    </AdsProvider>
   );
 }

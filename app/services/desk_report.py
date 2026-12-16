@@ -7,10 +7,12 @@ from app.database.models import VerdictArticle as A, VerdictTopic as T, QualityA
 
 
 def build_report(db):
+    state = db.query(SystemSetting).filter_by(key="automation_state").first()
+    target = int((json.loads(state.value) if state else {}).get("daily_target") or get_settings().DAILY_ARTICLE_LIMIT)
     now = datetime.utcnow()
     start = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
     hours = {start + timedelta(hours=i): dict(hour=(start + timedelta(hours=i, minutes=330)).strftime("%H:%M"),
-             published=0, failed=0, target=get_settings().DAILY_ARTICLE_LIMIT/24) for i in range(24)}
+             published=0, failed=0, target=target/24) for i in range(24)}
     for model, field, status, metric in [(A, A.published_at, "PUBLISHED", "published"),
                                           (T, T.updated_at, "FAILED", "failed")]:
         for (stamp,) in db.query(field).filter(field >= start, field <= now, model.status == status):
@@ -41,8 +43,20 @@ def legal_categories(db):
     return json.loads(row.value) if row else list(CATEGORIES)
 
 
-def cycle_category(run):
+def subtopics(db):
+    row = db.query(SystemSetting).filter_by(key="desk_subtopics").first()
+    return json.loads(row.value) if row else {}
+
+
+def cycle_selection(run):
     from app.database.session import SessionLocal
     with SessionLocal() as db:
         categories = legal_categories(db)
-        return categories[(run - 1) % len(categories)]
+        turns, index = divmod(run - 1, len(categories))
+        name = categories[index]
+        children = subtopics(db).get(name, [])
+        return name, children[turns % len(children)] if children else None
+
+
+def cycle_category(run):
+    return cycle_selection(run)[0]

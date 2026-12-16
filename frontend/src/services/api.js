@@ -113,6 +113,7 @@ export function normalizeArticle(raw) {
   return {
     ...raw,
     id: raw.id,
+    article_code: raw.article_code || "VD-" + String(raw.id).padStart(4, "0"),
     title: raw.title || raw.case_name || 'Untitled Judicial Record',
     case_name: raw.case_name || raw.title || 'Untitled Judicial Record',
     slug: raw.slug || String(raw.id || ''),
@@ -465,7 +466,7 @@ export function subscribeCatalogUpdates(onUpdate) {
  * Computes a lightweight fingerprint of an articles array to avoid redundant re-renders.
  */
 export function computeArticlesSignature(articles = [], total = 0) {
-  const parts = articles.map((a) => `${a.id}:${a.status}:${a.updated_at || a.published_at || ''}`);
+  const parts = articles.map((a) => `${a.id}:${a.status}:${a.updated_at || a.published_at || ''}:${a.primary_image_url || ''}`);
   return `${total}|${parts.join(',')}`;
 }
 
@@ -528,47 +529,6 @@ export async function deleteAdminComment(commentId, token = null) {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const res = await requestJson(`/api/v1/engagement/admin/comments/${commentId}`, {
     method: 'DELETE',
-    credentials: 'include',
-    cache: 'no-store',
-    headers,
-  });
-  return res.data;
-}
-
-function getVisitSessionId() {
-  try {
-    let sid = sessionStorage.getItem('verdicts_visit_sid');
-    if (!sid) {
-      sid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      sessionStorage.setItem('verdicts_visit_sid', sid);
-    }
-    return sid;
-  } catch {
-    return null;
-  }
-}
-
-export async function trackVisit(payload) {
-  let timezone = '';
-  try {
-    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-  } catch {}
-  const session_id = getVisitSessionId();
-  const res = await requestJson('/api/v1/analytics/track', {
-    method: 'POST',
-    cache: 'no-store',
-    keepalive: Boolean(payload?.is_heartbeat),
-    body: JSON.stringify({ timezone, session_id, ...payload }),
-  });
-  return res.data;
-}
-
-export async function getTrafficAnalytics(days = 30, limit = 80, token = null, startDate = '', endDate = '') {
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const params = new URLSearchParams({ days: String(days), limit: String(limit) });
-  if (startDate) params.set('start_date', startDate);
-  if (endDate) params.set('end_date', endDate);
-  const res = await requestJson(`/api/v1/analytics/traffic?${params.toString()}`, {
     credentials: 'include',
     cache: 'no-store',
     headers,

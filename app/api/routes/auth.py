@@ -8,6 +8,8 @@ import hmac
 import json
 import secrets
 import smtplib
+from app.services.mail_transport import deliver
+import logging
 import threading
 import time
 from email.message import EmailMessage
@@ -140,22 +142,18 @@ def _normalize_email(email: str) -> str:
 
 
 def _send_login_code(email: str, code: str) -> None:
-    if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
-        raise HTTPException(status_code=503, detail="Email sign-in is not configured yet.")
     message = EmailMessage()
     message["Subject"] = "Your Verdict Desk sign-in code"
-    message["From"] = settings.SMTP_FROM_EMAIL
     message["To"] = email
     message.set_content(f"Your Verdict Desk sign-in code is {code}. It expires in 10 minutes.")
     try:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-            if settings.SMTP_USE_TLS:
-                server.starttls()
-            if settings.SMTP_USERNAME:
-                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            server.send_message(message)
+        deliver(settings, message)
+    except ValueError:
+        raise HTTPException(503, "Email sign-in is not configured yet.") from None
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="We could not send the sign-in email. Please try again.") from exc
+        logging.getLogger(__name__).error("Sign-in SMTP failure error=%s status=%s",
+                                       type(exc).__name__, getattr(exc,"smtp_code",None))
+        raise HTTPException(502, "We could not send the sign-in email. Please try again.") from None
 
 
 def _set_reader_session(response: Response, user: ReaderUser) -> Dict[str, str]:
@@ -321,12 +319,7 @@ def send_footer_contact_mail(req: ContactMailRequest):
     )
 
     try:
-        with smtplib.SMTP(host, cfg.SMTP_PORT, timeout=15) as server:
-            if cfg.SMTP_USE_TLS:
-                server.starttls()
-            if smtp_user and smtp_pass:
-                server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
+        deliver(cfg, msg)
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Could not send email right now. Please try again.") from exc
 

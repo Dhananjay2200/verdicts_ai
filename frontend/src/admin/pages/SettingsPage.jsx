@@ -246,10 +246,6 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
               <Field label="X (Twitter) URL" value={settings.general.socialX} onChange={(v) => update('general', 'socialX', v)} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="WhatsApp Share Link" value={settings.general.shareWhatsapp ?? ''} onChange={(v) => update('general', 'shareWhatsapp', v)} />
-              <Field label="X (Twitter) Share Link" value={settings.general.shareX ?? ''} onChange={(v) => update('general', 'shareX', v)} />
-              <Field label="Facebook Share Link" value={settings.general.shareFacebook ?? ''} onChange={(v) => update('general', 'shareFacebook', v)} />
-              <Field label="Instagram Share Link" value={settings.general.shareInstagram ?? ''} onChange={(v) => update('general', 'shareInstagram', v)} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Grievance Officer Name" value={settings.general.grievanceOfficerName} onChange={(v) => update('general', 'grievanceOfficerName', v)} />
@@ -291,6 +287,7 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
                     on ? [...codes,code] : codes.filter(c => c !== code))} />;
               })}
             </div>}
+            <p className="text-xs">Recognized AI crawlers are blocked. This switch allows Googlebot, Bingbot, DuckDuckBot, Applebot and YandexBot on public pages.</p>
             <Toggle label="Allow Search Engine Indexing" checked={settings.languages.indexingEnabled} onChange={(v) => update('languages', 'indexingEnabled', v)} />
           </>
         )}

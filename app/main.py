@@ -4,6 +4,8 @@ High-throughput, GZip-compressed, static SPA-ready platform built for 1M+ concur
 """
 
 import asyncio
+from fastapi.concurrency import run_in_threadpool
+from app.crawlers import classify_crawler
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, Depends
@@ -26,16 +28,8 @@ from app.api.routes import (
     workflow,
     automation,
     engagement,
-    analytics,
     admin_ops,
 )
-from app.api.routes.analytics import (
-    classify_traffic_source,
-    detect_device_name,
-    detect_location,
-    record_traffic_event,
-)
-from app.api.routes.analytics import record_traffic_event
 from app.utils.logging import logger
 
 settings = get_settings()
@@ -116,38 +110,8 @@ app.include_router(publishing.router, prefix="/api/v1")
 app.include_router(workflow.router, prefix="/api/v1")
 app.include_router(automation.router, prefix="/api/v1")
 app.include_router(engagement.router, prefix="/api/v1")
-app.include_router(analytics.router, prefix="/api/v1")
+
 app.include_router(admin_ops.router, prefix="/api/v1")
-
-
-@app.middleware("http")
-async def track_ai_crawler_fetches(request: Request, call_next):
-    response = await call_next(request)
-    try:
-        path = request.url.path or "/"
-        if (
-            request.method == "GET"
-            and path not in ("/llms.txt", "/llms-full.txt")
-            and not path.startswith(("/assets/", "/api/v1/analytics", "/api/v1/auth", "/api/v1/automation", "/favicon"))
-        ):
-            ua = request.headers.get("user-agent", "")
-            _, stype = classify_traffic_source(user_agent=ua, path=path)
-            if stype in ("ai_crawler", "search_crawler"):
-                db = SessionLocal()
-                try:
-                    record_traffic_event(
-                        db=db,
-                        path=path,
-                        referrer=request.headers.get("referer", ""),
-                        user_agent=ua,
-                        device_name=detect_device_name(ua),
-                        location=detect_location(request),
-                    )
-                finally:
-                    db.close()
-    except Exception:
-        pass
-    return response
 
 
 dist_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
@@ -168,39 +132,31 @@ def api_root():
     }
 
 
+SEARCH_BOTS = ("Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "YandexBot")
+
+
+@app.middleware("http")
+async def block_crawlers(request: Request, call_next):
+    if request.url.path.lower().lstrip("/").split("/", 1)[0] == "admin":
+        return Response(status_code=404)
+    if request.url.path != "/robots.txt":
+        ua = request.headers.get("user-agent", "")
+        name, kind = classify_crawler(ua)
+        if kind in ("ai_crawler", "search_crawler"):
+            allowed = request.url.hostname != "admin.verdicts.in" and name in SEARCH_BOTS and await run_in_threadpool(admin_ops.search_bots_allowed)
+            if not allowed:
+                return Response(status_code=403, headers={"Cache-Control": "no-store"})
+    return await call_next(request)
+
+
 @app.get("/robots.txt", tags=["SEO"])
-async def serve_robots():
-    base_url = settings.SITE_URL.rstrip("/")
-    robots_body = "\n".join([
-        "User-agent: *",
-        "Allow: /",
-        "Disallow: /admin",
-        "Disallow: /api/v1/auth",
-        "",
-        "# Search & AI Answer Engine Crawlers (SEO + AEO)",
-        "User-agent: Googlebot",
-        "Allow: /",
-        "User-agent: Bingbot",
-        "Allow: /",
-        "User-agent: GPTBot",
-        "Allow: /",
-        "User-agent: OAI-SearchBot",
-        "Allow: /",
-        "User-agent: ChatGPT-User",
-        "Allow: /",
-        "User-agent: PerplexityBot",
-        "Allow: /",
-        "User-agent: ClaudeBot",
-        "Allow: /",
-        "User-agent: anthropic-ai",
-        "Allow: /",
-        "User-agent: Google-Extended",
-        "Allow: /",
-        "",
-        f"Sitemap: {base_url}/sitemap.xml",
-        f"Llms-Txt: {base_url}/llms.txt",
-    ])
-    return Response(content=robots_body, media_type="text/plain")
+def serve_robots(request: Request):
+    rules = ["User-agent: *", "Disallow: /", ""]
+    if request.url.hostname != "admin.verdicts.in" and admin_ops.search_bots_allowed():
+        rules.extend(f"User-agent: {bot}" for bot in SEARCH_BOTS)
+        rules.extend(["Allow: /", "Disallow: /admin", "Disallow: /api/v1/auth", "",
+                      f"Sitemap: {settings.SITE_URL.rstrip('/')}/sitemap.xml"])
+    return Response(content="\n".join(rules) + "\n", media_type="text/plain")
 
 
 @app.get("/sitemap.xml", tags=["SEO"])
@@ -306,16 +262,6 @@ async def serve_rss(db: Session = Depends(get_db)):
 
 @app.get("/llms.txt", tags=["AEO"])
 async def serve_llms_txt(request: Request, db: Session = Depends(get_db)):
-    try:
-        record_traffic_event(
-            db=db,
-            path="/llms.txt",
-            referrer=request.headers.get("referer", ""),
-            user_agent=request.headers.get("user-agent", ""),
-            location=detect_location(request),
-        )
-    except Exception:
-        pass
     base_url = settings.SITE_URL.rstrip("/")
     published = (
         db.query(VerdictArticle)
@@ -347,16 +293,6 @@ async def serve_llms_txt(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/llms-full.txt", tags=["AEO"])
 async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
-    try:
-        record_traffic_event(
-            db=db,
-            path="/llms-full.txt",
-            referrer=request.headers.get("referer", ""),
-            user_agent=request.headers.get("user-agent", ""),
-            location=detect_location(request),
-        )
-    except Exception:
-        pass
     base_url = settings.SITE_URL.rstrip("/")
     published = (
         db.query(VerdictArticle)

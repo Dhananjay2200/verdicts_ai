@@ -1,3 +1,4 @@
+import AdBanner from './AdBanner';
 import { useTranslations } from '../useTranslations';
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -419,6 +420,7 @@ export default function ArticleDetail({
               </p>
             </div>
           </section>
+          <AdBanner slot="sidebar" />
         </div>
 
         {/* High-Legibility Article Content */}
@@ -428,6 +430,7 @@ export default function ArticleDetail({
               {message === 'waiting' ? 'Translating...' : message === 'quota' ? 'Translation quota reached. Showing English.' : message === 'unsupported' ? 'The translation provider does not support this language.' : message ? 'Translation unavailable. Showing the original where needed.' : 'Machine translation. Check the original judgment for authoritative wording.'}
               {message === 'unavailable' && <button className="underline ml-2" onClick={retry}>Retry</button>}
             </p>}
+            <AdBanner slot="inArticle" />
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{

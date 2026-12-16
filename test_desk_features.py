@@ -65,6 +65,64 @@ class DeskTests(unittest.TestCase):
                 codes = self.client.get("/admin-ops/public/site-config").json()["enabledLanguages"]
                 self.assertEqual(codes, ["en","gu"] if limited else ["en", *translation.LANGUAGES])
 
+    def test_request_delivery(self):
+        from sqlalchemy import text
+        self.api.dependency_overrides[require_admin] = lambda: {"role":"SUPER_ADMIN","sub":"owner"}
+        with patch.object(admin_ops, "_ensure_tables"), self.sessions() as db:
+            db.execute(text("""CREATE TABLE admin_source_requests(id INTEGER PRIMARY KEY, requester_email TEXT,
+                status TEXT, article_title TEXT, article_id INTEGER, rejection_reason TEXT,
+                handled_by TEXT, updated_at TIMESTAMP, sent_email_body TEXT)"""))
+            db.execute(text("INSERT INTO admin_source_requests(id,requester_email,status) VALUES(1,'reader@example.org','pending')"))
+            db.commit()
+            path = "/admin-ops/source-requests/1/"
+            with patch.object(admin_ops,"_send_smtp_mail",side_effect=OSError()):
+                self.assertEqual(self.client.post(path+"send-email",json={"body":"Sources"}).status_code,502)
+                self.assertEqual(self.client.post(path+"reject",json={"reason":"Unavailable"}).status_code,502)
+            self.assertEqual(db.scalar(text("SELECT status FROM admin_source_requests")), "pending")
+            with patch.object(admin_ops,"_send_smtp_mail",return_value={"emailed":True}) as mail:
+                self.assertEqual(self.client.post(path+"reject",json={"reason":"Unavailable"}).status_code,200)
+                self.assertEqual(self.client.post(path+"reject",json={"reason":"Unavailable","notify_existing":True}).status_code,409)
+                self.assertEqual(mail.call_count,1)
+
+    def test_crawler_settings(self):
+        from app.main import app
+        client = TestClient(app, base_url="https://verdicts.in")
+        with patch.object(admin_ops,"search_bots_allowed",return_value=True):
+            self.assertEqual(client.get("/api/v1/health/live", headers={"user-agent":"Googlebot"}).status_code,200)
+            self.assertEqual(client.get("/api/v1/health/live", headers={"user-agent":"GPTBot"}).status_code,403)
+            self.assertNotIn("Allow: /",client.get("/robots.txt",headers={"host":"admin.verdicts.in"}).text)
+        with patch.object(admin_ops,"search_bots_allowed",return_value=False):
+            self.assertEqual(client.get("/api/v1/health/live",headers={"user-agent":"Googlebot"}).status_code,403)
+            self.assertEqual(client.get("/admin").status_code,404)
+            self.assertEqual(client.get("/api/v1/analytics/traffic").status_code,404)
+
+    def test_source_lookup(self):
+        from sqlalchemy import text
+        with patch.object(admin_ops, "_ensure_tables"), self.sessions() as db:
+            db.execute(text("""CREATE TABLE admin_source_requests(id INTEGER PRIMARY KEY, requester_email TEXT,
+                status TEXT, article_title TEXT, article_id INTEGER, requester_name TEXT, url TEXT,
+                jurisdiction_or_region TEXT, notes TEXT)"""))
+            for code in ["VD-0001","VD-0002"]:
+                response=self.client.post("/admin-ops/public/source-request",json={
+                    "article_code_or_url":code,"requester_email":"reader@example.org","requester_name":"Reader"})
+                self.assertEqual(response.status_code,200)
+            self.assertEqual(db.execute(text("SELECT article_id FROM admin_source_requests ORDER BY id")).scalars().all(),[1,None])
+
+    def test_media_usage(self):
+        path = "/admin-ops/image-usage"
+        self.assertEqual(self.client.get(path).status_code,404)
+        self.admin()
+        self.assertEqual(self.client.get(path).json()[0]["uses"],1)
+        with self.sessions() as db:
+            row = db.get(VerdictArticle,2)
+            row.status = "PUBLISHED"
+            row.primary_image_url = "https://images.unsplash.com/photo-one?w=200"
+            db.commit()
+            self.assertEqual([r["uses"] for r in self.client.get(path).json()],[2,2])
+            row.primary_image_url = None
+            db.commit()
+            self.assertEqual([r["uses"] for r in self.client.get(path).json()],[0,1])
+
     def test_image_replacement_and_pin(self):
         url = "/publishing/articles/1/image"
         self.assertEqual(self.client.post(url).status_code,404)
@@ -86,6 +144,11 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(self.client.put("/admin-ops/categories", json=["A","a"]).status_code,422)
         self.assertEqual(self.client.put("/admin-ops/categories", json=["A","B","C"]).status_code,200)
         self.assertEqual([cycle_category(i) for i in range(1,5)],["A","B","C","A"])
+        from app.services.desk_report import cycle_selection
+        for name, topics in [("A",["Appeals","Remedies"]),("B",["Privacy","Speech"])]:
+            self.assertEqual(self.client.put("/admin-ops/categories/subtopics",json={"name":name,"subtopics":topics}).status_code,200)
+        self.assertEqual([cycle_selection(i) for i in range(1,8)],
+            [("A","Appeals"),("B","Privacy"),("C",None),("A","Remedies"),("B","Speech"),("C",None),("A","Appeals")])
         targets = [item["target"] for item in self.client.get("/admin-ops/categories").json()]
         self.assertLessEqual(max(targets)-min(targets),1)
         self.assertEqual(sum(targets),admin_ops.get_settings().DAILY_ARTICLE_LIMIT)
@@ -150,6 +213,29 @@ class DeskTests(unittest.TestCase):
                     ("draft",True,"DRAFT"),("publish",False,"IN_REVIEW")]:
                 asyncio.run(publisher_node(dict(article={"title":"New case"},mode=mode,evaluation={"passed":passed})))
                 self.assertEqual(save.await_args.kwargs["status"],expected)
+
+    def test_signin_mail_transport(self):
+        from app.api.routes import auth
+        from types import SimpleNamespace
+        from fastapi import HTTPException
+        cfg = SimpleNamespace(SMTP_HOST="smtp.gmail.com", SMTP_PORT=587, SMTP_USERNAME="sender@example.org",
+                              SMTP_FROM_EMAIL="", SMTP_PASSWORD="test pass", SMTP_USE_TLS=True)
+        with patch.object(auth,"settings",cfg), patch.object(auth.smtplib,"SMTP") as plain, patch.object(auth.smtplib,"SMTP_SSL") as tls:
+            plain.return_value.send_message.return_value = {}
+            auth._send_login_code("recipient@example.org","123456")
+            plain.return_value.starttls.assert_called_once()
+            plain.return_value.login.assert_called_once_with("sender@example.org","testpass")
+            self.assertEqual(plain.return_value.send_message.call_args.args[0]["To"],"recipient@example.org")
+            cfg.SMTP_PORT=465
+            tls.return_value.login.side_effect=auth.smtplib.SMTPAuthenticationError(535,b"private server reply")
+            with self.assertLogs(level="ERROR") as logs, self.assertRaises(HTTPException) as error:
+                auth._send_login_code("recipient@example.org","123456")
+            self.assertEqual(error.exception.status_code,502)
+            self.assertIn("stage=authenticate",logs.output[0])
+            self.assertNotIn("private server reply",logs.output[0])
+            tls.return_value.starttls.assert_not_called()
+            tls.return_value.send_message.assert_not_called()
+            tls.return_value.close.assert_called_once()
 
     def test_team_signin_and_revocation(self):
         from app.api.routes import auth

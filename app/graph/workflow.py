@@ -102,7 +102,8 @@ async def run_verdict_pipeline(
     article_type: str = "VERDICT_BRIEF",
     news_angle: Optional[str] = None,
     max_revisions: int = 2,
-    mode: str = "publish"
+    mode: str = "publish",
+    target_subtopic: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Entrypoint to execute the compiled LangGraph pipeline."""
     graph = build_verdicts_graph()
@@ -110,6 +111,7 @@ async def run_verdict_pipeline(
     initial_state: VerdictState = {
         "article_type": article_type,
         "news_angle": news_angle,
+        "target_subtopic": target_subtopic,
         "mode": mode,
         "max_revisions": max_revisions,
         "revision_count": 0,

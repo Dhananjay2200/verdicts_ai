@@ -2,11 +2,12 @@
 Admin Operations API Routes:
   - Source Requests Inbox (inspect article + stored sources, send sources by email, reject with reason)
   - Platform Settings (General, Publishing, Hero, Languages, Integrations + SMTP test, Notifications, Ads)
-  - Editorial Users & Access Control (Invite, Roles, TOTP 2FA setup/verify, Login history)
+  - Editorial Users & Access Control (Invite, Roles, email codes, Login history)
 """
 
 from __future__ import annotations
 
+import re
 import base64
 import hashlib
 import hmac
@@ -218,6 +219,7 @@ class SendSourcesPayload(BaseModel):
 
 
 class RejectRequestPayload(BaseModel):
+    notify_existing: bool = False
     reason: str
 
 
@@ -244,7 +246,7 @@ def list_source_requests(_admin: str = Depends(require_admin)):
             elif item.get("url"):
                 slug_part = item["url"].rstrip("/").split("/")[-1]
                 if slug_part:
-                    art = db.query(VerdictArticle).filter(VerdictArticle.slug == slug_part).first()
+                    art = db.query(VerdictArticle).filter(VerdictArticle.slug == slug_part, VerdictArticle.status == "PUBLISHED").first()
             if art:
                 item["article_id"] = art.id
                 item["article_title"] = item["article_title"] or art.title
@@ -290,17 +292,20 @@ def create_public_source_request(payload: PublicSourceRequestCreate, request: Re
     _PUBLIC_SR_BUCKETS[ip] = bucket
 
     code_or_url = payload.article_code_or_url.strip()
-    if not code_or_url or not payload.requester_name.strip() or "@" not in payload.requester_email:
+    if not code_or_url or not payload.requester_name.strip() or not _valid_address(payload.requester_email.strip()):
         raise HTTPException(status_code=400, detail="Please enter an article code/URL, your name, and a valid email.")
 
     _ensure_tables()
     db = SessionLocal()
     try:
         art = None
-        if "/article/" in code_or_url:
+        code = re.fullmatch(r"VD-(?:[0-9]{6}-)?([0-9]{1,9})", code_or_url, re.I)
+        if code:
+            art = db.query(VerdictArticle).filter_by(id=int(code.group(1)), status="PUBLISHED").first()
+        elif "/article/" in code_or_url:
             slug_part = code_or_url.split("/article/")[-1].split("?")[0].strip("/")
             if slug_part:
-                art = db.query(VerdictArticle).filter(VerdictArticle.slug == slug_part).first()
+                art = db.query(VerdictArticle).filter(VerdictArticle.slug == slug_part, VerdictArticle.status == "PUBLISHED").first()
         db.execute(
             text("""
                 INSERT INTO admin_source_requests
@@ -357,24 +362,18 @@ def create_source_request(payload: SourceRequestCreate, _admin: str = Depends(re
         db.close()
 
 
+def _valid_address(address):
+    return len(address) <= 255 and re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", address)
+
+
 def _send_smtp_mail(to_email: str, subject: str, body: str) -> Dict[str, Any]:
-    s = get_settings()
-    host = (getattr(s, "SMTP_HOST", "") or "").strip()
-    if not host:
-        return {"emailed": False, "note": "SMTP not configured; response recorded in audit log."}
+    from app.services.mail_transport import deliver
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = getattr(s, "SMTP_FROM_EMAIL", "") or getattr(s, "SMTP_USERNAME", "") or "noreply@verdicts.in"
     msg["To"] = to_email
     msg.set_content(body)
-    port = int(getattr(s, "SMTP_PORT", 587) or 587)
-    with smtplib.SMTP(host, port, timeout=15) as server:
-        if getattr(s, "SMTP_USE_TLS", True):
-            server.starttls()
-        if getattr(s, "SMTP_USERNAME", "") and getattr(s, "SMTP_PASSWORD", ""):
-            server.login(s.SMTP_USERNAME, s.SMTP_PASSWORD)
-        server.send_message(msg)
-    return {"emailed": True, "note": f"Sources emailed to {to_email}."}
+    deliver(get_settings(), msg)
+    return {"emailed": True, "note": "Email accepted by SMTP."}
 
 
 @router.post("/source-requests/{req_id}/send-email")
@@ -382,29 +381,29 @@ def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: 
     _ensure_tables()
     db = SessionLocal()
     try:
-        row = db.execute(
-            text("SELECT * FROM admin_source_requests WHERE id = :id"),
-            {"id": req_id},
-        ).mappings().first()
+        lock = " FOR UPDATE" if db.get_bind().dialect.name == "postgresql" else ""
+        row = db.execute(text("SELECT * FROM admin_source_requests WHERE id = :id" + lock), {"id": req_id}).mappings().first()
         if not row:
-            raise HTTPException(status_code=404, detail="Source request not found")
-
-        to_email = (payload.recipient_email or row.get("requester_email") or "").strip()
+            raise HTTPException(404, "Source request not found")
+        if row["status"] != "pending":
+            raise HTTPException(409, "This request was already handled.")
+        to_email = (payload.recipient_email if payload.recipient_email is not None else row["requester_email"] or "").strip()
         subject = (payload.subject or f"Sources for: {row.get('article_title') or 'Article'}").strip()
-        mail_status = {"emailed": False, "note": "Response recorded."}
-        if to_email:
-            try:
-                mail_status = _send_smtp_mail(to_email, subject, payload.body)
-            except Exception as exc:
-                mail_status = {"emailed": False, "note": f"Saved in log (SMTP error: {exc})"}
-
+        if not _valid_address(to_email) or not payload.body.strip() or not subject or re.search(r"[\r\n]", subject):
+            raise HTTPException(400, "Enter a valid recipient, subject and message.")
+        try:
+            mail_status = _send_smtp_mail(to_email, subject, payload.body)
+        except (OSError, ValueError, smtplib.SMTPException):
+            raise HTTPException(502, "Email failed. Check SMTP configuration. The request remains pending.")
+        if not mail_status["emailed"]:
+            raise HTTPException(503, mail_status["note"])
         db.execute(
             text("""
                 UPDATE admin_source_requests
                 SET status = 'sent', sent_email_body = :body, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
                 WHERE id = :id
             """),
-            {"id": req_id, "body": payload.body, "admin": admin_user["sub"]},
+            {"id": req_id, "body": payload.body, "admin": admin_user["sub"][:160]},
         )
         db.commit()
         return {"status": "sent", **mail_status}
@@ -419,33 +418,53 @@ def reject_source_request(req_id: int, payload: RejectRequestPayload, admin_user
         raise HTTPException(status_code=400, detail="Rejection reason is required")
     db = SessionLocal()
     try:
-        res = db.execute(
-            text("""
-                UPDATE admin_source_requests
-                SET status = 'rejected', rejection_reason = :reason, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
-                WHERE id = :id AND status <> 'rejected'
-                RETURNING id
-            """),
-            {"id": req_id, "reason": payload.reason.strip(), "admin": admin_user["sub"]},
-        ).first()
-        if not res:
-            raise HTTPException(status_code=404, detail="Source request not found")
+        # Claim the row until SMTP accepts the message. Closing without a
+        # commit rolls back the decision if delivery fails.
+        row = db.execute(text("""
+            UPDATE admin_source_requests
+            SET status = 'rejected', rejection_reason = :reason, handled_by = :admin,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = :id AND status = :expected AND COALESCE(sent_email_body, '') = ''
+            RETURNING requester_email, article_title, article_id
+        """), {"id": req_id, "reason": payload.reason.strip(), "admin": admin_user["sub"][:160],
+               "expected": "rejected" if payload.notify_existing else "pending"}).mappings().first()
+        if not row:
+            if db.execute(text("SELECT id FROM admin_source_requests WHERE id=:id"), {"id": req_id}).first():
+                raise HTTPException(409, "This request was already handled. Refresh the inbox.")
+            raise HTTPException(404, "Source request not found")
+        recipient = (row["requester_email"] or "").strip()
+        if not recipient:
+            if payload.notify_existing:
+                raise HTTPException(400, "No requester email is on file.")
+            db.commit()
+            return {"status": "rejected", "emailed": False, "note": "Rejected without email. No address on file."}
+        if not _valid_address(recipient):
+            raise HTTPException(400, "Invalid requester email. No changes saved.")
+        subject = f"Verdicts source request #{req_id} declined"
+        article = f'Article: {row["article_title"]}\n\n' if row["article_id"] and row["article_title"] else ""
+        body = (f"Hello,\n\nThank you for contacting Verdicts. We have declined your source request #{req_id}.\n\n"
+                f"{article}Reason: {payload.reason.strip()}\n\nRegards,\nVerdicts Editorial Team")
+        try:
+            result = _send_smtp_mail(recipient, subject, body)
+        except (OSError, ValueError, smtplib.SMTPException):
+            raise HTTPException(502, "Rejection email failed. No changes saved. Check SMTP and retry.")
+        if not result["emailed"]:
+            raise HTTPException(503, "Rejection email failed. Check SMTP settings. No changes saved.")
+        db.execute(text("UPDATE admin_source_requests SET sent_email_body=:body WHERE id=:id"),
+                   {"body": body, "id": req_id})
         db.commit()
-        email = db.execute(text("SELECT requester_email FROM admin_source_requests WHERE id=:id"),
-                           {"id": req_id}).scalar()
-        mail = {"emailed": False, "note": "No requester email."}
-        if email:
-            try:
-                mail = _send_smtp_mail(email, "Verdicts Legal Desk - source request update",
-                    "We could not fulfil your source request.\n\nReason: " + payload.reason.strip())
-            except (OSError, smtplib.SMTPException, ValueError):
-                mail = {"emailed": False, "note": "Email delivery failed."}
-        return {"status": "rejected", **mail}
+        return {"status": "rejected", "emailed": True, "note": f"Rejection email accepted by SMTP for {recipient}."}
     finally:
         db.close()
 
 
-# ---------------- SETTINGS ----------------
+def search_bots_allowed():
+    _ensure_tables()
+    with SessionLocal() as db:
+        raw = db.execute(text("SELECT settings_json FROM admin_platform_settings WHERE id=1")).scalar()
+        saved = json.loads(raw) if raw else {}
+        return saved.get("languages", {}).get("indexingEnabled", True) is True
+
 
 @router.get("/public/site-config")
 def get_public_site_config():
@@ -621,10 +640,10 @@ def test_smtp_connection(payload: Dict[str, Any], _admin: str = Depends(require_
         res = _send_smtp_mail(recipient, "Verdicts AI — SMTP Test", "SMTP connection test succeeded.")
         return {"ok": res["emailed"], "message": res["note"]}
     except Exception as exc:
-        return {"ok": False, "message": f"SMTP test failed: {exc}"}
+        return {"ok": False, "message": f"SMTP test failed ({type(exc).__name__}). Check server logs."}
 
 
-# ---------------- USERS & TOTP ----------------
+# ---------------- USERS & EMAIL VERIFICATION ----------------
 
 class InviteUserPayload(BaseModel):
     email: str
@@ -664,12 +683,10 @@ def list_admin_users(_admin: str = Depends(require_admin)):
 def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: dict = Depends(require_admin)):
     _ensure_tables()
     email = payload.email.strip().lower()
-    import re
     if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+[.][^@\s,;<>]+", email):
         raise HTTPException(status_code=400, detail="Valid email is required")
     role = payload.role if payload.role in ("Owner", "Editor", "Viewer") else "Editor"
     from app.database.models import TeamLogin, AdminUser
-    import re
     username = payload.username.strip().lower()
     if not re.fullmatch(r"[a-z0-9_][a-z0-9_.-]{2,79}", username) or username == get_settings().ADMIN_USERNAME.lower():
         raise HTTPException(422, "Choose a distinct username of 3 to 80 letters, digits, dots, underscores or hyphens.")
@@ -777,6 +794,24 @@ def server_usage(response: Response, _admin=Depends(require_admin)):
             "dbConnections": getattr(engine.pool, "checkedout", lambda: None)()}
 
 
+@router.get("/image-usage")
+def image_usage(response: Response, _admin=Depends(require_admin)):
+    from collections import Counter
+    from app.database.models import VerdictArticle as A
+    from app.services.image_identity import image_key
+    response.headers["Cache-Control"] = "private, no-store"
+    with SessionLocal() as db:
+        rows = db.query(A.id, A.title, A.primary_image_url, A.image_hash, A.image_caption,
+                        A.image_attribution).filter(A.status == "PUBLISHED").order_by(A.id.desc()).all()
+    keys = [image_key(row.primary_image_url) for row in rows]
+    urls = Counter(k for k in keys if k)
+    hashes = Counter(row.image_hash for row in rows if row.image_hash and row.primary_image_url)
+    return [{"id":row.id, "title":row.title, "url":row.primary_image_url,
+             "caption":row.image_caption, "credit":row.image_attribution,
+             "uses":max(urls[key], hashes[row.image_hash]) if key else 0}
+            for row,key in zip(rows,keys)]
+
+
 @router.get("/desk-report")
 def desk_report(response: Response, _admin=Depends(require_admin)):
     from app.services.desk_report import build_report
@@ -797,9 +832,46 @@ def category_tracker(_admin=Depends(require_admin)):
         start = (datetime.utcnow()+offset).replace(hour=0,minute=0,second=0,microsecond=0)-offset
         counts = dict(db.query(A.category,func.count(A.id)).filter(A.status=="PUBLISHED",
                       A.published_at>=start).group_by(A.category).all())
-        target = get_settings().DAILY_ARTICLE_LIMIT
-        return [{"name":name,"today":counts.get(name,0),
+        from app.database.models import SystemSetting
+        from app.services.scheduler_service import AUTOMATION_STATE_KEY
+        saved = db.query(SystemSetting).filter_by(key=AUTOMATION_STATE_KEY).first()
+        state = json.loads(saved.value) if saved else {}
+        target = int(state.get("daily_target") or get_settings().DAILY_ARTICLE_LIMIT)
+        from app.services.desk_report import subtopics
+        groups = subtopics(db)
+        turn, index = divmod(int(state.get("total_runs") or 0),len(names))
+        next_name = names[index]
+        totals = dict(db.query(A.category, func.count(A.id)).filter(A.status=="PUBLISHED").group_by(A.category).all())
+        return [{"name":name,"today":counts.get(name,0),"total":totals.get(name,0),"next":name == next_name,
+                 "subtopics":groups.get(name,[]),
+                 "nextSubtopic":groups[name][(turn + int(i < index)) % len(groups[name])] if groups.get(name) else None,
                  "target":target//len(names)+int(i<target%len(names))} for i,name in enumerate(names)]
+
+
+class CategoryTopics(BaseModel):
+    name: str
+    subtopics: list[str]
+
+
+@router.put("/categories/subtopics")
+def set_subtopics(payload: CategoryTopics, _admin=Depends(require_admin)):
+    from app.database.models import SystemSetting
+    from app.services.desk_report import legal_categories
+    topics = [t.strip() for t in payload.subtopics]
+    if len(topics)>50 or any(not t or "," in t or len(t)>100 for t in topics) or len(set(t.casefold() for t in topics)) != len(topics):
+        raise HTTPException(422, "Use up to 50 distinct topics of 1 to 100 characters each.")
+    with SessionLocal() as db:
+        if payload.name not in legal_categories(db):
+            raise HTTPException(404, "Refresh categories and try again.")
+        row = db.query(SystemSetting).filter_by(key="desk_subtopics").with_for_update().first()
+        if row is None:
+            row = SystemSetting(key="desk_subtopics", value="{}")
+            db.add(row)
+        groups = json.loads(row.value)
+        groups[payload.name] = topics
+        row.value = json.dumps(groups)
+        db.commit()
+    return {"saved": True}
 
 
 @router.put("/categories")

@@ -117,15 +117,8 @@ def _open_smtp():
     host = (cfg.SMTP_HOST or "").strip()
     if not host:
         return None, ""
-    smtp_user = (cfg.SMTP_USERNAME or "").strip()
-    smtp_pass = (cfg.SMTP_PASSWORD or "").strip()
-    from_addr = (cfg.SMTP_FROM_EMAIL or smtp_user or "noreply@verdicts.in").strip()
-    server = smtplib.SMTP(host, cfg.SMTP_PORT, timeout=20)
-    if cfg.SMTP_USE_TLS:
-        server.starttls()
-    if smtp_user and smtp_pass:
-        server.login(smtp_user, smtp_pass)
-    return server, from_addr
+    from app.services.mail_transport import open_smtp
+    return open_smtp(cfg)
 
 
 def subscribe_user(email: str) -> Dict[str, Any]:

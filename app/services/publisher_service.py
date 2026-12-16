@@ -90,7 +90,7 @@ class PublisherService:
                 summary=article_data.get("summary", ""),
                 content=article_data.get("content", ""),
                 category=topic.category,
-                tags=",".join(seo_data.get("tags", [])),
+                tags=",".join(dict.fromkeys(filter(None, [topic_data.get("subtopic"), *(seo_data.get("tags") or [])])))[:500],
                 score=eval_data.get("overall_score", 8.5),
                 status=status,
                 primary_image_url=image_data.get("url"),

@@ -71,7 +71,7 @@ export default function RequestSourcePage({ onBack }) {
             <input
               type="text"
               required
-              placeholder="e.g. VD-261210-0042 or https://verdicts.in/article/..."
+              placeholder="e.g. VD-0042 or https://verdicts.in/article/..."
               value={articleCodeOrUrl}
               onChange={(e) => setArticleCodeOrUrl(e.target.value)}
               className="w-full h-11 px-3.5 rounded-lg bg-[var(--bg-card)] border border-[var(--divider)] text-[var(--text-primary)]"

@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import AdminShell from '../admin/AdminShell';
-import GoogleAnalyticsReport from '../admin/pages/GoogleAnalyticsReport';
 import DashboardPage from '../admin/pages/DashboardPage';
 import BrandLoader from '../components/BrandLoader';
 const ArticlesPage = lazy(() => import('../admin/pages/ArticlesPage'));
@@ -20,7 +19,6 @@ import {
   getAdminComments,
   setCommentVisibility,
   deleteAdminComment,
-  getTrafficAnalytics,
   notifyCatalogUpdated,
 } from '../services/api';
 
@@ -68,11 +66,6 @@ export default function AdminPortal({
   const [topics, setTopics] = useState([]);
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
-  const [trafficData, setTrafficData] = useState(null);
-  const [trafficDays, setTrafficDays] = useState(30);
-  const [trafficStartDate, setTrafficStartDate] = useState('');
-  const [trafficEndDate, setTrafficEndDate] = useState('');
-  const [trafficLoading, setTrafficLoading] = useState(false);
   const [automationStatus, setAutomationStatus] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -195,25 +188,9 @@ export default function AdminPortal({
     }
   }, [token]);
 
-  const loadTraffic = useCallback(
-    async (days = trafficDays, start = trafficStartDate, end = trafficEndDate) => {
-      setTrafficLoading(true);
-      try {
-        const data = await getTrafficAnalytics(days, 100, token, start, end);
-        setTrafficData(data);
-      } catch (err) {
-        if (err?.status === 401) onAuthExpiredRef.current?.();
-      } finally {
-        setTrafficLoading(false);
-      }
-    },
-    [trafficDays, trafficStartDate, trafficEndDate, token]
-  );
-
   useEffect(() => {
     loadAll();
     loadComments();
-    loadTraffic(30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -241,6 +218,12 @@ export default function AdminPortal({
       if (err?.status === 401) onAuthExpired?.();
       else showToast(err.message || 'Status update failed', 'error');
     }
+  };
+
+  const replaceImage = async id => {
+    const changes = await adminFetch('/api/v1/publishing/articles/' + id + '/image', {method:'POST', token});
+    setArticles(rows => rows.map(row => row.id === id ? {...row, ...changes} : row));
+    notifyCatalogUpdated('image');
   };
 
   const handleDeleteArticle = async (articleId) => {
@@ -334,7 +317,7 @@ export default function AdminPortal({
       await adminFetch('/api/v1/automation/start', {
         method: 'POST',
         token,
-        body: { interval_seconds: 300, daily_target: 200 },
+        body: { interval_seconds: automationStatus?.interval_seconds ?? 300, daily_target: automationStatus?.daily_target ?? 200 },
       });
       showToast('Automation pipeline resumed.');
       await loadAll({ silent: true });
@@ -426,7 +409,6 @@ export default function AdminPortal({
               stats={stats}
               articles={articles}
               totalArticlesCount={totalArticlesCount}
-              trafficData={trafficData}
               automationStatus={automationStatus}
               token={token}
               onNavigate={handleNavigate}
@@ -436,6 +418,7 @@ export default function AdminPortal({
           {activeNav === 'articles' && (
             <ArticlesPage
               articles={articles}
+              categories={[...new Set(articles.map(a => a.category).filter(Boolean))].sort()}
               comments={comments}
               onPreviewArticle={onSelectArticle}
               onPublishArticle={(artOrId) => handleToggleStatus(typeof artOrId === 'object' ? artOrId.id : artOrId, 'PUBLISHED')}
@@ -446,11 +429,7 @@ export default function AdminPortal({
                   showToast(pinned ? 'Pinned to homepage.' : 'Homepage pin removed.');
                 } catch (err) { showToast(err.message, 'error'); }
               }}
-              onReplaceImage={async id => {
-                const changes = await adminFetch('/api/v1/publishing/articles/' + id + '/image', {method:'POST', token});
-                setArticles(rows => rows.map(row => row.id === id ? {...row,...changes} : row));
-                notifyCatalogUpdated('image');
-              }}
+              onReplaceImage={replaceImage}
               onBatchPublish={handleBatchPublish}
               onToggleStatus={handleToggleStatus}
               onDeleteArticle={handleDeleteArticle}
@@ -484,7 +463,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'media' && (
-            <MediaPage articles={articles} onShowToast={showToast} />
+            <MediaPage token={token} onReplace={replaceImage} />
           )}
 
           {activeNav === 'pipeline' && (
@@ -501,27 +480,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'analytics' && (
-            <><GoogleAnalyticsReport token={token} days={trafficDays} fromDate={trafficStartDate} toDate={trafficEndDate} />
-            <AnalyticsPage
-              trafficData={trafficData}
-              trafficLoading={trafficLoading}
-              days={trafficDays}
-              startDate={trafficStartDate}
-              endDate={trafficEndDate}
-              onDaysChange={(d) => {
-                setTrafficDays(d);
-                setTrafficStartDate('');
-                setTrafficEndDate('');
-                loadTraffic(d, '', '');
-              }}
-              onDateRangeChange={(start, end) => {
-                setTrafficStartDate(start);
-                setTrafficEndDate(end);
-                loadTraffic(trafficDays, start, end);
-              }}
-              articles={articles}
-              onRefresh={() => loadTraffic(trafficDays, trafficStartDate, trafficEndDate)}
-            /></>
+            <AnalyticsPage token={token} />
           )}
 
           {activeNav === 'sources' && (

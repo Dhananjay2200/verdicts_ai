@@ -56,7 +56,7 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
   return <>{`${m}m ${String(s).padStart(2, '0')}s`}</>;
 });
 
-export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, trafficData = null, automationStatus = null, token = '' }) {
+export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, automationStatus = null, token = '' }) {
   const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [], serverHealth: {} });
   const [envProviders, setEnvProviders] = useState([]);
   const [refresh, setRefresh] = useState(0);
@@ -69,6 +69,14 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
       if (!res.ok) throw new Error();
       return res.json();
     }
+    const ga = () => {
+      if (document.hidden) return;
+      load('ga4?days=1&detailed=true').catch(() => null).then(report => {
+        if (!abort.signal.aborted) setExtra(old => ({ ...old, report }));
+      });
+    };
+    ga();
+    const gaTimer = setInterval(ga, 120000);
     setEnvProviders([]);
     load('provider-health').then(data => setEnvProviders(data.providers)).catch(() => {
       if (!abort.signal.aborted) setEnvProviders([{ name: 'Provider check', status: 'Unavailable' }]);
@@ -79,7 +87,7 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
     poll();
     const timer = setInterval(poll, 15000);
     load('desk-report').then(data => setExtra(old => ({ ...old, ...data }))).catch(() => {});
-    return () => { abort.abort(); clearInterval(timer); };
+    return () => { abort.abort(); clearInterval(timer); clearInterval(gaTimer); };
   }, [token, refresh]);
   const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
 
@@ -94,10 +102,8 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
 
   const readyBuffer = articles.filter((a) => a.status === 'READY').length;
   const totalPublished = articles.filter((a) => a.status === 'PUBLISHED').length;
-  const passRate = extra.passRate ?? '-';
-  const visitorsToday = trafficData?.today_visits ?? trafficData?.summary?.total_visits ?? trafficData?.total_visits ?? 0;
-  const totalVisitors = trafficData?.total_visits_all_time ?? trafficData?.total_visits ?? visitorsToday;
-  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 0;
+  const ga = extra.report;
+  const avgReadSec = Math.round(ga?.averageSessionDuration || 0);
 
   const totalWritten = Math.max(articles.length, Number(totalArticlesCount || 0));
 
@@ -105,25 +111,16 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
     { label: 'Total articles written', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#C9A227]' },
     { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? 200}`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
-    { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Pass rate (24h)', value: extra.passRate == null ? '—' : extra.passRate + '%', icon: Activity, tone: 'text-emerald-600' },
     { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#C9A227]' },
-    { label: 'Visitors today', value: visitorsToday.toLocaleString(), icon: Eye, tone: 'text-[var(--text-primary)]' },
-    { label: 'Total visitors', value: totalVisitors.toLocaleString(), icon: Eye, tone: 'text-[#C9A227]' },
-    { label: 'Live now', value: Math.max(1, Math.round(visitorsToday * 0.04)), icon: Activity, tone: 'text-emerald-600' },
-    { label: 'Avg read time', value: `${Math.floor(avgReadSec / 60)}m ${avgReadSec % 60}s`, icon: Clock, tone: 'text-[var(--text-primary)]' },
+    { label: 'GA4 users today', value: ga?.activeUsers ?? '—', icon: Eye, tone: 'text-[var(--text-primary)]' },
+    { label: 'Sessions today', value: ga?.sessions ?? '—', icon: Eye, tone: 'text-[#C9A227]' },
+    { label: 'Active in 30 min', value: ga?.liveUsers ?? '—', icon: Activity, tone: 'text-emerald-600' },
+    { label: 'Average session', value: ga ? Math.floor(avgReadSec / 60) + 'm ' + avgReadSec % 60 + 's' : '—', icon: Clock, tone: 'text-[var(--text-primary)]' },
     { label: 'API keys healthy', value: envProviders.length ? `${healthyCount} / ${envProviders.length}` : '—', icon: Key, tone: 'text-[#C9A227]' },
   ];
 
-  const sourcesDonut = useMemo(() => {
-    const src = Array.isArray(trafficData?.by_source)
-      ? trafficData.by_source
-      : Array.isArray(trafficData?.sources)
-        ? trafficData.sources
-        : [];
-    if (src.length > 0) return src.slice(0, 5).map((s) => ({ name: s.source_name || 'Direct', value: s.count ?? 0 }));
-    return [];
-
-  }, [trafficData]);
+  const sourcesDonut = (ga?.sessionSourceMedium || []).slice(0,5);
 
   return (
     <div className="space-y-6">
@@ -168,7 +165,8 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         </div>
 
         <div className="vd-card p-5">
-          <h2 className="font-editorial text-base font-bold mb-3">Traffic Sources</h2>
+          <h2 className="font-editorial text-base font-bold mb-3">GA4 traffic sources today</h2>
+          {!sourcesDonut.length && <p className="text-sm">{ga === undefined ? 'Loading Google Analytics…' : ga ? 'No sessions reported yet.' : 'GA4 unavailable. Open Analytics to check the connection.'}</p>}
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%" debounce={150}>
               <PieChart>

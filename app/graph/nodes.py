@@ -42,9 +42,12 @@ async def discover_node(state: VerdictState) -> Dict[str, Any]:
         else:
             topic_data = await service.discover_new_verdict(
                 target_jurisdiction=state.get("target_jurisdiction"),
-                target_category=state.get("target_category"),
+                target_category=state.get("target_subtopic") or state.get("target_category"),
                 article_type=state.get("article_type", "VERDICT_BRIEF"),
             )
+            if state.get("target_subtopic"):
+                topic_data["category"] = state["target_category"]
+                topic_data["subtopic"] = state["target_subtopic"]
         return {"topic": topic_data, "errors": state.get("errors", [])}
     finally:
         db.close()
