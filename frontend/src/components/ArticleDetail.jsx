@@ -425,7 +425,7 @@ export default function ArticleDetail({
         <div className="px-4 sm:px-10 py-6 sm:py-10">
           <div className="max-w-2xl mx-auto text-base sm:text-lg leading-7 sm:leading-8 broadsheet-prose">
             {language !== 'en' && <p role="status" className="text-sm p-3 border-l-2 border-[#C9A227]">
-              {message === 'waiting' ? 'Translating...' : message ? 'Translation unavailable. Showing the original where needed.' : 'Machine translation. Check the original judgment for authoritative wording.'}
+              {message === 'waiting' ? 'Translating...' : message === 'quota' ? 'Translation quota reached. Showing English.' : message === 'unsupported' ? 'The translation provider does not support this language.' : message ? 'Translation unavailable. Showing the original where needed.' : 'Machine translation. Check the original judgment for authoritative wording.'}
               {message === 'unavailable' && <button className="underline ml-2" onClick={retry}>Retry</button>}
             </p>}
             <ReactMarkdown

@@ -229,10 +229,10 @@ export default function AdminPortal({
 
   const handleToggleStatus = async (articleId, nextStatus) => {
     try {
-      await adminFetch(`/api/v1/articles/${articleId}/status`, {
-        method: 'PATCH',
+      await adminFetch('/api/v1/publishing/update-status', {
+        method: 'POST',
         token,
-        body: { status: nextStatus },
+        body: { article_id: articleId, status: nextStatus },
       });
       setArticles((prev) => prev.map((a) => (a.id === articleId ? { ...a, status: nextStatus } : a)));
       notifyCatalogUpdated('status_change');
@@ -245,7 +245,7 @@ export default function AdminPortal({
 
   const handleDeleteArticle = async (articleId) => {
     try {
-      await adminFetch(`/api/v1/articles/${articleId}`, {
+      await adminFetch(`/api/v1/publishing/articles/${articleId}`, {
         method: 'DELETE',
         token,
       });
@@ -285,10 +285,10 @@ export default function AdminPortal({
     try {
       await Promise.all(
         articleIds.map((id) =>
-          adminFetch(`/api/v1/articles/${id}/status`, {
-            method: 'PATCH',
+          adminFetch('/api/v1/publishing/update-status', {
+            method: 'POST',
             token,
-            body: { status: 'PUBLISHED' },
+            body: { article_id: id, status: 'PUBLISHED' },
           })
         )
       );
@@ -439,6 +439,18 @@ export default function AdminPortal({
               comments={comments}
               onPreviewArticle={onSelectArticle}
               onPublishArticle={(artOrId) => handleToggleStatus(typeof artOrId === 'object' ? artOrId.id : artOrId, 'PUBLISHED')}
+              onPin={async id => {
+                try {
+                  const {pinned} = await adminFetch('/api/v1/publishing/articles/' + id + '/pin', {method:'POST', token});
+                  notifyCatalogUpdated('hero');
+                  showToast(pinned ? 'Pinned to homepage.' : 'Homepage pin removed.');
+                } catch (err) { showToast(err.message, 'error'); }
+              }}
+              onReplaceImage={async id => {
+                const changes = await adminFetch('/api/v1/publishing/articles/' + id + '/image', {method:'POST', token});
+                setArticles(rows => rows.map(row => row.id === id ? {...row,...changes} : row));
+                notifyCatalogUpdated('image');
+              }}
               onBatchPublish={handleBatchPublish}
               onToggleStatus={handleToggleStatus}
               onDeleteArticle={handleDeleteArticle}

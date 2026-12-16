@@ -1,3 +1,4 @@
+import { labels } from './legalLabels';
 import { publicSiteConfig, useGoogleAnalytics } from './services/googleAnalytics';
 import { prepareTranslation, useTranslations } from './useTranslations';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -521,7 +522,7 @@ export default function App() {
   }, [articles, railCategory, selectedJurisdiction, debouncedSearch, selectedDate, deskFilter, route.view]);
 
   const setConsent = useGoogleAnalytics(route);
-  const [enabled, setEnabled] = useState(['en']);
+  const [enabled, setEnabled] = useState(['en','hi','gu','mr','bn','ta','te','kn','ml','pa','ur','es','fr','de','ar']);
   const [preferred, setPreferred] = useState(() => localStorage.getItem('vd_language') || 'en');
   useEffect(() => {
     publicSiteConfig().then(config => {
@@ -530,6 +531,11 @@ export default function App() {
     });
   }, []);
   const language = route.view !== 'admin' && enabled.includes(preferred) ? preferred : 'en';
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = ['ur','ar'].includes(language) ? 'rtl' : 'ltr';
+  }, [language]);
+  const ui = labels[language] || labels.en;
   const cards = useTranslations(language, {view: 'home'},
     ['home','rulings'].includes(route.view) ? filteredArticles.filter(a => Number.isInteger(a.id)).slice(0,100) : [], null);
   const sourceArticles = filteredArticles.map(cards.localize);
@@ -638,10 +644,14 @@ export default function App() {
           {enabled.map(code => <option key={code} value={code}>{new Intl.DisplayNames([code], {type:'language'}).of(code)}</option>)}
         </select>}
       </div>
+      {language !== 'en' && cards.message && ['home','rulings'].includes(route.view) &&
+        <p role="status" className="text-center text-sm p-2">
+          {cards.message === 'waiting' ? 'Translating headlines...' : 'Some headlines are in English. Open an article to request translation.'}
+        </p>}
       {route.view === 'home' && <nav aria-label="Legal desk" className="mx-auto flex max-w-full items-center gap-4 overflow-x-auto px-4 py-3 text-xs font-semibold whitespace-nowrap">
         <select aria-label="Legal category" className="bg-[var(--vd-surface)] rounded border border-[var(--divider)] p-2"
           value={deskFilter.startsWith('category:') ? deskFilter : ''} onChange={e=>setDeskFilter(e.target.value)}>
-          <option value="">All categories</option>
+          <option value="">{ui[0]}</option>
           {legalCategories.map(name=><option key={name} value={'category:'+name}>{name}</option>)}
         </select>
         {['Supreme Court','High Courts','New laws & amendments','Explainers','Landmark judgments','Know your rights'].map(label =>
@@ -651,6 +661,7 @@ export default function App() {
       </nav>}
       {/* Floating Shrinking Navbar */}
       <Navbar
+        ui={ui}
         theme={theme}
         onToggleTheme={toggleTheme}
         selectedJurisdiction={selectedJurisdiction}
@@ -854,7 +865,7 @@ export default function App() {
                 <section id="verdicts-section" aria-label="Latest Verdicts" className="space-y-6">
                   <div className="flex items-baseline justify-between border-b border-[var(--divider)] pb-3">
                     <h2 className="font-editorial text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
-                      {railCategory === 'Legal News' ? 'Latest Legal News' : 'Latest Verdicts'}
+                      {railCategory === 'Legal News' ? ui[2] : ui[4]}
                     </h2>
                     <span className="text-xs text-[var(--text-muted)]">
                       Showing {visibleArticles.length} of {sourceArticles.length} rulings
@@ -889,7 +900,7 @@ export default function App() {
                         onClick={handleOpenRulingsArchive}
                         className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:border-[var(--accent-brass)] transition-all cursor-pointer"
                       >
-                        View More ({sourceArticles.length})
+                        {ui[5]} ({sourceArticles.length})
                       </button>
                     </div>
                   )}

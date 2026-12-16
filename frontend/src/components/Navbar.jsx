@@ -4,7 +4,10 @@ import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User, ChevronD
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
+import { labels } from '../legalLabels';
+
 export default function Navbar({
+  ui = labels.en,
   theme = 'light',
   onToggleTheme,
   selectedJurisdiction = 'All Jurisdictions',
@@ -100,7 +103,7 @@ export default function Navbar({
             />
             {!scrolled && totalCount > 0 && (
               <span className="hidden lg:inline-block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)] border-l border-[var(--divider)] pl-3 tabular-nums">
-                {totalCount} Rulings
+                {totalCount} {ui[1]}
               </span>
             )}
           </button>
@@ -114,7 +117,7 @@ export default function Navbar({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Search rulings..."
+                  placeholder={ui[3]}
                   aria-label="Search rulings"
                   className="h-10 w-44 lg:w-52 rounded-[8px] spatial-pill pl-8 pr-7 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#C9A227]"
                 />
@@ -141,7 +144,7 @@ export default function Navbar({
                 }`}
               >
                 <Newspaper className="w-3.5 h-3.5 text-[#C9A227]" />
-                <span>Legal News</span>
+                <span>{ui[2]}</span>
               </button>
             )}
 
@@ -345,7 +348,7 @@ export default function Navbar({
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') setMobileSearchOpen(false);
                   }}
-                  placeholder="Search court rulings, sections, judges..."
+                  placeholder={ui[3]}
                   aria-label="Search rulings on mobile"
                   className="flex-1 min-w-0 h-10 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
@@ -524,7 +527,7 @@ export default function Navbar({
                 >
                   <span className="inline-flex items-center gap-2">
                     <Newspaper className="w-4 h-4" />
-                    Legal News
+                    {ui[2]}
                   </span>
                 </button>
               )}

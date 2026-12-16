@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 
 from app.database.models import Base, VerdictArticle, VerdictTopic
-from app.api.routes import admin_ops, articles, workflow
+from app.api.routes import admin_ops, articles, workflow, publishing
 from app.api.routes.auth import require_admin
 from app.services import translation
 from app.services.cache_service import cache_service
@@ -22,12 +22,12 @@ class DeskTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(self.engine)
         self.addCleanup(self.engine.dispose)
-        for module in [admin_ops, articles, workflow, translation]:
+        for module in [admin_ops, articles, workflow, publishing, translation]:
             self.enterContext(patch.object(module, "SessionLocal", self.sessions))
         self.enterContext(patch("app.database.session.SessionLocal", self.sessions))
         cache_service.invalidate()
         self.api = FastAPI()
-        for group in [admin_ops, articles, workflow]:
+        for group in [admin_ops, articles, workflow, publishing]:
             self.api.include_router(group.router)
         self.client = TestClient(self.api)
         with self.sessions() as db:
@@ -49,6 +49,37 @@ class DeskTests(unittest.TestCase):
         for path in ["/articles/id/2","/articles/slug/guide-2"]:
             self.assertEqual(self.client.get(path).status_code,404)
         self.assertEqual(self.client.get("/articles/slug/guide-1").status_code,200)
+
+    def test_language_menu(self):
+        import json
+        from sqlalchemy import text
+        with patch.object(admin_ops, "_ensure_tables"), self.sessions() as db:
+            db.execute(text("CREATE TABLE admin_platform_settings(id INTEGER PRIMARY KEY, settings_json TEXT)"))
+            for limited in (None, True):
+                menu = {"enabledLanguages":["en"]}
+                if limited:
+                    menu.update(limitMenu=True, enabledLanguages=["gu"])
+                db.execute(text("INSERT OR REPLACE INTO admin_platform_settings VALUES(1,:data)"),
+                           {"data":json.dumps({"languages":menu})})
+                db.commit()
+                codes = self.client.get("/admin-ops/public/site-config").json()["enabledLanguages"]
+                self.assertEqual(codes, ["en","gu"] if limited else ["en", *translation.LANGUAGES])
+
+    def test_image_replacement_and_pin(self):
+        url = "/publishing/articles/1/image"
+        self.assertEqual(self.client.post(url).status_code,404)
+        self.admin()
+        with patch("app.graph.nodes.image_node", new_callable=AsyncMock) as node:
+            node.return_value = {"image":{}}
+            self.assertEqual(self.client.post(url).status_code,409)
+            with self.sessions() as db:
+                self.assertIn("photo-one", db.get(VerdictArticle,1).primary_image_url)
+            node.return_value = {"image":{"url":"https://images.unsplash.com/photo-two","caption":"Court"}}
+            self.assertEqual(self.client.post(url).json()["image_caption"],"Court")
+            self.assertEqual(self.client.post(url).status_code,409)
+        self.assertEqual(self.client.post("/publishing/articles/2/pin").status_code,409)
+        self.assertTrue(self.client.post("/publishing/articles/1/pin").json()["pinned"])
+        self.assertFalse(self.client.post("/publishing/articles/1/pin").json()["pinned"])
 
     def test_categories(self):
         self.admin()

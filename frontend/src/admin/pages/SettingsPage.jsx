@@ -280,11 +280,17 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
 
         {tab === 'languages' && (
           <>
-            <Field
-              label="Enabled Languages (comma-separated)"
-              value={(settings.languages.enabledLanguages || ['en']).join(', ')}
-              onChange={(v) => update('languages', 'enabledLanguages', v.split(',').map((s) => s.trim()).filter(Boolean))}
-            />
+            <Toggle label="Limit public languages" checked={Boolean(settings.languages.limitMenu)}
+              onChange={v => update('languages', 'limitMenu', v)} />
+            <p className="text-sm">When off, all 15 languages appear. English is always available.</p>
+            {settings.languages.limitMenu && <div className="grid sm:grid-cols-2 gap-3">
+              {['hi','gu','mr','bn','ta','te','kn','ml','pa','ur','es','fr','de','ar'].map(code => {
+                const codes = settings.languages.enabledLanguages || ['en'];
+                return <Toggle key={code} label={new Intl.DisplayNames(['en'], {type:'language'}).of(code)}
+                  checked={codes.includes(code)} onChange={on => update('languages','enabledLanguages',
+                    on ? [...codes,code] : codes.filter(c => c !== code))} />;
+              })}
+            </div>}
             <Toggle label="Allow Search Engine Indexing" checked={settings.languages.indexingEnabled} onChange={(v) => update('languages', 'indexingEnabled', v)} />
           </>
         )}

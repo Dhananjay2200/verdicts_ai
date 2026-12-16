@@ -35,6 +35,8 @@ export default function ArticlesPage({
   onPreviewArticle,
   onPublishArticle,
   onBatchPublish,
+  onReplaceImage,
+  onPin,
   onToggleStatus,
   onDeleteArticle,
   onToggleCommentVisibility,
@@ -74,6 +76,20 @@ export default function ArticlesPage({
 
   const totalLikes = useMemo(() => articles.reduce((s, a) => s + Number(a.likes_count || 0), 0), [articles]);
   const totalShares = useMemo(() => articles.reduce((s, a) => s + Number(a.shares_count || 0), 0), [articles]);
+
+  const [pendingImages, setPendingImages] = useState(new Set());
+  const replaceImages = async ids => {
+    if (pendingImages.size) return;
+    setPendingImages(new Set(ids));
+    let failed = 0;
+    let reason = '';
+    for (const id of ids) {
+      try { await onReplaceImage(id); }
+      catch (err) { failed++; reason = err.message; }
+      finally { setPendingImages(prev => { const next = new Set(prev); next.delete(id); return next; }); }
+    }
+    notify(failed ? failed + ' image request(s) failed. ' + reason : 'Images updated.');
+  };
 
   const notify = (msg) => {
     setNotice(msg);
@@ -275,10 +291,14 @@ export default function ArticlesPage({
                   <CheckCircle2 className="w-3.5 h-3.5" /> Publish selected
                 </button>
               )}
-              <button type="button" onClick={() => notify(`Archived ${selected.size} rulings.`)} className="rounded-[8px] bg-[var(--vd-surface)] border border-[var(--divider)] px-3 py-1.5 font-semibold cursor-pointer">
+              <button type="button" onClick={async () => {
+                if (!window.confirm('Archive selected articles?')) return;
+                for (const id of selected) await onToggleStatus(id, 'ARCHIVED');
+                setSelected(new Set());
+              }} className="rounded-[8px] bg-[var(--vd-surface)] border border-[var(--divider)] px-3 py-1.5 font-semibold cursor-pointer">
                 Archive selected
               </button>
-              <button type="button" onClick={() => notify('Re-run image queued.')} className="rounded-[8px] bg-[var(--vd-surface)] border border-[var(--divider)] px-3 py-1.5 font-semibold cursor-pointer">
+              <button type="button" disabled={pendingImages.size > 0} onClick={() => replaceImages([...selected])} className="rounded-[8px] bg-[var(--vd-surface)] border border-[var(--divider)] px-3 py-1.5 font-semibold cursor-pointer">
                 Re-run image
               </button>
             </div>
@@ -346,7 +366,7 @@ export default function ArticlesPage({
                         <td className="p-3">
                           <button
                             type="button"
-                            onClick={() => onToggleStatus?.(a.id)}
+                            onClick={() => onToggleStatus?.(a.id, a.status === 'PUBLISHED' ? 'IN_REVIEW' : 'PUBLISHED')}
                             className="rounded-[4px] bg-[#14213D] text-[#C9A227] px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
                           >
                             {a.status}
@@ -366,15 +386,17 @@ export default function ArticlesPage({
                               </button>
                             )}
                             {tab === 'IN_REVIEW' && (
-                              <button type="button" onClick={() => notify(`Rejected #${a.id}`)} className="inline-flex items-center gap-1 rounded-[8px] bg-[#7A1F2B] text-[#FBF8F1] px-2.5 py-1 text-[11px] font-semibold cursor-pointer">
+                              <button type="button" onClick={() => onToggleStatus(a.id, 'REJECTED')} className="inline-flex items-center gap-1 rounded-[8px] bg-[#7A1F2B] text-[#FBF8F1] px-2.5 py-1 text-[11px] font-semibold cursor-pointer">
                                 <XCircle className="w-3.5 h-3.5" /> Reject
                               </button>
                             )}
-                            <button type="button" title="Pin to hero" onClick={() => notify(`Pinned "${a.title}" to hero.`)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
+                            <button type="button" title="Pin or unpin homepage lead" disabled={a.status !== 'PUBLISHED'} onClick={() => onPin(a.id)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
                               <Pin className="w-4 h-4 text-[#C9A227]" />
                             </button>
-                            <button type="button" title="Replace image" onClick={() => notify(`Image queued for #${a.id}.`)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
-                              <ImageIcon className="w-4 h-4" />
+                            <button type="button" title={pendingImages.has(a.id) ? 'Replacing image...' : 'Replace image'}
+                              aria-busy={pendingImages.has(a.id)} disabled={pendingImages.size > 0}
+                              onClick={() => replaceImages([a.id])} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
+                              {pendingImages.has(a.id) ? <RefreshCw className="w-4 h-4 animate-spin text-[#C9A227]" /> : <ImageIcon className="w-4 h-4" />}
                             </button>
                             <button type="button" title="Quality report" onClick={() => notify(`Quality score: ${a.score ?? 'N/A'}`)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
                               <ShieldAlert className="w-4 h-4" />

@@ -143,7 +143,12 @@ async def get_articles(
                     )
 
                 total = query.count()
-                articles = query.order_by(VerdictArticle.created_at.desc()).offset(offset).limit(limit).all()
+                if status == "PUBLISHED":
+                    from app.database.models import SystemSetting
+                    pin = db.query(SystemSetting).filter_by(key="desk_hero").first()
+                    if pin and pin.value.isdigit():
+                        query = query.order_by((VerdictArticle.id == int(pin.value)).desc())
+                articles = query.order_by(VerdictArticle.created_at.desc(), VerdictArticle.id.desc()).offset(offset).limit(limit).all()
 
                 return jsonable_encoder({
                     "total": total,

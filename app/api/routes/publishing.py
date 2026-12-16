@@ -38,6 +38,51 @@ def _cache_headers(etag: str, is_gzip: bool = False) -> dict:
 from datetime import datetime
 
 
+@router.post("/articles/{article_id}/image")
+async def replace_image(article_id: int, _admin: dict = Depends(require_admin)):
+    from app.graph.nodes import image_node
+    from app.services.image_identity import reserve_image
+
+    with SessionLocal() as db:
+        row = db.get(VerdictArticle, article_id)
+        if not row:
+            raise HTTPException(404, "Article not found.")
+        previous = row.primary_image_url
+        state = {"topic": {"name":row.title, "category":row.category, "court_name":row.court,
+                           "country":row.country, "region":row.region, "jurisdiction":row.jurisdiction},
+                 "article": {"title":row.title, "summary":row.summary}}
+    image = (await image_node(state)).get("image") or {}
+    with SessionLocal() as db:
+        image = reserve_image(db, {**image, "image_url":image.get("url")})
+        if not image:
+            raise HTTPException(409, "No new image found. The existing image was kept.")
+        values = {"primary_image_url":image["image_url"], "image_caption":image.get("caption", ""),
+                  "image_attribution":image.get("attribution", ""), "image_hash":image.get("image_hash")}
+        changed = db.query(VerdictArticle).filter_by(id=article_id, primary_image_url=previous).update(values)
+        if not changed:
+            raise HTTPException(409, "Article changed. Refresh before trying again.")
+        db.commit()
+    cache_service.invalidate()
+    return values
+
+
+@router.post("/articles/{article_id}/pin")
+def pin_article(article_id: int, _admin: dict = Depends(require_admin)):
+    from app.database.models import SystemSetting
+    with SessionLocal() as db:
+        if not db.query(VerdictArticle.id).filter_by(id=article_id, status="PUBLISHED").first():
+            raise HTTPException(409, "Publish this article before pinning it.")
+        pin = db.query(SystemSetting).filter_by(key="desk_hero").first()
+        if pin is None:
+            pin = SystemSetting(key="desk_hero", value="")
+            db.add(pin)
+        pinned = pin.value != str(article_id)
+        pin.value = str(article_id) if pinned else ""
+        db.commit()
+    cache_service.invalidate()
+    return {"pinned": pinned}
+
+
 @router.post("/update-status")
 def update_article_status(
     req: UpdateStatusRequest,

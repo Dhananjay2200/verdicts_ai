@@ -93,7 +93,7 @@ export function useTranslations(language, route, articles, article) {
   const [attempt, setAttempt] = useState(0);
   const full = route.view === 'article';
   const items = full ? (article && article.slug === route.slug ? [article] : [])
-    : ['home', 'catalog'].includes(route.view) ? articles : [];
+    : ['home', 'catalog', 'rulings'].includes(route.view) ? articles : [];
   const key = JSON.stringify([language, full, items.map(a => [a.id, a.updated_at, a.title, a.summary, full && a.content])]);
 
   useEffect(() => {

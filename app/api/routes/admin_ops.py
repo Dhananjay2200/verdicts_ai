@@ -140,6 +140,7 @@ def _default_settings() -> Dict[str, Any]:
         },
         "languages": {
             "enabledLanguages": ["en"],
+            "limitMenu": False,
             "indexingEnabled": True,
         },
         "integrations": {
@@ -463,12 +464,16 @@ def get_public_site_config():
                 if isinstance(saved.get(section), dict):
                     defaults[section].update(saved[section])
         from app.services.desk_report import legal_categories
+        from app.services.translation import LANGUAGES
+        menu = defaults["languages"]
+        codes = menu.get("enabledLanguages", [])
+        restricted = menu.get("limitMenu") is True
         gen = defaults["general"]
         ads = defaults["ads"]
         return {
             "legalCategories": legal_categories(db),
             "ga4Id": defaults["integrations"].get("ga4Id", ""),
-            "enabledLanguages": defaults["languages"]["enabledLanguages"],
+            "enabledLanguages": ["en", *(code for code in LANGUAGES if not restricted or code in codes)],
             "social": {
                 "youtube": (gen.get("socialYoutube") or "").strip(),
                 "instagram": (gen.get("socialInstagram") or "").strip(),
@@ -568,6 +573,13 @@ def get_admin_settings(_admin: str = Depends(require_admin)):
 def save_admin_settings(payload: Dict[str, Any], _admin: str = Depends(require_admin)):
     _ensure_tables()
     settings_data = payload.get("settings") if isinstance(payload.get("settings"), dict) else payload
+    if "languages" in settings_data:
+        from app.services.translation import LANGUAGES
+        menu = settings_data["languages"]
+        codes = menu.get("enabledLanguages", []) if isinstance(menu, dict) else None
+        if not isinstance(codes, list) or any(not isinstance(c, str) or c not in ("en", *LANGUAGES) for c in codes):
+            raise HTTPException(400, "Select supported languages.")
+        menu["enabledLanguages"] = list(dict.fromkeys(["en", *codes]))
     pub = settings_data.get("publishing", {})
     if "dailyTarget" in pub:
         pub["dailyTarget"] = max(200, int(pub["dailyTarget"] or 200))
