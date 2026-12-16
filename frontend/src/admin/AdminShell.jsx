@@ -152,7 +152,7 @@ export default function AdminShell({
           </button>
         </div>
 
-        <nav aria-label="Verdicts Admin Navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav aria-label="Verdicts Admin Navigation" className="desk-navigation flex-1 p-3">
           {ADMIN_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;

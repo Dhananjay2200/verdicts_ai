@@ -37,7 +37,17 @@
 .vd-desk :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
 .vd-desk .vd-rail{background:#141e31;color:#c3cee2;border-right:1px solid #ffffff12;height:100dvh}
 .desk-wordmark{font:700 19px Georgia,serif;letter-spacing:.07em;color:#f8f8ff}
-.vd-desk .desk-link{display:flex;align-items:center;gap:13px;padding:0 16px;min-height:43px;width:100%;border-radius:11px;font-weight:550;font-size:14px}
+/* Fit the navigation between the brand and footer without a nested desktop scrollbar. */
+.vd-desk .desk-navigation{min-height:0;display:grid;grid-auto-rows:minmax(30px,43px);align-content:start;row-gap:4px}
+@media (max-height:490px) and (min-width:64rem){
+  .vd-desk .vd-rail{position:relative;height:auto;min-height:100dvh}
+  .vd-desk .desk-navigation{flex:none}
+}
+@media (max-height:490px) and (width < 64rem){
+  .vd-desk .vd-rail{overflow-y:auto}
+  .vd-desk .desk-navigation{flex:none;grid-auto-rows:36px}
+}
+.vd-desk .desk-link{display:flex;align-items:center;gap:13px;padding:0 16px;min-height:30px;width:100%;border-radius:11px;font-weight:550;font-size:14px}
 .vd-desk .desk-link:hover{background:#ffffff0d;color:white}
 .vd-desk .desk-link[aria-current]{background:#efc675;color:#162035;font-weight:700}
 .vd-desk .vd-rail>div{border-color:#ffffff16}
