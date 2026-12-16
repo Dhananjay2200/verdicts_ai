@@ -2,6 +2,7 @@
 Admin Authentication routes & JWT dependency with Bearer + HTTPS cookie support.
 """
 
+import re
 import hashlib
 import hmac
 import json
@@ -118,6 +119,7 @@ def _clear_failed_attempts(ip: str) -> None:
 class LoginRequest(BaseModel):
     username: str
     password: str
+    code: str = ""
 
 
 class EmailCodeRequest(BaseModel):
@@ -357,11 +359,106 @@ def hash_pw(pw: str) -> str:
     return hashlib.sha256(pw.encode("utf-8")).hexdigest()
 
 
+from sqlalchemy import text
+from app.database.models import TeamLogin
+
+
+def team_member(db, username):
+    binding = db.get(TeamLogin, username.lower())
+    if not binding:
+        return None
+    return db.execute(text("""SELECT id,email,role FROM admin_team_users
+        WHERE id=:id AND status IN ('active','invited')"""),
+        {"id":binding.member_id}).mappings().first()
+
+
+def _mask_email(email: str) -> str:
+    """Mask email showing starting and ending characters (e.g. dh***na@gmail.com)."""
+    clean = (email or "").strip()
+    if "@" not in clean:
+        return "***"
+    local, domain = clean.split("@", 1)
+    if len(local) <= 2:
+        masked_local = (local[:1] or "*") + "***"
+    elif len(local) <= 4:
+        masked_local = local[:1] + "***" + local[-1:]
+    else:
+        masked_local = local[:2] + "***" + local[-2:]
+    return f"{masked_local}@{domain}"
+
+
+def _ensure_admin_host(request: Request) -> None:
+    if request.headers.get("host", "").lower() not in ("admin.verdicts.in", "admin.verdicts.in:443"):
+        raise HTTPException(404, "Not found")
+    origin = request.headers.get("origin")
+    if origin and origin != "https://admin.verdicts.in":
+        raise HTTPException(403, "Invalid admin origin.")
+
+
+def _ensure_otp_table(db) -> None:
+    db.execute(text("""
+        CREATE TABLE IF NOT EXISTS admin_login_otps (
+            identity_key VARCHAR(64) PRIMARY KEY,
+            code_hash VARCHAR(64) NOT NULL,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0
+        )
+    """))
+
+
+def _otp_digest(identity_key, code):
+    return hmac.new(settings.JWT_SECRET_KEY.encode(),
+                    f"login:{identity_key}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _create_and_send_otp(db, identity_key: str, to_email: str, username: str) -> None:
+    _ensure_otp_table(db)
+    otp = f"{secrets.randbelow(1_000_000):06d}"
+    now = int(time.time())
+    digest = _otp_digest(identity_key, otp)
+    saved = db.execute(text("""
+        INSERT INTO admin_login_otps (identity_key, code_hash, expires_at, attempts)
+        VALUES (:k, :h, :exp, 0)
+        ON CONFLICT (identity_key) DO UPDATE
+        SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0
+        WHERE admin_login_otps.expires_at <= :cutoff
+    """), {"k": identity_key, "h": digest, "exp": now+600, "cutoff": now+540})
+    if saved.rowcount != 1:
+        raise HTTPException(429, "Wait a minute before requesting another code.", headers={"Retry-After": "60"})
+    db.commit()
+    try:
+        _send_login_code(to_email, otp)
+    except Exception:
+        db.execute(text("DELETE FROM admin_login_otps WHERE identity_key=:k AND code_hash=:h"),
+                   {"k": identity_key, "h": digest})
+        db.commit()
+        raise
+
+
+def _verify_email_otp(db, identity_key: str, code: str) -> bool:
+    if not re.fullmatch("[0-9]{6}", code):
+        return False
+    _ensure_otp_table(db)
+    params = {"k": identity_key, "now": int(time.time()), "h": _otp_digest(identity_key, code)}
+    # Consume in the same transaction as the login audit. Concurrent attempts cannot both succeed.
+    consumed = db.execute(text("""
+        DELETE FROM admin_login_otps WHERE identity_key=:k AND code_hash=:h
+        AND expires_at > :now AND attempts < 5
+    """), params)
+    if consumed.rowcount == 1:
+        return True
+    db.execute(text("""UPDATE admin_login_otps SET attempts=attempts+1
+        WHERE identity_key=:k AND expires_at > :now AND attempts < 5"""), params)
+    db.commit()
+    return False
+
+
 def require_admin(
     request: Request,
     creds: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
 ) -> Dict[str, Any]:
     """Validates admin Bearer JWT (or HttpOnly session cookie)."""
+    _ensure_admin_host(request)
     token = creds.credentials if creds and creds.credentials else request.cookies.get(SESSION_COOKIE_NAME)
     if not token:
         raise HTTPException(
@@ -374,6 +471,25 @@ def require_admin(
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
         )
+        if not payload.get("mfa") or payload.get("method") != "email_otp":
+            raise HTTPException(401, "Sign in with your email code.")
+        if payload.get("role") == "TEAM":
+            with SessionLocal() as db:
+                member = team_member(db, payload.get("sub", ""))
+                if not member or member["id"] != payload.get("member") or not payload.get("mfa"):
+                    raise HTTPException(401, "Sign in again.")
+                role = member["role"]
+                if role not in ("Owner","Editor","Viewer"):
+                    raise HTTPException(403, "Access denied.")
+                if role != "Owner" and any(part in request.url.path.split("/") for part in
+                        ("users","settings","automation","newsletter","categories")):
+                    if not (request.method == "GET" and request.url.path.endswith("/categories")):
+                        raise HTTPException(403, "Owner access required.")
+                if role == "Viewer" and request.method not in ("GET","HEAD"):
+                    raise HTTPException(403, "Read-only access.")
+                return payload
+        if payload.get("sub") != settings.ADMIN_USERNAME:
+            raise HTTPException(401, "Sign in again.")
         if payload.get("role") not in {"SUPER_ADMIN", "ADMIN"}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -390,6 +506,7 @@ def require_admin(
 @router.get("/lockout-status")
 def get_lockout_status(request: Request):
     """Returns remaining lockout seconds for the requesting client IP."""
+    _ensure_admin_host(request)
     client_ip = _get_client_ip(request)
     remaining = _check_ip_lockout(client_ip)
     return {
@@ -401,6 +518,7 @@ def get_lockout_status(request: Request):
 
 @router.post("/login")
 def login(req: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    _ensure_admin_host(request)
     client_ip = _get_client_ip(request)
     locked_remaining = _check_ip_lockout(client_ip)
     if locked_remaining > 0:
@@ -412,30 +530,24 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
         )
 
     username = req.username.strip()
-    user = db.query(AdminUser).filter(AdminUser.username == username).first()
-
-    env_match = (
-        hmac.compare_digest(username, settings.ADMIN_USERNAME)
-        and hmac.compare_digest(req.password, settings.ADMIN_PASSWORD)
-    )
-    db_match = bool(user and user.is_active and hmac.compare_digest(user.password_hash, hash_pw(req.password)))
-
-    if env_match and not db_match:
-        # Auto-seed or sync configured .env admin credentials cleanly
-        if not user:
-            user = AdminUser(
-                username=settings.ADMIN_USERNAME,
-                password_hash=hash_pw(settings.ADMIN_PASSWORD),
-                role="SUPER_ADMIN",
-                is_active=True,
-            )
-            db.add(user)
-        else:
-            user.password_hash = hash_pw(settings.ADMIN_PASSWORD)
-            user.is_active = True
-        db.commit()
-        db.refresh(user)
-    elif not db_match:
+    owner = bool(username) and username == settings.ADMIN_USERNAME
+    member = None if owner else team_member(db, username)
+    password = settings.ADMIN_PASSWORD if owner else settings.TEAM_PASSWORD
+    valid = bool(password and (owner or (member and password != settings.ADMIN_PASSWORD))
+                 and hmac.compare_digest(req.password.encode(), password.encode()))
+    if valid:
+        email = (settings.ADMIN_EMAIL if owner else member["email"]).strip().lower()
+        if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+[.][^@\s,;<>]+", email):
+            raise HTTPException(503, "Configure the account email before signing in.")
+        if member and email == settings.ADMIN_EMAIL.strip().lower():
+            raise HTTPException(409, "The team mailbox must differ from the owner mailbox.")
+        identity = "owner" if owner else f"team:{member['id']}"
+        key = hashlib.sha256(f"{identity}:{username.lower()}:{email}".encode()).hexdigest()
+        if not req.code:
+            _create_and_send_otp(db, key, email, username)
+            return {"status":"otp_required", "masked_email":_mask_email(email)}
+        valid = _verify_email_otp(db, key, req.code.strip())
+    if not valid:
         attempts_left, lockout_sec = _record_failed_attempt(client_ip)
         if lockout_sec > 0:
             raise HTTPException(
@@ -449,21 +561,30 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
             detail=f"Invalid administrative credentials. ({attempts_left} {attempt_word} remaining)",
         )
 
-    _clear_failed_attempts(client_ip)
 
     expire = datetime.utcnow() + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
+    login_name = username.lower() if member else settings.ADMIN_USERNAME
+    login_role = "TEAM" if member else "SUPER_ADMIN"
+    if owner:
+        from app.api.routes.admin_ops import _ensure_tables
+        _ensure_tables()
+        db.execute(text("""INSERT INTO admin_login_history(user_email,role,ip_address,method,success)
+                   VALUES(:email,'Owner',:ip,'email_otp',TRUE)"""), {"email":email,"ip":client_ip})
+    if member:
+        db.execute(text("UPDATE admin_team_users SET status='active', last_active_at=CURRENT_TIMESTAMP WHERE id=:id"), {"id":member["id"]})
+        db.execute(text("""INSERT INTO admin_login_history(user_email,role,ip_address,method,success)
+                   VALUES(:email,:role,:ip,'email_otp',TRUE)"""),
+                   {"email":member["email"],"role":member["role"],"ip":client_ip})
+    db.commit()
+    _clear_failed_attempts(client_ip)
     payload = {
-        "sub": user.username,
-        "role": user.role,
+        "sub": login_name, "mfa": True, "method": "email_otp", "member": member["id"] if member else None,
+        "role": login_role,
         "exp": expire,
     }
     token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
-    cookie_domain = (
-        settings.COOKIE_DOMAIN
-        if settings.APP_ENV == "production" and settings.COOKIE_DOMAIN
-        else None
-    )
+    cookie_domain = None
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
@@ -478,18 +599,15 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
     return {
         "access_token": token,
         "token_type": "bearer",
-        "username": user.username,
-        "role": user.role,
+        "username": login_name,
+        "role": login_role,
     }
 
 
 @router.post("/logout")
-def logout(response: Response):
-    cookie_domain = (
-        settings.COOKIE_DOMAIN
-        if settings.APP_ENV == "production" and settings.COOKIE_DOMAIN
-        else None
-    )
+def logout(response: Response, request: Request):
+    _ensure_admin_host(request)
+    cookie_domain = None
     response.delete_cookie(
         key=SESSION_COOKIE_NAME,
         domain=cookie_domain,

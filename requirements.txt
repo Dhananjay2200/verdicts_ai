@@ -16,3 +16,6 @@ psycopg2-binary
 psycopg[binary]
 pyjwt
 google-auth
+
+psutil>=5.9,<8
+Pillow>=11

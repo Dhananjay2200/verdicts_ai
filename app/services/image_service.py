@@ -328,6 +328,7 @@ class ImageService:
         jurisdiction: Optional[str] = None,
         country: Optional[str] = None,
         region: Optional[str] = None,
+        used=None,
     ) -> Dict[str, str]:
         """
         Retrieves authentic, region-specific, verified courthouse imagery without repetition.
@@ -345,7 +346,7 @@ class ImageService:
         # 1. Check exact court matches
         for term in search_terms:
             for court_key, court_data in SPECIFIC_COURT_IMAGES.items():
-                if court_key in term:
+                if court_key in term and not (used and used.match(court_data["url"])):
                     return {
                         "url": court_data["url"],
                         "caption": court_data["caption"],
@@ -357,7 +358,7 @@ class ImageService:
         openverse_img = await self.fetch_openverse_image(
             f"{court_name or ''} {jurisdiction or ''} courthouse justice law".strip()
         )
-        if openverse_img:
+        if openverse_img and not (used and used.match(openverse_img["url"])):
             return openverse_img
 
         # 3. Resolve target regional gallery
@@ -368,7 +369,10 @@ class ImageService:
         hash_seed = f"{clean_topic}:{category}:{target_jur}"
         hash_val = int(hashlib.md5(hash_seed.encode("utf-8")).hexdigest(), 16)
         selected_idx = hash_val % len(gallery)
-        selected_image = gallery[selected_idx]
+        selected_image = next((img for img in gallery[selected_idx:] + gallery[:selected_idx]
+                               if not used or not used.match(img["url"])), None)
+        if not selected_image:
+            return {}
 
         return {
             "url": selected_image["url"],

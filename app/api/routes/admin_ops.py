@@ -133,8 +133,8 @@ def _default_settings() -> Dict[str, Any]:
             "autoHoldSensitive": True,
         },
         "hero": {
-            "halfLifeHours": 12,
-            "maxHeroHours": 48,
+            "halfLifeHours": 6,
+            "maxHeroHours": 6,
             "layoutMode": "Editorial Lead + 3-Card Rail",
             "showSupremeCourtStrip": True,
         },
@@ -143,7 +143,7 @@ def _default_settings() -> Dict[str, Any]:
             "indexingEnabled": True,
         },
         "integrations": {
-            "ga4Id": "",
+            "ga4Id": get_settings().GA4_MEASUREMENT_ID,
             "clarityId": "",
         },
         "notifications": {
@@ -186,49 +186,19 @@ def _integration_status() -> List[Dict[str, Any]]:
     ]
 
 
-def _generate_totp_code(secret_b32: str, for_time: Optional[int] = None) -> str:
-    padded = secret_b32.upper() + "=" * ((8 - len(secret_b32) % 8) % 8)
-    key = base64.b32decode(padded, casefold=True)
-    counter = int((for_time or time.time()) // 30)
-    msg = struct.pack(">Q", counter)
-    digest = hmac.new(key, msg, hashlib.sha1).digest()
-    offset = digest[-1] & 0x0F
-    code_int = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
-    return str(code_int % 1_000_000).zfill(6)
-
-
-def _verify_totp_code(secret_b32: str, code: str) -> bool:
-    clean = (code or "").strip().replace(" ", "")
-    if not clean.isdigit() or len(clean) != 6 or not secret_b32:
-        return False
-    now = int(time.time())
-    return any(_generate_totp_code(secret_b32, now + drift) == clean for drift in (-30, 0, 30))
-
-
 def _seed_initial_users(db) -> None:
-    count = db.execute(text("SELECT COUNT(*) FROM admin_team_users")).scalar() or 0
-    if count == 0:
-        s = get_settings()
-        owner_email = f"{(s.ADMIN_USERNAME or 'admin').strip()}@verdicts.in"
-        secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
-        db.execute(
-            text("""
-                INSERT INTO admin_team_users (name, email, role, totp_enabled, totp_required, totp_secret, status, last_active_at)
-                VALUES (:name, :email, 'Owner', FALSE, TRUE, :secret, 'active', CURRENT_TIMESTAMP)
-            """),
-            {"name": s.ADMIN_USERNAME or "Admin", "email": owner_email, "secret": secret},
-        )
-        db.execute(
-            text("""
-                INSERT INTO admin_login_history (user_email, role, ip_address, user_agent, method, success)
-                VALUES (:email, 'Owner', '127.0.0.1', 'Admin Portal', 'password', TRUE)
-            """),
-            {"email": owner_email},
-        )
-        db.commit()
+    cfg = get_settings()
+    email = cfg.ADMIN_EMAIL.strip().lower()
+    if not email or not cfg.ADMIN_USERNAME:
+        return
+    db.execute(text("""
+        INSERT INTO admin_team_users (name,email,role,status,totp_required)
+        SELECT :name,:email,'Owner','active',FALSE
+        WHERE NOT EXISTS (SELECT 1 FROM admin_team_users WHERE role='Owner')
+        ON CONFLICT(email) DO NOTHING
+    """), {"name":cfg.ADMIN_USERNAME, "email":email})
+    db.commit()
 
-
-# ---------------- SOURCE REQUESTS ----------------
 
 class SourceRequestCreate(BaseModel):
     requester_name: str = ""
@@ -278,10 +248,15 @@ def list_source_requests(_admin: str = Depends(require_admin)):
                 item["article_id"] = art.id
                 item["article_title"] = item["article_title"] or art.title
                 item["article_slug"] = art.slug
+                from app.database.models import SystemSetting
+                saved = db.query(SystemSetting).filter_by(key=f"article_sources:{art.id}").first()
+                for source in json.loads(saved.value) if saved else []:
+                    if str(source.get("url", "")).startswith(("https://","http://")):
+                        article_sources.append({"label": source.get("title") or "Research", "value": source["url"]})
                 if art.citation:
                     article_sources.append({"label": "Citation", "value": art.citation})
-                if art.court_name:
-                    article_sources.append({"label": "Court", "value": art.court_name})
+                if art.court:
+                    article_sources.append({"label": "Court", "value": art.court})
                 if art.jurisdiction:
                     article_sources.append({"label": "Jurisdiction", "value": art.jurisdiction})
                 if art.primary_image_url:
@@ -402,7 +377,7 @@ def _send_smtp_mail(to_email: str, subject: str, body: str) -> Dict[str, Any]:
 
 
 @router.post("/source-requests/{req_id}/send-email")
-def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: str = Depends(require_admin)):
+def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: dict = Depends(require_admin)):
     _ensure_tables()
     db = SessionLocal()
     try:
@@ -428,7 +403,7 @@ def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: 
                 SET status = 'sent', sent_email_body = :body, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
                 WHERE id = :id
             """),
-            {"id": req_id, "body": payload.body, "admin": admin_user},
+            {"id": req_id, "body": payload.body, "admin": admin_user["sub"]},
         )
         db.commit()
         return {"status": "sent", **mail_status}
@@ -437,7 +412,7 @@ def send_sources_by_email(req_id: int, payload: SendSourcesPayload, admin_user: 
 
 
 @router.post("/source-requests/{req_id}/reject")
-def reject_source_request(req_id: int, payload: RejectRequestPayload, admin_user: str = Depends(require_admin)):
+def reject_source_request(req_id: int, payload: RejectRequestPayload, admin_user: dict = Depends(require_admin)):
     _ensure_tables()
     if not payload.reason.strip():
         raise HTTPException(status_code=400, detail="Rejection reason is required")
@@ -447,15 +422,24 @@ def reject_source_request(req_id: int, payload: RejectRequestPayload, admin_user
             text("""
                 UPDATE admin_source_requests
                 SET status = 'rejected', rejection_reason = :reason, handled_by = :admin, updated_at = CURRENT_TIMESTAMP
-                WHERE id = :id
+                WHERE id = :id AND status <> 'rejected'
                 RETURNING id
             """),
-            {"id": req_id, "reason": payload.reason.strip(), "admin": admin_user},
+            {"id": req_id, "reason": payload.reason.strip(), "admin": admin_user["sub"]},
         ).first()
         if not res:
             raise HTTPException(status_code=404, detail="Source request not found")
         db.commit()
-        return {"status": "rejected"}
+        email = db.execute(text("SELECT requester_email FROM admin_source_requests WHERE id=:id"),
+                           {"id": req_id}).scalar()
+        mail = {"emailed": False, "note": "No requester email."}
+        if email:
+            try:
+                mail = _send_smtp_mail(email, "Verdicts Legal Desk - source request update",
+                    "We could not fulfil your source request.\n\nReason: " + payload.reason.strip())
+            except (OSError, smtplib.SMTPException, ValueError):
+                mail = {"emailed": False, "note": "Email delivery failed."}
+        return {"status": "rejected", **mail}
     finally:
         db.close()
 
@@ -475,9 +459,16 @@ def get_public_site_config():
                 defaults["general"].update(saved["general"])
             if isinstance(saved.get("ads"), dict):
                 defaults["ads"].update(saved["ads"])
+            for section in ("languages", "integrations"):
+                if isinstance(saved.get(section), dict):
+                    defaults[section].update(saved[section])
+        from app.services.desk_report import legal_categories
         gen = defaults["general"]
         ads = defaults["ads"]
         return {
+            "legalCategories": legal_categories(db),
+            "ga4Id": defaults["integrations"].get("ga4Id", ""),
+            "enabledLanguages": defaults["languages"]["enabledLanguages"],
             "social": {
                 "youtube": (gen.get("socialYoutube") or "").strip(),
                 "instagram": (gen.get("socialInstagram") or "").strip(),
@@ -626,15 +617,12 @@ def test_smtp_connection(payload: Dict[str, Any], _admin: str = Depends(require_
 class InviteUserPayload(BaseModel):
     email: str
     name: str = ""
+    username: str = ""
     role: str = "Editor"
 
 
 class UpdateRolePayload(BaseModel):
     role: str
-
-
-class VerifyTotpPayload(BaseModel):
-    code: str
 
 
 @router.get("/users")
@@ -644,7 +632,8 @@ def list_admin_users(_admin: str = Depends(require_admin)):
     try:
         _seed_initial_users(db)
         users = db.execute(text("""
-            SELECT id, name, email, role, totp_enabled, totp_required, status, last_active_at, created_at
+            SELECT id, name, email, role, status, last_active_at, created_at,
+                   (SELECT username FROM verdict_team_logins WHERE member_id=admin_team_users.id) AS username
             FROM admin_team_users
             ORDER BY id ASC
         """)).mappings().all()
@@ -660,17 +649,27 @@ def list_admin_users(_admin: str = Depends(require_admin)):
 
 
 @router.post("/users/invite")
-def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: str = Depends(require_admin)):
+def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: dict = Depends(require_admin)):
     _ensure_tables()
     email = payload.email.strip().lower()
-    if "@" not in email:
+    import re
+    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+[.][^@\s,;<>]+", email):
         raise HTTPException(status_code=400, detail="Valid email is required")
     role = payload.role if payload.role in ("Owner", "Editor", "Viewer") else "Editor"
-    name = payload.name.strip() or email.split("@")[0]
-    totp_required = role in ("Owner", "Editor")
-    secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+    from app.database.models import TeamLogin, AdminUser
+    import re
+    username = payload.username.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_][a-z0-9_.-]{2,79}", username) or username == get_settings().ADMIN_USERNAME.lower():
+        raise HTTPException(422, "Choose a distinct username of 3 to 80 letters, digits, dots, underscores or hyphens.")
+    name = payload.name.strip() or username
+    totp_required = False
+    if email == get_settings().ADMIN_EMAIL.strip().lower():
+        raise HTTPException(409, "Choose a separate team mailbox.")
+    secret = ""
     db = SessionLocal()
     try:
+        if db.get(TeamLogin, username) or db.query(AdminUser).filter_by(username=username).first():
+            raise HTTPException(409, "Username already exists")
         existing = db.execute(text("SELECT id FROM admin_team_users WHERE email = :e"), {"e": email}).first()
         if existing:
             raise HTTPException(status_code=409, detail="User already exists")
@@ -678,10 +677,11 @@ def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: 
             text("""
                 INSERT INTO admin_team_users (name, email, role, totp_enabled, totp_required, totp_secret, status)
                 VALUES (:name, :email, :role, FALSE, :treq, :secret, 'invited')
-                RETURNING id, name, email, role, totp_enabled, totp_required, status, last_active_at, created_at
+                RETURNING id, name, email, role, status, last_active_at, created_at
             """),
             {"name": name, "email": email, "role": role, "treq": totp_required, "secret": secret},
         ).mappings().first()
+        db.add(TeamLogin(username=username, member_id=row["id"]))
         db.execute(
             text("""
                 INSERT INTO admin_login_history (user_email, role, ip_address, user_agent, method, success)
@@ -691,7 +691,7 @@ def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: 
                 "email": email,
                 "role": role,
                 "ip": request.client.host if request.client else "",
-                "ua": f"Invited by {admin_user}",
+                "ua": f"Invited by {admin_user['sub']}",
             },
         )
         db.commit()
@@ -704,7 +704,7 @@ def invite_admin_user(payload: InviteUserPayload, request: Request, admin_user: 
 def update_user_role(user_id: int, payload: UpdateRolePayload, _admin: str = Depends(require_admin)):
     _ensure_tables()
     role = payload.role if payload.role in ("Owner", "Editor", "Viewer") else "Editor"
-    totp_required = role in ("Owner", "Editor")
+    totp_required = False
     db = SessionLocal()
     try:
         row = db.execute(
@@ -712,7 +712,7 @@ def update_user_role(user_id: int, payload: UpdateRolePayload, _admin: str = Dep
                 UPDATE admin_team_users
                 SET role = :role, totp_required = :treq
                 WHERE id = :id
-                RETURNING id, name, email, role, totp_enabled, totp_required, status, last_active_at
+                RETURNING id, name, email, role, status, last_active_at
             """),
             {"id": user_id, "role": role, "treq": totp_required},
         ).mappings().first()
@@ -724,63 +724,95 @@ def update_user_role(user_id: int, payload: UpdateRolePayload, _admin: str = Dep
         db.close()
 
 
-@router.post("/users/{user_id}/totp/setup")
-def setup_user_totp(user_id: int, _admin: str = Depends(require_admin)):
-    _ensure_tables()
-    db = SessionLocal()
-    try:
-        row = db.execute(
-            text("SELECT id, email, totp_secret FROM admin_team_users WHERE id = :id"),
-            {"id": user_id},
-        ).mappings().first()
-        if not row:
-            raise HTTPException(status_code=404, detail="User not found")
-        secret = row["totp_secret"] or base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
-        db.execute(text("UPDATE admin_team_users SET totp_secret = :s WHERE id = :id"), {"id": user_id, "s": secret})
-        db.commit()
-        uri = f"otpauth://totp/Verdicts:{row['email']}?secret={secret}&issuer=Verdicts"
-        return {"secret": secret, "otpauth_url": uri, "current_code_hint": _generate_totp_code(secret)}
-    finally:
-        db.close()
-
-
-@router.post("/users/{user_id}/totp/verify")
-def verify_user_totp(user_id: int, payload: VerifyTotpPayload, _admin: str = Depends(require_admin)):
-    _ensure_tables()
-    db = SessionLocal()
-    try:
-        row = db.execute(
-            text("SELECT id, email, role, totp_secret FROM admin_team_users WHERE id = :id"),
-            {"id": user_id},
-        ).mappings().first()
-        if not row:
-            raise HTTPException(status_code=404, detail="User not found")
-        if not _verify_totp_code(row["totp_secret"], payload.code):
-            raise HTTPException(status_code=400, detail="Invalid 6-digit TOTP code")
-        db.execute(
-            text("UPDATE admin_team_users SET totp_enabled = TRUE, status = 'active', last_active_at = CURRENT_TIMESTAMP WHERE id = :id"),
-            {"id": user_id},
-        )
-        db.execute(
-            text("""
-                INSERT INTO admin_login_history (user_email, role, ip_address, user_agent, method, success)
-                VALUES (:email, :role, '127.0.0.1', 'TOTP Verification', 'totp', TRUE)
-            """),
-            {"email": row["email"], "role": row["role"]},
-        )
-        db.commit()
-        return {"totp_enabled": True}
-    finally:
-        db.close()
-
-
 @router.delete("/users/{user_id}")
 def delete_admin_user(user_id: int, _admin: str = Depends(require_admin)):
     _ensure_tables()
     db = SessionLocal()
     try:
+        from app.database.models import TeamLogin
+        db.query(TeamLogin).filter_by(member_id=user_id).delete()
         db.execute(text("DELETE FROM admin_team_users WHERE id = :id"), {"id": user_id})
         db.commit()
         return {"deleted": True}
     finally:
         db.close()
+
+from fastapi import Query, Response
+
+@router.get("/provider-health")
+async def provider_health(response: Response, _admin=Depends(require_admin)):
+    from app.services.provider_health import check_providers
+    response.headers["Cache-Control"] = "no-store"
+    return await check_providers()
+
+
+@router.get("/ga4")
+def ga4_report(response: Response, days: int = Query(30, ge=1, le=366), start: str = "",
+               end: str = "", detailed: bool = True, _admin=Depends(require_admin)):
+    from app.services.ga4 import report
+    response.headers["Cache-Control"] = "no-store"
+    return report(days, start, end, detailed=detailed)
+
+
+@router.get("/server-usage")
+def server_usage(response: Response, _admin=Depends(require_admin)):
+    import psutil
+    import shutil
+    disk = shutil.disk_usage(os.getcwd())
+    response.headers["Cache-Control"] = "no-store"
+    return {"cpuPct": psutil.cpu_percent(interval=.2), "ramPct": psutil.virtual_memory().percent,
+            "diskPct": round(100 * disk.used / disk.total, 1),
+            "dbConnections": getattr(engine.pool, "checkedout", lambda: None)()}
+
+
+@router.get("/desk-report")
+def desk_report(response: Response, _admin=Depends(require_admin)):
+    from app.services.desk_report import build_report
+    response.headers["Cache-Control"] = "no-store"
+    with SessionLocal() as db:
+        return build_report(db)
+
+
+@router.get("/categories")
+def category_tracker(_admin=Depends(require_admin)):
+    from app.services.desk_report import legal_categories
+    from app.database.models import VerdictArticle as A
+    from datetime import datetime, timedelta
+    from sqlalchemy import func
+    with SessionLocal() as db:
+        names = legal_categories(db)
+        offset = timedelta(minutes=330)
+        start = (datetime.utcnow()+offset).replace(hour=0,minute=0,second=0,microsecond=0)-offset
+        counts = dict(db.query(A.category,func.count(A.id)).filter(A.status=="PUBLISHED",
+                      A.published_at>=start).group_by(A.category).all())
+        target = get_settings().DAILY_ARTICLE_LIMIT
+        return [{"name":name,"today":counts.get(name,0),
+                 "target":target//len(names)+int(i<target%len(names))} for i,name in enumerate(names)]
+
+
+@router.put("/categories")
+def set_categories(names: list[str], _admin=Depends(require_admin)):
+    from app.database.models import SystemSetting
+    names = [name.strip() for name in names]
+    if not 1 <= len(names) <= 100 or any(not name or len(name)>100 for name in names) or len({n.casefold() for n in names}) != len(names):
+        raise HTTPException(422, "Provide distinct, non-empty category names.")
+    with SessionLocal() as db:
+        row = db.query(SystemSetting).filter_by(key="desk_categories").first()
+        if row is None:
+            row = SystemSetting(key="desk_categories")
+            db.add(row)
+        row.value = json.dumps(names)
+        db.commit()
+    return {"saved": True}
+
+
+@router.get("/public/generated-image/{filename}")
+def legal_illustration(filename: str):
+    import re
+    from app.services.legal_art import _GENERATED_IMAGES_DIR
+    if not re.fullmatch(r"ai-[a-f0-9]{14}\.webp",filename):
+        raise HTTPException(404,"Image unavailable")
+    path = os.path.join(_GENERATED_IMAGES_DIR,filename)
+    if not os.path.isfile(path):
+        raise HTTPException(404,"Image unavailable")
+    return FileResponse(path,media_type="image/webp")

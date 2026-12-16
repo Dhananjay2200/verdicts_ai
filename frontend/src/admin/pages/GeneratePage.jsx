@@ -2,9 +2,19 @@ import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import BrandLoader from '../../components/BrandLoader';
 
-export default function GeneratePage({ categories = [], onTriggerGenerate, onGenerate }) {
+export default function GeneratePage({ token, categories: discovered = [], onTriggerGenerate, onGenerate }) {
   const [brief, setBrief] = useState('');
+  const [configured, setConfigured] = useState([]);
+  const categories = configured.length ? configured : discovered;
+  React.useEffect(() => {
+    fetch('/api/v1/admin-ops/categories', { headers: { Authorization: 'Bearer ' + token } })
+      .then(res => res.ok ? res.json() : []).then(rows => {
+        setConfigured(rows.map(row => row.name));
+        if (rows.length) setCategory(rows[0].name);
+      }).catch(() => {});
+  }, [token]);
   const [category, setCategory] = useState(categories[0] || 'Constitutional & Democratic Law');
+  const [articleType,setArticleType] = useState("VERDICT_BRIEF");
   const [mode, setMode] = useState('buffer'); // 'publish' | 'buffer' | 'draft'
   const [bulkText, setBulkText] = useState('');
   const [running, setRunning] = useState(false);
@@ -17,8 +27,8 @@ export default function GeneratePage({ categories = [], onTriggerGenerate, onGen
     setRunning(true);
     setResult('');
     try {
-      await triggerFn?.({ brief: brief.trim(), category, mode });
-      setResult(`Generated ruling brief for "${brief.trim()}" (${mode}).`);
+      const outcome = await triggerFn({ brief: brief.trim(), category, mode, articleType });
+      setResult(outcome);
       setBrief('');
     } catch (err) {
       setResult(err?.message || 'Generation failed.');
@@ -35,9 +45,9 @@ export default function GeneratePage({ categories = [], onTriggerGenerate, onGen
     setResult('');
     try {
       for (const line of lines) {
-        await triggerFn?.({ brief: line, category, mode });
+        await triggerFn?.({ brief: line, category, mode, articleType });
       }
-      setResult(`Queued ${lines.length} briefs from bulk list.`);
+      setResult(`Processed ${lines.length} briefs from bulk list.`);
       setBulkText('');
     } catch (err) {
       setResult(err?.message || 'Bulk generation failed.');
@@ -90,8 +100,12 @@ export default function GeneratePage({ categories = [], onTriggerGenerate, onGen
             </label>
             <label className="space-y-1 text-xs">
               <span className="font-semibold">Mode</span>
+              <select aria-label="Article type" value={articleType} onChange={e=>setArticleType(e.target.value)} className="w-full bg-[var(--input-bg)] h-10">
+                <option value="VERDICT_BRIEF">Judgment analysis</option>
+                <option value="LEGAL_NEWS">Legal news</option>
+              </select>
               <select value={mode} onChange={(e) => setMode(e.target.value)} className="h-10 w-full rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] px-3">
-                <option value="publish">Publish now</option>
+                <option value="publish">Publish if quality passes</option>
                 <option value="buffer">Add to buffer</option>
                 <option value="draft">Save as draft</option>
               </select>

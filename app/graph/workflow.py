@@ -39,6 +39,8 @@ def route_after_quality(state: VerdictState) -> str:
     rev_count = state.get("revision_count", 0)
     max_rev = state.get("max_revisions", 2)
 
+    if evaluation.get("missing_sources"):
+        return "publisher_node"
     if passed:
         logger.info(f"[Workflow] Quality score {evaluation.get('overall_score')}/10 PASSED. Proceeding to publisher.")
         return "publisher_node"
@@ -99,7 +101,8 @@ async def run_verdict_pipeline(
     target_category: Optional[str] = None,
     article_type: str = "VERDICT_BRIEF",
     news_angle: Optional[str] = None,
-    max_revisions: int = 2
+    max_revisions: int = 2,
+    mode: str = "publish"
 ) -> Dict[str, Any]:
     """Entrypoint to execute the compiled LangGraph pipeline."""
     graph = build_verdicts_graph()
@@ -107,6 +110,7 @@ async def run_verdict_pipeline(
     initial_state: VerdictState = {
         "article_type": article_type,
         "news_angle": news_angle,
+        "mode": mode,
         "max_revisions": max_revisions,
         "revision_count": 0,
         "errors": []
@@ -116,9 +120,9 @@ async def run_verdict_pipeline(
         initial_state["topic"] = {
             "name": topic_name,
             "category": target_category or "Constitutional & Democratic Law",
-            "jurisdiction": target_jurisdiction or "United States",
-            "court_name": "Apex Court",
-            "case_citation": "Standard Law Citation",
+            "jurisdiction": target_jurisdiction or "India & South Asia",
+            "court_name": "",
+            "case_citation": "",
             "article_type": article_type,
         }
     else:

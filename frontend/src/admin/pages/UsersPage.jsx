@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 
 export default function UsersPage({ token = '', onShowToast }) {
   const [users, setUsers] = useState([]);
   const [history, setHistory] = useState([]);
   const [email, setEmail] = useState('');
+  const [username,setUsername] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState('Editor');
-  const [totpModal, setTotpModal] = useState(null);
-  const [totpCode, setTotpCode] = useState('');
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
@@ -31,12 +30,13 @@ export default function UsersPage({ token = '', onShowToast }) {
     const res = await fetch('/api/v1/admin-ops/users/invite', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ email: email.trim(), name: name.trim(), role }),
+      body: JSON.stringify({ username: username.trim(), email: email.trim(), name: name.trim(), role }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setEmail('');
       setName('');
+      setUsername('');
       onShowToast?.(`Invited ${data.user?.email} (${role}).`);
       await loadUsers();
     } else {
@@ -56,32 +56,6 @@ export default function UsersPage({ token = '', onShowToast }) {
     }
   };
 
-  const openTotpSetup = async (user) => {
-    const res = await fetch(`/api/v1/admin-ops/users/${user.id}/totp/setup`, { method: 'POST', headers });
-    if (res.ok) {
-      const data = await res.json();
-      setTotpModal({ user, ...data });
-      setTotpCode(data.current_code_hint || '');
-    }
-  };
-
-  const verifyTotp = async () => {
-    if (!totpModal) return;
-    const res = await fetch(`/api/v1/admin-ops/users/${totpModal.user.id}/totp/verify`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ code: totpCode }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      onShowToast?.(`TOTP 2FA enabled for ${totpModal.user.email}.`);
-      setTotpModal(null);
-      await loadUsers();
-    } else {
-      onShowToast?.(data.detail || 'Invalid TOTP code.');
-    }
-  };
-
   const removeUser = async (userId) => {
     const res = await fetch(`/api/v1/admin-ops/users/${userId}`, { method: 'DELETE', headers });
     if (res.ok) {
@@ -98,7 +72,7 @@ export default function UsersPage({ token = '', onShowToast }) {
           Editorial Team, Roles & 2FA
         </h1>
         <p className="text-xs mt-1" style={{ color: 'var(--vd-text-muted)' }}>
-          Invite team members, assign Owner / Editor / Viewer roles, enforce TOTP 2FA for Owner & Editor, and inspect login history.
+          Team members sign in with their assigned username, the team password and a code sent to their saved email.
         </p>
       </div>
 
@@ -107,6 +81,9 @@ export default function UsersPage({ token = '', onShowToast }) {
           <h2 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--vd-text)' }}>
             <UserPlus size={16} style={{ color: '#C9A227' }} /> Invite Team Member
           </h2>
+          <input type="text" value={username} required minLength={3} maxLength={80}
+            className="w-full px-3 py-2 rounded-lg border bg-[var(--input-bg)]" placeholder="Login username"
+            onChange={e=>setUsername(e.target.value)} />
           <input
             type="text"
             value={name}
@@ -130,8 +107,8 @@ export default function UsersPage({ token = '', onShowToast }) {
             className="w-full px-3 py-2 rounded-lg border text-xs outline-none"
             style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
           >
-            <option value="Owner">Owner (TOTP Required)</option>
-            <option value="Editor">Editor (TOTP Required)</option>
+            <option value="Owner">Owner</option>
+            <option value="Editor">Editor</option>
             <option value="Viewer">Viewer</option>
           </select>
           <button type="submit" className="w-full py-2.5 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
@@ -146,7 +123,7 @@ export default function UsersPage({ token = '', onShowToast }) {
                 <tr className="border-b" style={{ borderColor: 'var(--vd-border)', color: 'var(--vd-text-muted)' }}>
                   <th className="py-3 px-4 font-bold uppercase tracking-wider">Member</th>
                   <th className="py-3 px-4 font-bold uppercase tracking-wider">Role</th>
-                  <th className="py-3 px-4 font-bold uppercase tracking-wider">2FA (TOTP)</th>
+                  <th className="py-3 px-4 font-bold uppercase tracking-wider">Verification</th>
                   <th className="py-3 px-4 font-bold uppercase tracking-wider text-right">Actions</th>
                 </tr>
               </thead>
@@ -154,7 +131,7 @@ export default function UsersPage({ token = '', onShowToast }) {
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="py-3.5 px-4">
-                      <p className="font-semibold" style={{ color: 'var(--vd-text)' }}>{u.name}</p>
+                      <p className="font-semibold" style={{ color: 'var(--vd-text)' }}>{u.name}{u.username && ' (' + u.username + ')'}</p>
                       <p className="text-[11px]" style={{ color: 'var(--vd-text-muted)' }}>{u.email}</p>
                     </td>
                     <td className="py-3.5 px-4">
@@ -170,20 +147,9 @@ export default function UsersPage({ token = '', onShowToast }) {
                       </select>
                     </td>
                     <td className="py-3.5 px-4">
-                      {u.totp_enabled ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                          <ShieldCheck size={14} /> Active
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openTotpSetup(u)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer"
-                          style={{ background: 'rgba(201,162,39,0.16)', color: '#9a740e' }}
-                        >
-                          <KeyRound size={12} /> {u.totp_required ? 'Setup Required' : 'Enable TOTP'}
-                        </button>
-                      )}
+                      <span className="inline-flex items-center gap-1 font-semibold">
+                        <ShieldCheck size={14} /> Email code
+                      </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <button
@@ -229,35 +195,6 @@ export default function UsersPage({ token = '', onShowToast }) {
         </div>
       </div>
 
-      {totpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setTotpModal(null)}>
-          <div className="vd-card max-w-md w-full p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-bold" style={{ color: 'var(--vd-text)' }}>Enable 2FA (TOTP) for {totpModal.user.email}</h3>
-            <p className="text-xs" style={{ color: 'var(--vd-text-muted)' }}>
-              Add this secret key in Google Authenticator / Authy, then enter the 6-digit code to activate:
-            </p>
-            <div className="p-3 rounded-lg border font-mono text-xs break-all" style={{ borderColor: 'var(--vd-border)', color: '#C9A227' }}>
-              {totpModal.secret}
-            </div>
-            <input
-              type="text"
-              value={totpCode}
-              onChange={(e) => setTotpCode(e.target.value)}
-              placeholder="6-digit TOTP code"
-              className="w-full px-3 py-2 rounded-lg border text-xs outline-none"
-              style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setTotpModal(null)} className="px-3 py-2 rounded-lg text-xs border cursor-pointer" style={{ borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}>
-                Cancel
-              </button>
-              <button type="button" onClick={verifyTotp} className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
-                Verify & Activate
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

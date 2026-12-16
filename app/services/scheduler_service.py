@@ -191,7 +191,9 @@ class AutomationManager:
 
         try:
             logger.info(f"[Automation] Dispatching autonomous run #{run_num}: type={article_type}")
-            result = await run_verdict_pipeline(article_type=article_type)
+            from app.services.desk_report import cycle_category
+            category = cycle_category(run_num)
+            result = await run_verdict_pipeline(article_type=article_type, target_category=category)
             status = result.get("status")
 
             if status == "DUPLICATE_REJECTED":
@@ -200,12 +202,10 @@ class AutomationManager:
                     f"[Automation] {article_type} returned DUPLICATE_REJECTED -> switching to {fallback_type} in same cycle."
                 )
                 article_type = fallback_type
-                result = await run_verdict_pipeline(article_type=fallback_type)
+                result = await run_verdict_pipeline(article_type=fallback_type, target_category=category)
                 status = result.get("status")
 
-            success = status in ("SUCCESS", "NOVEL_TOPIC", "NOVEL_NEWS_STORY") or bool(
-                result.get("published_article_id")
-            )
+            success = status == "SUCCESS" and bool(result.get("published_article_id"))
 
             if success:
                 run_res = {

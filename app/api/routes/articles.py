@@ -92,6 +92,10 @@ async def get_articles(
     Combines multi-way filters (Jurisdiction, Category, Year, Type, Search) with pagination.
     Serves repeated requests directly from RAM with single-flight protection & ETag 304.
     """
+    if status != "PUBLISHED":
+        from app.api.routes.auth import require_admin
+        from fastapi.security import HTTPBearer
+        require_admin(request, await HTTPBearer(auto_error=False)(request))
     omit_content = (not include_content) and (status != "ALL")
     cache_key = _build_articles_cache_key(
         category=category,
@@ -155,7 +159,7 @@ async def get_articles(
         )
 
     return _cached_json_response(
-        request, payload_bytes, etag, is_gzip, private_admin=(status == "ALL")
+        request, payload_bytes, etag, is_gzip, private_admin=(status != "PUBLISHED")
     )
 
 
@@ -177,6 +181,8 @@ async def get_article_by_slug(slug: str, request: Request):
                     return None
                 if str(article.status or "").upper() in ("ARCHIVED", "DELETED"):
                     return {"__gone__": True}
+                if article.status != "PUBLISHED":
+                    return None
                 audits = db.query(QualityAudit).filter(QualityAudit.article_id == article.id).all()
                 return jsonable_encoder({
                     "article": article,
@@ -212,7 +218,7 @@ async def get_article_by_id(article_id: int, request: Request):
         def _load_id():
             db = SessionLocal()
             try:
-                article = db.query(VerdictArticle).filter(VerdictArticle.id == article_id).first()
+                article = db.query(VerdictArticle).filter(VerdictArticle.id == article_id, VerdictArticle.status == "PUBLISHED").first()
                 if not article:
                     return None
                 return jsonable_encoder(article)
@@ -226,3 +232,18 @@ async def get_article_by_id(article_id: int, request: Request):
             raise HTTPException(status_code=404, detail="Judicial verdict article not found.")
 
     return _cached_json_response(request, payload_bytes, etag, is_gzip)
+
+from fastapi import Query, Response
+
+@router.get("/translations/{language}")
+def translated_cards(language: str, response: Response, ids: list[int] = Query(..., max_length=100)):
+    from app.services.translation import cached_cards
+    response.headers["Cache-Control"] = "no-store"
+    return cached_cards(ids, language)
+
+
+@router.post("/id/{article_id}/translation/{language}")
+def translated_article(article_id: int, language: str, response: Response):
+    from app.services.translation import translate_article
+    response.headers["Cache-Control"] = "no-store"
+    return translate_article(article_id, language)

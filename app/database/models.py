@@ -62,6 +62,7 @@ class VerdictArticle(Base):
     likes_count = Column(Integer, default=0, nullable=False)
     shares_count = Column(Integer, default=0, nullable=False)
     
+    image_hash = Column(String(32), nullable=True)
     primary_image_url = Column(String(1000), nullable=True)
     image_caption = Column(String(500), nullable=True)
     image_attribution = Column(String(500), nullable=True)
@@ -179,3 +180,33 @@ class TrafficEvent(Base):
     duration_seconds = Column(Integer, default=0, nullable=False)
     last_seen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class ArticleTranslation(Base):
+    __tablename__ = "verdict_article_translations"
+
+    article_id = Column(Integer, ForeignKey("verdict_articles.id", ondelete="CASCADE"), primary_key=True)
+    language = Column(String(2), primary_key=True)
+    section = Column(String(8), primary_key=True)
+    fingerprint = Column(String(64), nullable=False)
+    payload = Column(Text, nullable=False)
+
+
+class DeskDecision(Base):
+    __tablename__ = "verdict_desk_decisions"
+    id = Column(Integer, primary_key=True)
+    layer = Column(Integer, nullable=False)
+    reason = Column(String(100), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class VerdictSource(Base):
+    __tablename__ = "verdict_source_links"
+    fingerprint = Column(String(64), primary_key=True)
+    article_id = Column(Integer, ForeignKey("verdict_articles.id", ondelete="CASCADE"), nullable=False)
+
+
+class TeamLogin(Base):
+    __tablename__ = "verdict_team_logins"
+    username = Column(String(80), primary_key=True)
+    member_id = Column(Integer, nullable=False, unique=True)

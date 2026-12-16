@@ -18,6 +18,7 @@ import { getLegalSensitivityFlags } from '../api/adminMockService';
 
 const TABS = [
   { id: 'PUBLISHED', label: 'Published' },
+  { id: 'DRAFT', label: 'Drafts' },
   { id: 'READY', label: 'Ready' },
   { id: 'IN_REVIEW', label: 'Held' },
   { id: 'REJECTED', label: 'Rejected' },
@@ -262,7 +263,7 @@ export default function ArticlesPage({
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-[8px] border border-[#C9A227] bg-[#C9A227]/12 px-4 py-2.5 text-xs">
               <span className="font-bold">{selected.size} selected</span>
-              {(tab === 'IN_REVIEW' || tab === 'READY' || tab === 'ARCHIVED') && (
+              {(tab === 'IN_REVIEW' || tab === 'READY' || tab === 'DRAFT' || tab === 'ARCHIVED') && (
                 <button
                   type="button"
                   onClick={async () => {
@@ -359,7 +360,7 @@ export default function ArticlesPage({
                             <button type="button" title="Preview" onClick={() => onPreviewArticle?.(a)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
                               <Eye className="w-4 h-4 text-[#C9A227]" />
                             </button>
-                            {(tab === 'IN_REVIEW' || tab === 'READY' || tab === 'ARCHIVED') && (
+                            {(tab === 'IN_REVIEW' || tab === 'READY' || tab === 'DRAFT' || tab === 'ARCHIVED') && (
                               <button type="button" onClick={() => onPublishArticle?.(a.id)} className="inline-flex items-center gap-1 rounded-[8px] bg-[#14213D] text-[#C9A227] px-2.5 py-1 text-[11px] font-bold cursor-pointer">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Publish
                               </button>

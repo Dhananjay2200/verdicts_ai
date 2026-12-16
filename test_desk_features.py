@@ -1,0 +1,177 @@
+"""Isolated regression checks, no SMTP, LLM, or external network."""
+import unittest
+from unittest.mock import AsyncMock, patch
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm import sessionmaker
+
+from app.database.models import Base, VerdictArticle, VerdictTopic
+from app.api.routes import admin_ops, articles, workflow
+from app.api.routes.auth import require_admin
+from app.services import translation
+from app.services.cache_service import cache_service
+from app.services.desk_report import build_report, cycle_category
+from app.services.image_identity import reserve_image
+
+
+class DeskTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread":False})
+        Base.metadata.create_all(self.engine)
+        self.sessions = sessionmaker(self.engine)
+        self.addCleanup(self.engine.dispose)
+        for module in [admin_ops, articles, workflow, translation]:
+            self.enterContext(patch.object(module, "SessionLocal", self.sessions))
+        self.enterContext(patch("app.database.session.SessionLocal", self.sessions))
+        cache_service.invalidate()
+        self.api = FastAPI()
+        for group in [admin_ops, articles, workflow]:
+            self.api.include_router(group.router)
+        self.client = TestClient(self.api)
+        with self.sessions() as db:
+            db.add(VerdictTopic(id=1,name="Privacy",canonical_name="privacy",category="Rights",jurisdiction="India"))
+            for idx, state in enumerate(["PUBLISHED","DRAFT"],1):
+                db.add(VerdictArticle(id=idx,topic_id=1,category="Rights",jurisdiction="India",
+                    status=state,title="Legal guide",slug="guide-"+str(idx),meta_description="Guide",
+                    content="Text",summary="Summary",primary_image_url="https://images.unsplash.com/photo-one?w=600"))
+            db.commit()
+
+    def admin(self):
+        self.api.dependency_overrides[require_admin] = lambda: {"role":"ADMIN"}
+
+    def test_public_access(self):
+        for path in ["/admin-ops/categories","/admin-ops/provider-health","/admin-ops/server-usage",
+                     "/admin-ops/desk-report","/admin-ops/ga4","/articles?status=ALL","/articles?status=DRAFT"]:
+            self.assertEqual(self.client.get(path, headers={"host":"verdicts.in"}).status_code,404,path)
+            self.assertEqual(self.client.get(path, headers={"host":"admin.verdicts.in"}).status_code,401,path)
+        for path in ["/articles/id/2","/articles/slug/guide-2"]:
+            self.assertEqual(self.client.get(path).status_code,404)
+        self.assertEqual(self.client.get("/articles/slug/guide-1").status_code,200)
+
+    def test_categories(self):
+        self.admin()
+        self.assertEqual(self.client.put("/admin-ops/categories", json=["A","a"]).status_code,422)
+        self.assertEqual(self.client.put("/admin-ops/categories", json=["A","B","C"]).status_code,200)
+        self.assertEqual([cycle_category(i) for i in range(1,5)],["A","B","C","A"])
+        targets = [item["target"] for item in self.client.get("/admin-ops/categories").json()]
+        self.assertLessEqual(max(targets)-min(targets),1)
+        self.assertEqual(sum(targets),admin_ops.get_settings().DAILY_ARTICLE_LIMIT)
+
+    def test_report_and_image(self):
+        self.admin()
+        data = self.client.get("/admin-ops/desk-report").json()
+        self.assertEqual(data["categories"],{"Rights":1})
+        self.assertEqual(len(data["publishTimeline"]),24)
+        with self.sessions() as db:
+            self.assertFalse(reserve_image(db,{"image_url":"https://images.unsplash.com/photo-one?w=900"}))
+        self.assertEqual(self.client.get("/admin-ops/server-usage").status_code,200)
+
+    def test_translation(self):
+        with patch.object(translation,"_generate",return_value=dict(title="A",content="B",summary="C")) as gen:
+            for _ in range(2):
+                self.assertEqual(self.client.post("/articles/id/1/translation/gu").json()["content"],"B")
+            self.assertEqual(gen.call_count,1)
+            self.assertEqual(self.client.post("/articles/id/2/translation/gu").status_code,404)
+            self.assertEqual(self.client.get("/articles/translations/gu?ids=1").json()["1"]["title"],"A")
+
+    def test_background_job(self):
+        self.admin()
+        with patch.object(workflow,"run_verdict_pipeline",new=AsyncMock(return_value={
+             "published_article_id":2,"status":"DRAFT"})) as generate:
+            result = self.client.post("/workflow/jobs",json={"mode":"draft","name":"Example"})
+            self.assertEqual(result.status_code,202)
+            self.assertEqual(generate.await_args.kwargs["mode"],"draft")
+            self.assertEqual(self.client.get("/workflow/jobs/"+result.json()["id"]).json()["status"],"DRAFT")
+
+    def test_decision_layers(self):
+        from app.services.desk_dedup import prior_topic, prior_article, source_key
+        from app.database.models import VerdictSource
+        with self.sessions() as db:
+            db.add(VerdictSource(fingerprint=source_key("https://example.org/a?utm_source=x"), article_id=1))
+            db.get(VerdictTopic,1).status = "GENERATED"
+            body = " ".join(str(i) for i in range(150))
+            db.get(VerdictArticle,1).content = body
+            db.commit()
+            self.assertTrue(prior_topic(db, {"source_url":"https://example.org/a"})["is_duplicate"])
+            self.assertTrue(prior_topic(db, {"canonical_name":"privacy"})["is_duplicate"])
+            self.assertTrue(prior_article(db, {"article":{"title":"Other","content":body}})["is_duplicate"])
+            self.assertTrue(prior_article(db, {"article":{"title":"Legal guide"}})["is_duplicate"])
+            self.assertEqual(build_report(db)["blocks"], {1:1,2:1,3:1,4:1})
+
+    def test_missing_sources_go_to_review(self):
+        from app.graph.nodes import quality_node
+        import asyncio
+        state = dict(article={"content":"Legal analysis"}, topic={}, research={"sources":[]})
+        result = asyncio.run(quality_node(state))
+        self.assertFalse(result["evaluation"]["passed"])
+        self.assertTrue(result["evaluation"]["missing_sources"])
+
+    def test_publish_modes(self):
+        from app.graph.nodes import publisher_node
+        from types import SimpleNamespace
+        import asyncio
+        with patch("app.graph.nodes.SessionLocal",self.sessions), patch(
+                "app.graph.nodes.PublisherService.publish_article",
+                new=AsyncMock(return_value=SimpleNamespace(id=99))) as save:
+            for mode,passed,expected in [("publish",True,"PUBLISHED"),("buffer",True,"READY"),
+                    ("draft",True,"DRAFT"),("publish",False,"IN_REVIEW")]:
+                asyncio.run(publisher_node(dict(article={"title":"New case"},mode=mode,evaluation={"passed":passed})))
+                self.assertEqual(save.await_args.kwargs["status"],expected)
+
+    def test_team_signin_and_revocation(self):
+        from app.api.routes import auth
+        from app.database.models import TeamLogin
+        from sqlalchemy import text
+        from types import SimpleNamespace
+        from starlette.requests import Request
+        from fastapi import Response, HTTPException
+        from fastapi.security import HTTPAuthorizationCredentials
+        cfg = SimpleNamespace(ADMIN_USERNAME="owner",ADMIN_PASSWORD="owner-test",
+            TEAM_PASSWORD="team-test", ADMIN_EMAIL="owner@example.org", JWT_ACCESS_TOKEN_EXPIRE_MINUTES=15,
+            JWT_ALGORITHM="HS256",JWT_SECRET_KEY="x"*40,APP_ENV="testing",
+            cookie_secure_flag=False,COOKIE_SECURE=False,COOKIE_SAMESITE="lax",COOKIE_DOMAIN="")
+        self.enterContext(patch.object(auth,"settings",cfg))
+        self.enterContext(patch.object(auth,"SessionLocal",self.sessions))
+        self.enterContext(patch.object(auth,"_check_ip_lockout",return_value=0))
+        self.enterContext(patch.object(auth,"_clear_failed_attempts"))
+        self.enterContext(patch.object(auth,"_record_failed_attempt",return_value=(2,0)))
+        request = Request({"type":"http","headers":[(b"host",b"admin.verdicts.in")],"path":"/api/v1/admin-ops/desk-report",
+                           "method":"GET","scheme":"https","client":("127.0.0.1",1234),"server":("test",443)})
+        with self.sessions() as db:
+            db.execute(text("CREATE TABLE admin_team_users(id INTEGER PRIMARY KEY,email TEXT,role TEXT,totp_secret TEXT,totp_enabled BOOLEAN,status TEXT,last_active_at TIMESTAMP)"))
+            db.execute(text("CREATE TABLE admin_login_history(user_email TEXT,role TEXT,ip_address TEXT,method TEXT,success BOOLEAN)"))
+            secret="JBSWY3DPEHPK3PXP"
+            db.execute(text("INSERT INTO admin_team_users VALUES(1,'test@example.org','Viewer',:secret,true,'active',NULL)"),{"secret":secret})
+            db.add(TeamLogin(username="reviewer", member_id=1))
+            db.commit()
+            req=auth.LoginRequest(username="reviewer",password="team-test")
+            self.enterContext(patch.object(admin_ops, "_ensure_tables"))
+            send = self.enterContext(patch.object(auth, "_send_login_code"))
+            owner = auth.LoginRequest(username="owner", password="owner-test")
+            public = Request({**request.scope, "headers":[(b"host",b"verdicts.in")]})
+            with self.assertRaises(HTTPException):
+                auth.login(owner,public,Response(),db)
+            send.assert_not_called()
+            self.assertEqual(auth.login(owner,request,Response(),db)["status"], "otp_required")
+            self.assertEqual(send.call_args.args[0], "owner@example.org")
+            owner.code = send.call_args.args[1]
+            self.assertEqual(auth.login(owner,request,Response(),db)["role"], "SUPER_ADMIN")
+            challenge = auth.login(req,request,Response(),db)
+            self.assertEqual(challenge, {"status":"otp_required","masked_email":"t***t@example.org"})
+            self.assertEqual(send.call_args.args[0], "test@example.org")
+            req.code=send.call_args.args[1]
+            result=auth.login(req,request,Response(),db)
+            with self.assertRaises(HTTPException):
+                auth.login(req,request,Response(),db)
+            creds=HTTPAuthorizationCredentials(scheme="Bearer",credentials=result["access_token"])
+            self.assertEqual(auth.require_admin(request,creds)["role"],"TEAM")
+            request.scope["method"]="POST"
+            with self.assertRaises(HTTPException):
+                auth.require_admin(request,creds)
+            request.scope["method"]="GET"
+            db.query(TeamLogin).delete()
+            db.commit()
+            with self.assertRaises(HTTPException):
+                auth.require_admin(request,creds)

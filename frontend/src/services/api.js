@@ -8,7 +8,7 @@ const rawApiUrl =
   import.meta.env.VITE_BASE_URL ??
   import.meta.env.VITE_API_BASE_URL ??
   'https://verdicts.in';
-export const API_BASE_URL = String(rawApiUrl)
+export const API_BASE_URL = window.location.hostname === 'admin.verdicts.in' ? '' : String(rawApiUrl)
   .trim()
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
@@ -116,14 +116,14 @@ export function normalizeArticle(raw) {
     title: raw.title || raw.case_name || 'Untitled Judicial Record',
     case_name: raw.case_name || raw.title || 'Untitled Judicial Record',
     slug: raw.slug || String(raw.id || ''),
-    court: raw.court || raw.court_name || 'Apex Court of Record',
+    court: raw.court || raw.court_name || 'Court not specified',
     jurisdiction: raw.jurisdiction || 'International',
     country: raw.country || raw.jurisdiction || 'Global',
     region: raw.region || raw.jurisdiction || 'Apex Jurisdiction',
     category: raw.category || 'Constitutional & Democratic Law',
-    citation: raw.citation || raw.case_citation || 'Official Docket Record',
+    citation: raw.citation || raw.case_citation || 'Citation not supplied',
     decision_date: formatVerdictDate(raw),
-    bench: raw.bench || 'Full Bench',
+    bench: raw.bench || 'Bench not specified',
     vote_split: raw.vote_split || null,
     key_holding: raw.key_holding || '',
     summary: raw.summary || raw.meta_description || raw.key_holding || '',
@@ -170,6 +170,11 @@ export async function fetchArticles({
   params.set('offset', String(Math.max(offset, 0)));
 
   const headers = knownEtag ? { 'If-None-Match': knownEtag } : {};
+  if (status && status !== 'PUBLISHED') {
+    const session = getStoredAdminSession();
+    const bearer = session?.access_token || session?.token;
+    if (bearer) headers.Authorization = 'Bearer ' + bearer;
+  }
   const res = await requestJson(`/api/v1/articles?${params.toString()}`, {
     headers,
     knownEtag,
@@ -302,15 +307,15 @@ export function getStoredAdminSession() {
 /**
  * Authenticates administrator credentials via POST /api/v1/auth/login.
  */
-export async function loginAdmin(username, password) {
+export async function loginAdmin(username, password, code = '') {
   const res = await requestJson('/api/v1/auth/login', {
     method: 'POST',
     credentials: 'include',
     cache: 'no-store',
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, code }),
   });
   try {
-    if (res.data) {
+    if (res.data?.access_token) {
       localStorage.setItem(
         VERDICTS_ADMIN_SESSION_KEY,
         JSON.stringify({ ...res.data, loginAt: Date.now() })

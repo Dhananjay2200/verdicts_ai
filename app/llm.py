@@ -26,7 +26,7 @@ def get_chat_llm(
     selected_tokens = max_tokens or settings.LLM_MAX_TOKENS
     selected_timeout = timeout or settings.LLM_TIMEOUT
 
-    return ChatOpenAI(
+    primary = ChatOpenAI(
         model=selected_model,
         api_key=settings.NVIDIA_API_KEY,
         base_url=settings.NVIDIA_BASE_URL,
@@ -35,6 +35,18 @@ def get_chat_llm(
         timeout=selected_timeout,
         max_retries=2,
     )
+
+
+    backups = []
+    if settings.NVIDIA_FALLBACK_MODEL and settings.NVIDIA_FALLBACK_MODEL != selected_model:
+        backups.append(ChatOpenAI(model=settings.NVIDIA_FALLBACK_MODEL, api_key=settings.NVIDIA_API_KEY,
+            base_url=settings.NVIDIA_BASE_URL, temperature=selected_temp, max_tokens=selected_tokens,
+            timeout=selected_timeout, max_retries=1))
+    if settings.GROQ_API_KEY.strip():
+        backups.append(ChatOpenAI(model="openai/gpt-oss-120b", api_key=settings.GROQ_API_KEY,
+            base_url="https://api.groq.com/openai/v1", temperature=selected_temp,
+            max_tokens=selected_tokens, timeout=selected_timeout, max_retries=1))
+    return primary.with_fallbacks(backups) if backups else primary
 
 
 async def check_llm_connection() -> dict:

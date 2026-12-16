@@ -63,6 +63,8 @@ class PublisherService:
             topic.region = geo["region"]
             topic.country = geo["country"]
 
+        from app.services.image_identity import reserve_image
+        image_data = reserve_image(self.db, {**image_data, "image_url": image_data.get("url")})
         # 2. Article persistence
         slug = seo_data.get("slug") or f"case-{topic.id}-{canonical[:40]}"
         
@@ -93,7 +95,8 @@ class PublisherService:
                 status=status,
                 primary_image_url=image_data.get("url"),
                 image_caption=image_data.get("caption", ""),
-                image_attribution="",
+                image_attribution=image_data.get("attribution", ""),
+                image_hash=image_data.get("image_hash"),
                 published_at=datetime.utcnow() if status == "PUBLISHED" else None,
             )
             self.db.add(article)
@@ -106,6 +109,12 @@ class PublisherService:
             article.country = geo["country"]
             article.decision_date = article_data.get("decision_date") or article.decision_date
             article.status = status
+
+        from app.services.desk_dedup import source_key
+        from app.database.models import VerdictSource
+        key = source_key(topic_data.get("source_url"))
+        if key and not self.db.get(VerdictSource, key):
+            self.db.add(VerdictSource(fingerprint=key, article_id=article.id))
 
         # 3. Quality audit persistence
         dims = eval_data.get("dimensions", {})
@@ -127,6 +136,15 @@ class PublisherService:
             passed=eval_data.get("passed", True),
         )
         self.db.add(audit)
+        import json
+        from app.database.models import SystemSetting
+        if eval_data.get("sources"):
+            key = f"article_sources:{article.id}"
+            row = self.db.query(SystemSetting).filter_by(key=key).first()
+            if row is None:
+                row = SystemSetting(key=key)
+                self.db.add(row)
+            row.value = json.dumps(eval_data["sources"])
 
         self.db.commit()
         self.db.refresh(article)

@@ -117,7 +117,8 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
         body: JSON.stringify({ reason: rejectReason.trim() }),
       });
       if (res.ok) {
-        onShowToast?.('Request rejected with reason.');
+        const outcome = await res.json();
+        onShowToast?.(outcome.emailed ? 'Rejected and emailed.' : 'Rejected. ' + outcome.note);
         setSelected(null);
         await loadRequests();
       }

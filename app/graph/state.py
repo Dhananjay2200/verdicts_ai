@@ -10,6 +10,7 @@ class VerdictState(TypedDict, total=False):
     # Discovery phase
     topic: Dict[str, Any]
     target_jurisdiction: Optional[str]
+    mode: str
     target_category: Optional[str]
     article_type: Optional[str]  # "VERDICT_BRIEF" or "LEGAL_NEWS"
     news_angle: Optional[str]    # Custom news headline/event angle

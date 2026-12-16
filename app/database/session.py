@@ -45,6 +45,11 @@ def init_models() -> None:
     """Creates all database tables and composite performance indexes if they do not exist."""
     try:
         Base.metadata.create_all(bind=engine)
+        from sqlalchemy import inspect
+        if "image_hash" not in {c["name"] for c in inspect(engine).get_columns("verdict_articles")}:
+            clause = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN " + clause + "image_hash VARCHAR(32)"))
         if "postgresql" in settings.DATABASE_URL:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE verdict_articles ADD COLUMN IF NOT EXISTS likes_count INTEGER NOT NULL DEFAULT 0;"))

@@ -1,0 +1,48 @@
+"""Aggregate real editorial activity."""
+from collections import Counter
+from app.config import get_settings
+from datetime import datetime, timedelta
+from sqlalchemy import func
+from app.database.models import VerdictArticle as A, VerdictTopic as T, QualityAudit as Q
+
+
+def build_report(db):
+    now = datetime.utcnow()
+    start = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
+    hours = {start + timedelta(hours=i): dict(hour=(start + timedelta(hours=i, minutes=330)).strftime("%H:%M"),
+             published=0, failed=0, target=get_settings().DAILY_ARTICLE_LIMIT/24) for i in range(24)}
+    for model, field, status, metric in [(A, A.published_at, "PUBLISHED", "published"),
+                                          (T, T.updated_at, "FAILED", "failed")]:
+        for (stamp,) in db.query(field).filter(field >= start, field <= now, model.status == status):
+            hours[stamp.replace(minute=0, second=0, microsecond=0)][metric] += 1
+    audits = db.query(Q.passed, Q.feedback).filter(Q.created_at >= start).all()
+    reasons = Counter((msg or "Quality threshold")[:110] for ok, msg in audits if not ok)
+    topics = db.query(T.id, T.name, T.status, T.category, T.updated_at).order_by(T.updated_at.desc()).limit(40)
+    counts = db.query(A.category, func.count(A.id)).filter(A.status=="PUBLISHED").group_by(A.category).all()
+    def repeated(field):
+        groups = db.query(func.count(A.id).label("n")).filter(A.status=="PUBLISHED", field.isnot(None),
+                  field!="").group_by(func.lower(func.trim(field))).subquery()
+        return db.query(func.coalesce(func.sum(groups.c.n-1), 0)).scalar()
+    from app.database.models import DeskDecision
+    blocks = dict(db.query(DeskDecision.layer,func.count(DeskDecision.id)).filter(
+        DeskDecision.created_at >= start).group_by(DeskDecision.layer).all())
+    return dict(blocks=blocks,publishTimeline=list(hours.values()), passRate=round(100*sum(bool(ok) for ok,_ in audits)/len(audits)) if audits else None,
+                failReasons=[dict(reason=k,count=v) for k,v in reasons.most_common(5)],
+                topics=[dict(row._mapping) for row in topics], categories=dict(counts),
+                repeats={name: repeated(field) for name,field in [
+                    ("Case name", A.case_name), ("Title", A.title), ("Slug", A.slug), ("Image URL", A.primary_image_url)]})
+
+import json
+from app.database.models import SystemSetting
+
+def legal_categories(db):
+    from app.services.discovery_service import CATEGORIES
+    row = db.query(SystemSetting).filter_by(key="desk_categories").first()
+    return json.loads(row.value) if row else list(CATEGORIES)
+
+
+def cycle_category(run):
+    from app.database.session import SessionLocal
+    with SessionLocal() as db:
+        categories = legal_categories(db)
+        return categories[(run - 1) % len(categories)]

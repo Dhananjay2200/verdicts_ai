@@ -334,6 +334,8 @@ class ResearchService:
             facts.append(wiki_data["extract"])
 
         sources = []
+        if topic.get("source_url"):
+            sources.append({"title": name, "url": topic["source_url"]})
         for r in tavily_results:
             snippet = r.get("content", "")
             title = r.get("title", "")

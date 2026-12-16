@@ -33,10 +33,10 @@ async def discover_node(state: VerdictState) -> Dict[str, Any]:
                 "jurisdiction": t.get("jurisdiction", "United States"),
                 "court_name": t.get("court_name", "Supreme Court"),
                 "case_citation": t.get("case_citation", "Judicial Record"),
-                "bench": t.get("bench", "Presiding Bench"),
-                "vote_split": t.get("vote_split", "Decisive Judgment"),
+                "bench": t.get("bench", ""),
+                "vote_split": t.get("vote_split", ""),
                 "key_holding": t.get("key_holding", ""),
-                "decision_date": t.get("decision_date") or "November 2026",
+                "decision_date": t.get("decision_date") or "",
                 "article_type": state.get("article_type", "VERDICT_BRIEF"),
             }
         else:
@@ -61,6 +61,10 @@ async def deduplicate_node(state: VerdictState) -> Dict[str, Any]:
     article_type = state.get("article_type", topic.get("article_type", "VERDICT_BRIEF"))
     db = SessionLocal()
     try:
+        from app.services.desk_dedup import prior_topic, blocked
+        prior = prior_topic(db, topic)
+        if prior:
+            return prior
         if article_type == "LEGAL_NEWS":
             news_angle = state.get("news_angle", "Breaking News")
             news_slug_check = generate_canonical_key(f"{topic.get('name', '')} {news_angle}")
@@ -70,7 +74,7 @@ async def deduplicate_node(state: VerdictState) -> Dict[str, Any]:
 
             if existing_news:
                 logger.warning(f"[Workflow] Duplicate news story detected: '{news_angle}'. Rejecting.")
-                return {"is_duplicate": True, "status": "DUPLICATE_REJECTED"}
+                return blocked(db, 2, "Existing story")
             return {"is_duplicate": False, "status": "NOVEL_NEWS_STORY"}
         else:
             canonical = topic.get("canonical_name", generate_canonical_key(topic.get("name", "")))
@@ -85,7 +89,7 @@ async def deduplicate_node(state: VerdictState) -> Dict[str, Any]:
                 ).first()
                 if existing_article:
                     logger.warning(f"[Workflow] Duplicate landmark case detected: '{topic.get('name')}'. Ending pipeline.")
-                    return {"is_duplicate": True, "status": "DUPLICATE_REJECTED"}
+                    return blocked(db, 2, "Existing story")
             return {"is_duplicate": False, "status": "NOVEL_TOPIC"}
     finally:
         db.close()
@@ -135,7 +139,13 @@ async def image_node(state: VerdictState) -> Dict[str, Any]:
     logger.info("[Workflow] Node 6: Discovering Permitted Judicial Media...")
     topic = state.get("topic", {})
     service = ImageService()
+    from app.services.image_identity import ImageIndex
+    from app.services.legal_art import LegalArt, photo_hash
+    import httpx
+    with SessionLocal() as session:
+        used = ImageIndex.load(session)
     image_data = await service.get_image_for_verdict(
+        used=used,
         topic_name=topic.get("name", ""),
         category=topic.get("category", "General"),
         court_name=topic.get("court_name"),
@@ -143,7 +153,15 @@ async def image_node(state: VerdictState) -> Dict[str, Any]:
         country=topic.get("country"),
         region=topic.get("region"),
     )
-    return {"image": image_data}
+    async with httpx.AsyncClient(timeout=6) as client:
+        if image_data.get("url"):
+            digest = await photo_hash(client, image_data["url"])
+            if not used.match(image_data["url"], digest):
+                return {"image": {**image_data, "image_hash":digest}}
+        article = state.get("article") or {}
+        generated = await LegalArt().generate_ai_image(client, topic.get("name", ""), topic.get("category", ""),
+                    headline=article.get("title"), article_content=article.get("summary"), used=used)
+        return {"image": {**generated, "url": generated.get("image_url")}}
 
 
 async def quality_node(state: VerdictState) -> Dict[str, Any]:
@@ -153,6 +171,9 @@ async def quality_node(state: VerdictState) -> Dict[str, Any]:
     topic = state.get("topic", {})
     evaluator = EvaluatorService(threshold=8.0)
     evaluation = await evaluator.evaluate_article(article, topic)
+    sources = (state.get("research") or {}).get("sources") or []
+    if not any(str(source.get("url", "")).startswith(("https://","http://")) for source in sources):
+        evaluation.update(passed=False, feedback="No source URL. Requires editorial review.", missing_sources=True)
     return {"evaluation": evaluation}
 
 
@@ -163,12 +184,10 @@ async def revision_node(state: VerdictState) -> Dict[str, Any]:
     topic = state.get("topic", {})
     rev_count = state.get("revision_count", 0) + 1
     
-    # Enrich content with statutory depth and doctrinal analysis
-    content = article.get("content", "")
-    enriched = content + f"\n\n### Supplemental Judicial Clarification (Revision {rev_count})\n"
-    enriched += f"The court's ratio decidendi in {topic.get('name')} definitively balances state interests against fundamental procedural fairness."
-    article["content"] = enriched
-    
+    research = dict(state.get("research") or {})
+    feedback = (state.get("evaluation") or {}).get("feedback", "")
+    research["synthesis"] = research.get("synthesis", "") + "\nEditorial feedback: " + str(feedback)
+    article = await WriterService().write_article(topic, research)
     return {"article": article, "revision_count": rev_count}
 
 
@@ -177,11 +196,23 @@ async def publisher_node(state: VerdictState) -> Dict[str, Any]:
     logger.info("[Workflow] Node 9: Publishing Verdict Article...")
     db = SessionLocal()
     try:
+        from app.services.desk_dedup import prior_article
+        import asyncio
+        def check_article():
+            with SessionLocal() as check_db:
+                return prior_article(check_db, state)
+        prior = await asyncio.to_thread(check_article)
+        if prior:
+            return prior
         publisher = PublisherService(db)
         eval_data = state.get("evaluation", {})
         passed = eval_data.get("passed", False)
-        status = "PUBLISHED" if passed else "IN_REVIEW"
+        mode = state.get("mode", "publish")
+        status = "DRAFT" if mode == "draft" else "IN_REVIEW"
+        if passed and mode != "draft":
+            status = "READY" if mode == "buffer" else "PUBLISHED"
 
+        eval_data["sources"] = (state.get("research") or {}).get("sources", [])
         article = await publisher.publish_article(
             topic_data=state.get("topic", {}),
             article_data=state.get("article", {}),
@@ -193,7 +224,7 @@ async def publisher_node(state: VerdictState) -> Dict[str, Any]:
         cache_service.invalidate()
         return {
             "published_article_id": article.id,
-            "status": "SUCCESS" if passed else "SAVED_FOR_REVIEW",
+            "status": "SUCCESS" if status == "PUBLISHED" else status,
         }
     finally:
         db.close()

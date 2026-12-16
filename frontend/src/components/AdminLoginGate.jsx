@@ -10,6 +10,8 @@ function formatCountdown(totalSec) {
 }
 
 export default function AdminLoginGate({ onSuccess, onBackToSite }) {
+  const [mailbox, setMailbox] = useState('');
+  const [code, setCode] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -53,7 +55,12 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
     setErrorMsg('');
 
     try {
-      const data = await loginAdmin(cleanUser, cleanPass);
+      const data = await loginAdmin(cleanUser, cleanPass, code);
+      if (data.status === 'otp_required') {
+        setMailbox(data.masked_email);
+        setCode('');
+        return;
+      }
       setPassword('');
       onSuccess?.(data);
     } catch (err) {
@@ -113,7 +120,7 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
               autoComplete="off"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              disabled={isLocked}
+              disabled={isLocked || submitting || Boolean(mailbox)}
               placeholder="Enter admin username"
               className="w-full h-11 px-3.5 rounded-[8px] bg-[#FBF8F1] border border-[#14213D]/20 text-sm text-[#1B1B1B] placeholder-[#5B6475] focus:outline-none focus:border-[#C9A227]"
             />
@@ -127,10 +134,10 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
               <input
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isLocked}
+                disabled={isLocked || submitting || Boolean(mailbox)}
                 placeholder="Enter admin password"
                 className="w-full h-11 px-3.5 pr-10 rounded-[8px] bg-[#FBF8F1] border border-[#14213D]/20 text-sm text-[#1B1B1B] placeholder-[#5B6475] focus:outline-none focus:border-[#C9A227]"
               />
@@ -145,6 +152,22 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
             </div>
           </div>
 
+          {mailbox && (
+            <div>
+              <label className="block text-sm font-semibold">
+                Enter the six-digit code sent to {mailbox}
+                <input autoFocus required pattern="[0-9]{6}" inputMode="numeric"
+                  autoComplete="one-time-code" maxLength={6} disabled={submitting || isLocked}
+                  className="mt-2 w-full h-11 rounded-lg px-3 border tracking-widest" value={code}
+                  onChange={e => setCode(e.target.value.replace(/[^0-9]/g, ''))} />
+              </label>
+              <p className="mt-2 text-xs">The code expires in 10 minutes.</p>
+              <button type="button" disabled={submitting} className="text-xs underline mt-2"
+                onClick={() => { setMailbox(''); setCode(''); setErrorMsg(''); }}>
+                Back to sign in or request a new code
+              </button>
+            </div>
+          )}
           <button
             type="submit"
             disabled={submitting || isLocked}
@@ -163,7 +186,7 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
             ) : (
               <>
                 <Lock className="w-4 h-4 text-[#C9A227]" />
-                <span>Sign In to Verdicts Admin</span>
+                <span>{mailbox ? 'Verify and sign in' : 'Send sign-in code'}</span>
               </>
             )}
           </button>

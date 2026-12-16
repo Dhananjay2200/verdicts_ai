@@ -1,68 +1,44 @@
-import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import React, {useState, useEffect} from 'react';
+import {apiUrl} from '../../config';
 
-export default function CategoriesPage({ initialCategories = [] }) {
-  const [cats, setCats] = useState(() =>
-    (initialCategories.length ? initialCategories : ['Supreme Court', 'High Courts', 'Constitutional Law', 'Criminal Justice', 'New Laws', 'Know Your Rights']).map((name, i) => ({
-      name,
-      slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      isDefault: i === 0,
-      dailyShare: Math.max(10, Math.round(100 / Math.max(1, initialCategories.length || 6))),
-    }))
-  );
-  const [newName, setNewName] = useState('');
-
-  const addCat = (e) => {
-    e.preventDefault();
-    if (!newName.trim()) return;
-    setCats((prev) => [...prev, { name: newName.trim(), slug: newName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'), isDefault: false, dailyShare: 10 }]);
-    setNewName('');
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="pb-2 border-b-2 border-[#C9A227]">
-        <span className="vd-label-sc block">Taxonomy</span>
-        <h1 className="font-editorial text-2xl font-bold">Categories &amp; Tags</h1>
-      </div>
-
-      <form onSubmit={addCat} className="vd-card p-4 flex flex-wrap gap-2">
-        <input
-          type="text"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="New legal practice category…"
-          className="h-10 flex-1 min-w-[200px] rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] px-3 text-xs outline-none"
-        />
-        <button type="submit" className="h-10 rounded-[8px] bg-[#14213D] text-[#C9A227] px-4 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
-          <Plus className="w-3.5 h-3.5" /> Add Category
-        </button>
-      </form>
-
-      <div className="vd-card divide-y divide-[var(--divider)] text-xs">
-        {cats.map((c, idx) => (
-          <div key={c.slug + idx} className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-bold text-sm">{c.name}</p>
-              <p className="text-[var(--text-muted)] font-mono">/{c.slug} · Daily share: {c.dailyShare}%</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCats((prev) => prev.map((x, i) => ({ ...x, isDefault: i === idx })))}
-                className={`h-8 px-3 rounded-[8px] font-semibold cursor-pointer ${c.isDefault ? 'bg-[#14213D] text-[#C9A227]' : 'border border-[var(--divider)]'}`}
-              >
-                {c.isDefault ? 'Default' : 'Set Default'}
-              </button>
-              {!c.isDefault && (
-                <button type="button" onClick={() => setCats((prev) => prev.filter((_, i) => i !== idx))} className="p-1.5 rounded-[8px] text-[#7A1F2B] hover:bg-[#7A1F2B]/10 cursor-pointer">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+export default function CategoriesPage({token, articles}) {
+  const [rows,setRows] = useState([]);
+  const [name,setName] = useState('');
+  const [error,setError] = useState('');
+  const [busy,setBusy] = useState(true);
+  async function load(names) {
+    setBusy(true);
+    setError('');
+    const url = apiUrl('/api/v1/admin-ops/categories');
+    const headers = {Authorization: 'Bearer ' + token, 'Content-Type':'application/json'};
+    try {
+      if (names) {
+        const saved = await fetch(url, {method:'PUT',headers,body:JSON.stringify(names)});
+        if (!saved.ok) throw new Error('Check for duplicate or empty category names.');
+      }
+      const result = await fetch(url,{headers,cache:'no-store'});
+      if (!result.ok) throw new Error('Unable to load categories.');
+      setRows(await result.json());
+      setName('');
+    } catch(e) {setError(e.message);}
+    finally {setBusy(false);}
+  }
+  useEffect(() => {load();},[token]);
+  const names = rows.map(row=>row.name);
+  const tags = [...new Set(articles.flatMap(a=>String(a.tags || '').split(',')).map(t=>t.trim()).filter(Boolean))];
+  return <section className="vd-card p-5 space-y-4">
+    <h1 className="font-editorial text-2xl font-bold">Categories &amp; Tags</h1>
+    <p>Daily publishing targets in India time. Removing a category stops future rotation and preserves published articles.</p>
+    <form className="flex gap-3" onSubmit={e=>{e.preventDefault();load([...names,name]);}}>
+      <input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} className="p-2 bg-[var(--input-bg)] border rounded" placeholder="New legal category"/>
+      <button disabled={busy || !rows.length}>Add category</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {rows.map(row=><div className="flex flex-wrap justify-between gap-2 border-b border-[var(--divider)] py-2" key={row.name}>
+      <strong>{row.name}</strong><span>{row.today} / {row.target} today</span>
+      <button disabled={busy || rows.length===1} onClick={()=>load(names.filter(n=>n!==row.name))}>Remove from cycle</button>
+    </div>)}
+    <button disabled={busy} onClick={()=>load()}>Refresh</button>
+    <h2>Tags in loaded articles</h2><p>{tags.join(', ') || 'No tags yet'}</p>
+  </section>;
 }

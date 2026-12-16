@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     PORT: int = 8088
     SITE_URL: str = "https://verdicts.in"
     FRONTEND_URL: str = "https://verdicts.in"
-    ALLOWED_HOSTS: str = "verdicts.in,www.verdicts.in,127.0.0.1,localhost"
+    ALLOWED_HOSTS: str = "admin.verdicts.in,verdicts.in,www.verdicts.in,127.0.0.1,localhost"
     CORS_ORIGINS: str = "https://verdicts.in,https://www.verdicts.in,http://127.0.0.1:5175,http://localhost:5175"
 
     @field_validator("DEBUG", mode="before")
@@ -44,6 +44,19 @@ class Settings(BaseSettings):
     LLM_TIMEOUT: int = 60
 
     # Research & Search API Configuration
+    CLOUDFLARE_ACCOUNT_ID: str = ""
+    CLOUDFLARE_API_TOKEN: str = ""
+    CLOUDFLARE_IMAGE_MODEL: str = Field(default="@cf/black-forest-labs/flux-1-schnell", pattern=r"^@[\w-]+/[\w.-]+/[\w.-]+$")
+    AWS_L4_IMAGE_ENDPOINT: str = ""
+    GROQ_API_KEY: str = ""
+    NVIDIA_FALLBACK_MODEL: str = ""
+    GA4_MEASUREMENT_ID: str = ""
+    GA4_PROPERTY_ID: str = ""
+    GOOGLE_APPLICATION_CREDENTIALS: str = ""
+    LECTO_API_KEY: str = ""
+    LECTO_CHARACTER_LIMIT: int = 450000
+    GOOGLE_TRANSLATE_API_KEY: str = ""
+    GOOGLE_TRANSLATE_MONTHLY_CHARS: int = 450000
     TAVILY_API_KEY: str = ""
     TAVILY_SEARCH_DEPTH: str = "advanced"
 
@@ -84,6 +97,8 @@ class Settings(BaseSettings):
 
     # Admin Portal Authentication & HTTPS Cookie Settings (Compulsory from .env)
     ADMIN_USERNAME: str = ""
+    TEAM_PASSWORD: str = ""
+    ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
     JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     JWT_ALGORITHM: str = "HS256"
@@ -125,7 +140,7 @@ class Settings(BaseSettings):
         if "*" in origins:
             return ["*"]
 
-        for base in ("https://verdicts.in", "https://www.verdicts.in", self.SITE_URL, self.FRONTEND_URL):
+        for base in ("https://admin.verdicts.in", "https://verdicts.in", "https://www.verdicts.in", self.SITE_URL, self.FRONTEND_URL):
             clean = (base or "").strip().rstrip("/")
             if clean and clean not in origins:
                 origins.append(clean)

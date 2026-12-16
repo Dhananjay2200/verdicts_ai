@@ -1,3 +1,5 @@
+import { publicSiteConfig, useGoogleAnalytics } from './services/googleAnalytics';
+import { prepareTranslation, useTranslations } from './useTranslations';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
@@ -21,7 +23,7 @@ import {
 const AdminPortal = lazy(() => import('./views/AdminPortal'));
 import AdminLoginGate from './components/AdminLoginGate';
 import ReaderLoginModal from './components/ReaderLoginModal';
-import { SAMPLE_VERDICTS, mapToRailCategory } from './data/sampleVerdicts';
+import { mapToRailCategory } from './data/sampleVerdicts';
 import {
   API_BASE_URL,
   computeArticlesSignature,
@@ -64,7 +66,7 @@ function parseRoute() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const hash = window.location.hash.toLowerCase();
 
-  if (path === '/admin' || path.endsWith('/admin') || hash === '#admin') {
+  if (window.location.hostname === 'admin.verdicts.in') {
     return { view: 'admin', slug: null };
   }
 
@@ -457,6 +459,7 @@ export default function App() {
   };
 
   const handleResetFilters = () => {
+    setDeskFilter('');
     setRailCategory('All');
     setSearchQuery('');
     setDebouncedSearch('');
@@ -465,10 +468,12 @@ export default function App() {
     setRulingsPage(1);
   };
 
-  // Combine live backend articles with sample verdicts fallback if DB/backend is empty
+  // Keep public filters limited to published records.
   // (Must be declared unconditionally before any early route return to preserve hook order)
-  const sourceArticles = useMemo(() => {
-    const list = articles.length > 0 ? articles : SAMPLE_VERDICTS;
+  const [deskFilter,setDeskFilter] = useState('');
+  const [legalCategories,setLegalCategories] = useState([]);
+  const filteredArticles = useMemo(() => {
+    const list = articles;
     return list.filter((art) => {
       const rCat = art.railCategory || mapToRailCategory(art.category);
       const matchesRail =
@@ -500,15 +505,38 @@ export default function App() {
           }
         }
       }
+      if (route.view === 'home' && deskFilter) {
+        const text = [art.court,art.title,art.category,art.tags].join(' ');
+        const match = deskFilter.startsWith('category:') ? art.category === deskFilter.slice(9)
+          : deskFilter === 'Supreme Court' ? /supreme court/i.test(text)
+          : deskFilter === 'High Courts' ? /high court/i.test(text)
+          : deskFilter === 'New laws & amendments' ? /amendment|new law|legislation|bill |act of/i.test(text)
+          : deskFilter === 'Explainers' ? /explain|guide|understanding/i.test(text)
+          : deskFilter === 'Landmark judgments' ? art.is_landmark && art.article_type === 'VERDICT_BRIEF'
+          : /rights|liberties/i.test(text);
+        if (!match) return false;
+      }
       return matchesRail && matchesJur && matchesQ && matchesDate;
     });
-  }, [articles, railCategory, selectedJurisdiction, debouncedSearch, selectedDate]);
+  }, [articles, railCategory, selectedJurisdiction, debouncedSearch, selectedDate, deskFilter, route.view]);
 
+  const setConsent = useGoogleAnalytics(route);
+  const [enabled, setEnabled] = useState(['en']);
+  const [preferred, setPreferred] = useState(() => localStorage.getItem('vd_language') || 'en');
+  useEffect(() => {
+    publicSiteConfig().then(config => {
+      if (Array.isArray(config?.legalCategories)) setLegalCategories(config.legalCategories);
+      if (Array.isArray(config?.enabledLanguages)) setEnabled([...new Set(['en', ...config.enabledLanguages.filter(code => /^(hi|gu|mr|bn|ta|te|kn|ml|pa|ur|es|fr|de|ar)$/.test(code))])]);
+    });
+  }, []);
+  const language = route.view !== 'admin' && enabled.includes(preferred) ? preferred : 'en';
+  const cards = useTranslations(language, {view: 'home'},
+    ['home','rulings'].includes(route.view) ? filteredArticles.filter(a => Number.isInteger(a.id)).slice(0,100) : [], null);
+  const sourceArticles = filteredArticles.map(cards.localize);
   // /admin route (persists session for 15 days across reloads until Logout or expiry)
   if (route.view === 'admin') {
     const exitAdminToHome = () => {
-      setAdminPreviewArticle(null);
-      navigateTo('/', { view: 'home', slug: null });
+      window.location.assign('https://verdicts.in/');
     };
 
     if (!adminSession) {
@@ -553,7 +581,7 @@ export default function App() {
     );
   }
 
-  const isFilteredView =
+  const isFilteredView = Boolean(deskFilter) ||
     railCategory !== 'All' ||
     Boolean(debouncedSearch) ||
     selectedJurisdiction !== 'All Jurisdictions';
@@ -588,16 +616,39 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const leadArticle = sourceArticles[0] || SAMPLE_VERDICTS[0];
+  const leadArticle = sourceArticles[0] || null;
   const featuredArticle =
     sourceArticles.find((a) => a.is_landmark && a.slug !== leadArticle?.slug) ||
     sourceArticles.find((a) => a.is_landmark) ||
     [...sourceArticles].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0))[0] ||
     sourceArticles[0] ||
-    SAMPLE_VERDICTS[0];
+    null;
 
   return (
     <div className="relative min-h-screen text-[var(--text-primary)] flex flex-col overflow-x-hidden">
+      <div className="bg-[#14213D] text-white px-4 py-2 text-xs flex gap-3 items-center justify-center flex-wrap">
+        <span>General legal information, not legal advice. Consult a lawyer for your specific situation.</span>
+        {enabled.length > 1 && <select className="rounded border border-[#C9A227] bg-[#14213D] p-1" aria-label="Language"
+          value={language} onChange={e => {
+            const code = e.target.value;
+            prepareTranslation(code);
+            setPreferred(code);
+            localStorage.setItem('vd_language', code);
+          }}>
+          {enabled.map(code => <option key={code} value={code}>{new Intl.DisplayNames([code], {type:'language'}).of(code)}</option>)}
+        </select>}
+      </div>
+      {route.view === 'home' && <nav aria-label="Legal desk" className="mx-auto flex max-w-full items-center gap-4 overflow-x-auto px-4 py-3 text-xs font-semibold whitespace-nowrap">
+        <select aria-label="Legal category" className="bg-[var(--vd-surface)] rounded border border-[var(--divider)] p-2"
+          value={deskFilter.startsWith('category:') ? deskFilter : ''} onChange={e=>setDeskFilter(e.target.value)}>
+          <option value="">All categories</option>
+          {legalCategories.map(name=><option key={name} value={'category:'+name}>{name}</option>)}
+        </select>
+        {['Supreme Court','High Courts','New laws & amendments','Explainers','Landmark judgments','Know your rights'].map(label =>
+          <button key={label} aria-pressed={deskFilter===label} className="py-2 aria-pressed:underline underline-offset-4"
+            onClick={()=>setDeskFilter(label===deskFilter?'':label)}>{label}</button>)}
+        {deskFilter && <button onClick={()=>setDeskFilter('')}>Clear</button>}
+      </nav>}
       {/* Floating Shrinking Navbar */}
       <Navbar
         theme={theme}
@@ -667,7 +718,7 @@ export default function App() {
           <Suspense fallback={<BroadsheetSkeleton />}>
             <ArticleDetail
               slug={route.slug}
-              initialArticle={activeArticle}
+              language={language} initialArticle={activeArticle}
               onBack={handleGoHome}
               isBookmarked={isBookmarked(route.slug)}
               onToggleBookmark={toggleBookmark}
@@ -779,12 +830,12 @@ export default function App() {
           </div>
         ) : (
           <div className="space-y-8">
-            <Hero
+            {leadArticle && <Hero
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               leadArticle={leadArticle}
               onInspectLead={handleOpenArticle}
-            />
+            />}
 
             <CategoryRail
               activeCategory={railCategory}
@@ -860,7 +911,8 @@ export default function App() {
                   onQuickSearch={(q) => {
                     setSearchQuery(q);
                     setDebouncedSearch(q);
-                    setRailCategory('All');
+                    setDeskFilter('');
+    setRailCategory('All');
                     handleOpenRulingsArchive();
                   }}
                 />
@@ -909,10 +961,12 @@ export default function App() {
       <CookieConsentBanner
         open={cookieBannerOpen}
         onAcceptAll={() => {
+          setConsent(true);
           try { localStorage.setItem('vd_cookie_consent', 'all'); } catch {}
           setCookieBannerOpen(false);
         }}
         onNecessaryOnly={() => {
+          setConsent(false);
           try { localStorage.setItem('vd_cookie_consent', 'necessary'); } catch {}
           setCookieBannerOpen(false);
         }}

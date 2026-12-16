@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Activity, CheckCircle2, Clock, Eye, FileText, Key, Layers } from 'lucide-react';
-import { adminMockService } from '../api/adminMockService';
+import { apiUrl } from '../../config';
 
 const DONUT_COLORS = ['#14213D', '#C9A227', '#7A1F2B', '#5B6475', '#2A4365'];
 
@@ -57,24 +57,31 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
 });
 
 export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, trafficData = null, automationStatus = null, token = '' }) {
-  const extra = useMemo(() => adminMockService.getDashboardExtra(articles), [articles]);
+  const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [], serverHealth: {} });
   const [envProviders, setEnvProviders] = useState([]);
-
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    let active = true;
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    fetch('/api/v1/admin-ops/settings', { credentials: 'include', headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && Array.isArray(d?.integrations_status)) {
-          setEnvProviders(d.integrations_status);
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [token]);
-
-  const healthyCount = envProviders.filter((p) => p.configured).length;
+    const abort = new AbortController();
+    async function load(path) {
+      const res = await fetch(apiUrl('/api/v1/admin-ops/' + path), {
+        signal: abort.signal, cache: 'no-store', headers: { Authorization: 'Bearer ' + token }
+      });
+      if (!res.ok) throw new Error();
+      return res.json();
+    }
+    setEnvProviders([]);
+    load('provider-health').then(data => setEnvProviders(data.providers)).catch(() => {
+      if (!abort.signal.aborted) setEnvProviders([{ name: 'Provider check', status: 'Unavailable' }]);
+    });
+    const poll = () => load('server-usage').catch(() => ({})).then(serverHealth => {
+      if (!abort.signal.aborted) setExtra(old => ({ ...old, serverHealth }));
+    });
+    poll();
+    const timer = setInterval(poll, 15000);
+    load('desk-report').then(data => setExtra(old => ({ ...old, ...data }))).catch(() => {});
+    return () => { abort.abort(); clearInterval(timer); };
+  }, [token, refresh]);
+  const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
 
   const publishedToday = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -87,16 +94,16 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
 
   const readyBuffer = articles.filter((a) => a.status === 'READY').length;
   const totalPublished = articles.filter((a) => a.status === 'PUBLISHED').length;
-  const passRate = articles.length ? Math.round(((totalPublished + readyBuffer) / articles.length) * 100) : 88;
+  const passRate = extra.passRate ?? '-';
   const visitorsToday = trafficData?.today_visits ?? trafficData?.summary?.total_visits ?? trafficData?.total_visits ?? 0;
   const totalVisitors = trafficData?.total_visits_all_time ?? trafficData?.total_visits ?? visitorsToday;
-  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 160;
+  const avgReadSec = trafficData?.summary?.avg_duration_seconds ?? 0;
 
   const totalWritten = Math.max(articles.length, Number(totalArticlesCount || 0));
 
   const kpis = [
     { label: 'Total articles written', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#C9A227]' },
-    { label: 'Published today', value: `${publishedToday} / 200`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
+    { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? 200}`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
     { label: 'Ready buffer', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
     { label: 'Pass rate (24h)', value: `${passRate}%`, icon: Activity, tone: 'text-emerald-600' },
     { label: 'Next publish', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#C9A227]' },
@@ -113,13 +120,9 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
       : Array.isArray(trafficData?.sources)
         ? trafficData.sources
         : [];
-    if (src.length > 0) return src.slice(0, 5).map((s) => ({ name: s.source_name || 'Direct', value: s.count || 1 }));
-    return [
-      { name: 'Google Search', value: 45 },
-      { name: 'Direct', value: 25 },
-      { name: 'AI Referrals', value: 18 },
-      { name: 'Social', value: 12 },
-    ];
+    if (src.length > 0) return src.slice(0, 5).map((s) => ({ name: s.source_name || 'Direct', value: s.count ?? 0 }));
+    return [];
+
   }, [trafficData]);
 
   return (
@@ -207,13 +210,13 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         </div>
 
         <div className="vd-card p-5 space-y-3">
-          <h2 className="font-editorial text-base font-bold">API Key Health</h2>
+          <h2 className="font-editorial text-base font-bold">API Key Health <button className="text-xs underline" onClick={() => setRefresh(n => n + 1)}>Refresh</button></h2>
           <div className="space-y-2 text-xs">
             {(envProviders.length ? envProviders : [{ name: 'Loading .env integrations...', configured: false }]).map((k) => (
               <div key={k.name} className="flex items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
                 <p className="font-semibold">{k.name}</p>
-                <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${k.configured ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
-                  {k.configured ? 'healthy' : 'not set'}
+                <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${k.status === 'Healthy' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+                  {k.status || 'Checking'}
                 </span>
               </div>
             ))}
@@ -223,10 +226,10 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
         <div className="vd-card p-5 space-y-3">
           <h2 className="font-editorial text-base font-bold">Server Health</h2>
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">CPU</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.cpuPct}%</p></div>
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">RAM</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.ramPct}%</p></div>
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">Disk</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.diskPct}%</p></div>
-            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">DB Pool</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.dbConnections}</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">CPU</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.cpuPct ?? '-'}%</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">RAM</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.ramPct ?? '-'}%</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">Disk</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.diskPct ?? '-'}%</p></div>
+            <div className="p-3 rounded-[8px] border border-[var(--divider)]"><p className="text-[var(--text-muted)]">DB Pool</p><p className="text-lg font-bold tabular-nums">{extra.serverHealth.dbConnections ?? '-'}</p></div>
           </div>
         </div>
       </div>

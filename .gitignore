@@ -58,3 +58,10 @@ pgdata/
 # OS
 .DS_Store
 Thumbs.db
+
+/static/generated_images/
+
+# Private Google credentials
+ga4-oauth*.json
+client_secret*.json
+*service-account*.json

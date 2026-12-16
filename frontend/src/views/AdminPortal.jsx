@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import AdminShell from '../admin/AdminShell';
+import GoogleAnalyticsReport from '../admin/pages/GoogleAnalyticsReport';
 import DashboardPage from '../admin/pages/DashboardPage';
 import BrandLoader from '../components/BrandLoader';
 const ArticlesPage = lazy(() => import('../admin/pages/ArticlesPage'));
@@ -301,23 +302,23 @@ export default function AdminPortal({
     }
   };
 
-  const handleGenerate = async ({ brief, category, mode, onProgress }) => {
+  const handleGenerate = async ({ brief, category, mode, articleType, onProgress }) => {
     setGenerating(true);
     try {
       onProgress?.(0, 'Dispatching brief to legal research pipeline...');
-      await adminFetch('/api/v1/workflow/run', {
-        method: 'POST',
-        token,
-        body: {
-          name: brief || undefined,
-          category: category || undefined,
-          article_type: mode === 'news' ? 'LEGAL_NEWS' : 'VERDICT_BRIEF',
-        },
+      const job = await adminFetch('/api/v1/workflow/jobs', {
+        method:'POST', token, body:{name:brief,category,mode,article_type:articleType}
       });
-      onProgress?.(2, 'Ruling drafted & scored. Refreshing catalog...');
-      await loadAll({ silent: true });
-      notifyCatalogUpdated('generate');
-      showToast('New ruling generated and queued.');
+      for (let i=0; i<300; i++) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        const result = await adminFetch('/api/v1/workflow/jobs/' + job.id,{token});
+        if (result.status === 'RUNNING') continue;
+        if (!result.article_id) throw new Error(result.status || 'Generation failed');
+        await loadAll({silent:true});
+        notifyCatalogUpdated('generate');
+        return result.status === 'SUCCESS' ? 'Published' : result.status;
+      }
+      throw new Error('Job still pending. Check Articles before retrying.');
     } catch (err) {
       if (err?.status === 401) onAuthExpired?.();
       else showToast(err.message || 'Generation failed', 'error');
@@ -451,7 +452,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'generate' && (
-            <GeneratePage
+            <GeneratePage token={token}
               categories={Array.from(
                 new Set(
                   topics
@@ -467,7 +468,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'categories' && (
-            <CategoriesPage articles={articles} onShowToast={showToast} />
+            <CategoriesPage token={token} articles={articles} onShowToast={showToast} />
           )}
 
           {activeNav === 'media' && (
@@ -475,7 +476,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'pipeline' && (
-            <PipelinePage
+            <PipelinePage token={token}
               stats={stats}
               topics={topics}
               articles={articles}
@@ -488,6 +489,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'analytics' && (
+            <><GoogleAnalyticsReport token={token} days={trafficDays} fromDate={trafficStartDate} toDate={trafficEndDate} />
             <AnalyticsPage
               trafficData={trafficData}
               trafficLoading={trafficLoading}
@@ -507,7 +509,7 @@ export default function AdminPortal({
               }}
               articles={articles}
               onRefresh={() => loadTraffic(trafficDays, trafficStartDate, trafficEndDate)}
-            />
+            /></>
           )}
 
           {activeNav === 'sources' && (

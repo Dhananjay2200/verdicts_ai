@@ -257,12 +257,12 @@ class DiscoveryService:
                 "canonical_name": generate_canonical_key(chosen["name"]),
                 "category": chosen["category"],
                 "jurisdiction": chosen["jurisdiction"],
-                "court_name": chosen.get("court_name", "Supreme Judicial Authority"),
-                "case_citation": chosen.get("case_citation", "Legal Precedent Record"),
-                "bench": chosen.get("bench", "Presiding Bench"),
-                "vote_split": chosen.get("vote_split", "Decisive Judgment"),
+                "court_name": chosen.get("court_name", ""),
+                "case_citation": chosen.get("case_citation", ""),
+                "bench": chosen.get("bench", ""),
+                "vote_split": chosen.get("vote_split", ""),
                 "key_holding": chosen.get("key_holding", ""),
-                "decision_date": chosen.get("decision_date") or "November 2026",
+                "decision_date": chosen.get("decision_date") or "",
                 "article_type": article_type,
             }
         
@@ -291,38 +291,16 @@ class DiscoveryService:
                         "canonical_name": canonical,
                         "category": cat,
                         "jurisdiction": jur,
-                        "court_name": news_item.get("source") or f"Judicial Authority ({jur})",
-                        "case_citation": news_item.get("source") or ("Case Law Dispatch" if article_type == "VERDICT_BRIEF" else "Live Legal Dispatch"),
-                        "decision_date": news_item.get("published_date") or datetime.utcnow().strftime("%B %d, %Y"),
-                        "bench": "Presiding Court / Regulatory Panel",
-                        "vote_split": "Landmark Ruling" if article_type == "VERDICT_BRIEF" else "Breaking Ruling",
-                        "key_holding": (news_item.get("snippet") or f"Latest judicial development in {cat} ({jur}).")[:500],
+                        "court_name": "",
+                        "case_citation": "",
+                        "decision_date": "",
+                        "bench": "",
+                        "vote_split": "",
+                        "key_holding": (news_item.get("snippet") or "")[:500],
                         "source_url": news_item.get("url"),
                         "article_type": article_type,
                     }
         except Exception as e:
             logger.warning(f"Live news discovery fallback failed: {e}")
 
-        now_date = datetime.utcnow().strftime("%B %d, %Y")
-        base_name = (
-            f"In re Global Precedents on {cat} ({jur})"
-            if article_type == "VERDICT_BRIEF"
-            else f"Worldwide Judicial Developments in {cat} ({jur})"
-        )
-        name = base_name
-        if self.db.query(VerdictTopic).filter(VerdictTopic.canonical_name == generate_canonical_key(name)).first():
-            name = f"{base_name} — {now_date} Docket"
-        
-        return {
-            "name": name,
-            "canonical_name": generate_canonical_key(name),
-            "category": cat,
-            "jurisdiction": jur,
-            "court_name": f"Supreme Court of {jur}" if " " not in jur else f"Apex Judicial Court ({jur})",
-            "case_citation": f"{datetime.utcnow().year} Jud. Rep. 101",
-            "decision_date": now_date,
-            "bench": "Judicial Council of Jurisprudence",
-            "vote_split": "Majority Consensus",
-            "key_holding": f"Foundational standard established governing {cat} within {jur}.",
-            "article_type": article_type,
-        }
+        raise RuntimeError("No new sourced legal topic available for this category.")

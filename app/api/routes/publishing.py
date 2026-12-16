@@ -35,6 +35,9 @@ def _cache_headers(etag: str, is_gzip: bool = False) -> dict:
     return headers
 
 
+from datetime import datetime
+
+
 @router.post("/update-status")
 def update_article_status(
     req: UpdateStatusRequest,
@@ -44,6 +47,8 @@ def update_article_status(
     article = db.query(VerdictArticle).filter(VerdictArticle.id == req.article_id).first()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found.")
+    if req.status == "PUBLISHED" and article.status != "PUBLISHED":
+        article.published_at = datetime.utcnow()
     article.status = req.status
     db.commit()
     cache_service.invalidate()
@@ -59,6 +64,8 @@ def toggle_article_status(
     article = db.query(VerdictArticle).filter(VerdictArticle.id == article_id).first()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found.")
+    if article.status != "PUBLISHED":
+        article.published_at = datetime.utcnow()
     article.status = "IN_REVIEW" if article.status == "PUBLISHED" else "PUBLISHED"
     db.commit()
     cache_service.invalidate()
@@ -87,7 +94,7 @@ def batch_publish_in_review(
     _admin: dict = Depends(require_admin),
 ):
     updated = db.query(VerdictArticle).filter(VerdictArticle.status == "IN_REVIEW").update(
-        {"status": "PUBLISHED"}
+        {"status": "PUBLISHED", "published_at": datetime.utcnow()}
     )
     db.commit()
     cache_service.invalidate()
