@@ -899,9 +899,41 @@ def category_tracker(_admin=Depends(require_admin), summary: bool = False):
                  "nextSubtopic":groups[name][(turn + int(i < index)) % len(groups[name])] if groups.get(name) else None,
                  "target":target//len(names)+int(i<target%len(names))} for i,name in enumerate(names)]
         if summary:
-            return {"rows": rows, "publishedToday": sum(counts.values()), "dailyTarget": target}
+            from app.services.india_news import coverage
+            return {"india": coverage(db, state, start, now), "rows": rows, "publishedToday": sum(counts.values()), "dailyTarget": target}
         return rows
 
+
+
+class IndiaToggle(BaseModel):
+    group: str
+    name: str
+    enabled: bool
+
+
+@router.put("/categories/india")
+def set_india_location(payload: IndiaToggle, _admin=Depends(require_admin)):
+    from app.services.india_news import GROUPS, rotation
+    from app.services.scheduler_service import AUTOMATION_STATE_KEY, _default_state
+    from app.database.models import SystemSetting
+    if payload.name not in GROUPS.get(payload.group, []):
+        raise HTTPException(422, "Unknown Indian location.")
+    with SessionLocal() as db:
+        row = db.query(SystemSetting).filter_by(key=AUTOMATION_STATE_KEY).with_for_update().first()
+        if not row:
+            row = SystemSetting(key=AUTOMATION_STATE_KEY, value=json.dumps(_default_state(), default=str))
+            db.add(row)
+        state = json.loads(row.value)
+        desk, _, _ = rotation(state, payload.group)
+        disabled = set(desk.get("disabled", []))
+        if payload.enabled:
+            disabled.discard(payload.name)
+        else:
+            disabled.add(payload.name)
+        desk["disabled"] = sorted(disabled)
+        row.value = json.dumps(state)
+        db.commit()
+    return {"enabled": payload.enabled}
 
 
 class CategoryTopics(BaseModel):

@@ -2,6 +2,49 @@ import React, {useState} from 'react';
 import {Layers, Target, Clock, Repeat, RefreshCw, Plus, Pencil, Trash2, Tags} from 'lucide-react';
 import {apiUrl} from '../../config';
 
+function IndiaDesk({group, data, token, refreshTracker}) {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const courts = group === 'courts';
+  const label = name => courts ? name + ' High Court' : name;
+  const total = key => data.rows.reduce((sum, row) => sum + row[key], 0);
+  async function toggle(row) {
+    setBusy(row.name);
+    setError('');
+    try {
+      const response = await fetch(apiUrl('/api/v1/admin-ops/categories/india'), {
+        method:'PUT', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({group, name:row.name, enabled:!row.enabled}),
+      });
+      if (!response.ok) throw new Error(response.status === 403 ? 'Only owners can change coverage.' : 'Unable to save coverage.');
+      await refreshTracker();
+    } catch (err) {setError(err.message);}
+    finally {setBusy('');}
+  }
+  return <details className="vd-card p-5">
+    <summary className="cursor-pointer font-semibold">
+      {courts ? 'Indian High Courts' : 'Indian State Laws'}
+      <span className="ml-3 text-xs text-[var(--desk-accent)]">{data.enabled} / {data.rows.length} enabled</span>
+    </summary>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-4">
+      {[['Published today',total('today')],['All time',total('total')],['Completed search cycles',data.cycles],['Next search',data.next ? label(data.next) : 'Paused']].map(([key,value]) =>
+        <div key={key} className="rounded-xl border border-[var(--divider)] p-3"><div className="text-xs opacity-75">{key}</div><strong>{value}</strong></div>)}
+    </div>
+    <p className="text-xs mb-3 opacity-80">Current cycle: {data.progress} / {data.enabled} searched. A search may yield no published article. Changes apply to future searches.</p>
+    {error && <p role="alert" className="text-red-400">{error}</p>}
+    <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+      <thead><tr>{[courts ? 'High Court' : 'State or union territory','Today','All time','Rotation'].map(h=><th key={h} className="p-2 text-xs opacity-80">{h}</th>)}</tr></thead>
+      <tbody>{data.rows.map(row=><tr key={row.name} className="border-t border-[var(--divider)]">
+        <td className="p-2">{label(row.name)} {row.name===data.next && <span className="text-xs text-[var(--desk-accent)]">Next</span>}</td>
+        <td className="p-2">{row.today}</td><td className="p-2">{row.total}</td>
+        <td className="p-2"><button type="button" role="switch" aria-checked={row.enabled} aria-label={label(row.name)} disabled={!!busy}
+          onClick={()=>toggle(row)} className={'rounded-full px-3 py-1 text-xs font-semibold '+(row.enabled ? 'bg-emerald-500/15 text-emerald-500':'bg-slate-500/15')}>
+          {busy===row.name ? 'Saving...' : row.enabled ? 'Enabled' : 'Paused'}</button></td>
+      </tr>)}</tbody>
+    </table></div>
+  </details>;
+}
+
 export default function CategoriesPage({tracker, refreshTracker, token, articles = []}) {
   const [editor,setEditor] = useState(false);
   const [editing,setEditing] = useState('');
@@ -148,6 +191,8 @@ export default function CategoriesPage({tracker, refreshTracker, token, articles
       </table>
       {!rows.length && <p className="p-5 text-sm">{busy ? 'Loading categories...' : 'No categories available.'}</p>}
     </div>
+    {tracker?.india && ['courts','laws'].map(group =>
+      <IndiaDesk key={group} group={group} data={tracker.india[group]} token={token} refreshTracker={refreshTracker}/>)}
     <div className="vd-card p-5 space-y-4">
       <h2 className="flex gap-2 items-center"><Tags size={17} className="text-[var(--desk-accent)]"/>Tags in loaded articles</h2>
       <div className="flex flex-wrap gap-2">{tags.length ? tags.map(tag=>

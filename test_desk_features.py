@@ -179,6 +179,28 @@ class DeskTests(unittest.TestCase):
         self.assertTrue(self.client.post("/publishing/articles/1/pin").json()["pinned"])
         self.assertFalse(self.client.post("/publishing/articles/1/pin").json()["pinned"])
 
+    def test_india_tracker(self):
+        self.admin()
+        with self.sessions() as db:
+            db.get(VerdictArticle, 1).court = "Allahabad High Court"
+            db.get(VerdictArticle, 2).region = "Goa"
+            db.commit()
+        url = "/admin-ops/categories"
+        def tracker():
+            return self.client.get(url + "?summary=true").json()["india"]
+        first = tracker()
+        self.assertEqual(first["courts"]["next"], "Allahabad")
+        self.assertEqual(sum(r["total"] for r in first["laws"]["rows"]), 0)
+        payload = {"group":"courts", "name":"Allahabad", "enabled":False}
+        self.assertEqual(self.client.put(url + "/india", json=payload).status_code, 200)
+        updated = tracker()["courts"]
+        self.assertEqual(updated["next"], "Andhra Pradesh")
+        self.assertEqual(updated["enabled"], 24)
+        self.assertEqual(updated["rows"][0]["total"], 1)
+        self.assertFalse(updated["rows"][0]["enabled"])
+        payload["name"] = "Unknown"
+        self.assertEqual(self.client.put(url + "/india", json=payload).status_code, 422)
+
     def test_categories(self):
         self.admin()
         self.assertEqual(self.client.put("/admin-ops/categories", json=["A","a"]).status_code,422)
