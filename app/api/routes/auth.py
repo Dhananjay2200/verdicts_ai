@@ -534,10 +534,11 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
     owner = bool(username) and username == settings.ADMIN_USERNAME
     member = None if owner else team_member(db, username)
     is_owner_role = owner or bool(member and member.get("role") == "Owner")
-    password = settings.ADMIN_PASSWORD if is_owner_role else settings.TEAM_PASSWORD
-    if member and not is_owner_role and team_password_status() != "configured":
+    team_pw_ok = team_password_status() in ("configured", "same_as_owner")
+    password = (settings.TEAM_PASSWORD if (member and team_pw_ok) else settings.ADMIN_PASSWORD) if is_owner_role else settings.TEAM_PASSWORD
+    if member and not is_owner_role and not team_pw_ok:
         logging.getLogger(__name__).warning("Team login unavailable. Check TEAM_PASSWORD configuration.")
-    valid = bool(password and (is_owner_role or (member and team_password_status() == "configured"))
+    valid = bool(password and (is_owner_role or (member and team_pw_ok))
                  and hmac.compare_digest(req.password.encode(), password.encode()))
     if valid:
         email = (settings.ADMIN_EMAIL if owner else member["email"]).strip().lower()
