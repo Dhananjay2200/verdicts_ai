@@ -81,8 +81,18 @@ export default React.memo(function DashboardPage({ publishedToday, dailyTarget, 
     };
     ga();
     const gaTimer = setInterval(ga, 120000);
-    load('desk-report').then(data => setExtra(old => ({ ...old, ...data }))).catch(() => {});
-    return () => { abort.abort(); clearInterval(gaTimer); };
+    const activity = async () => {
+      if (document.hidden) return;
+      try {
+        const data = await load('desk-report');
+        if (!abort.signal.aborted) setExtra(old => ({ ...old, ...data, activityError: false }));
+      } catch {
+        if (!abort.signal.aborted) setExtra(old => ({ ...old, activityError: true }));
+      }
+    };
+    activity();
+    const timer = setInterval(activity, 30000);
+    return () => { abort.abort(); clearInterval(gaTimer); clearInterval(timer); };
   }, [token]);
 
   useEffect(() => {
@@ -188,6 +198,7 @@ export default React.memo(function DashboardPage({ publishedToday, dailyTarget, 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 vd-card p-5">
           <h2 className="font-editorial text-base font-bold mb-3">Publishing activity</h2>
+          {extra.activityError && <p role="alert" className="text-sm">Activity refresh failed. Retrying automatically.</p>}
           <div className="desk-legend">
             <span>Published</span><span>Failed</span><span>Hourly target</span><small>Last 24 hours · IST</small>
           </div>

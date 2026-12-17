@@ -15,7 +15,6 @@ import {
   buildApiUrl,
   fetchArticles,
   fetchPublishingStats,
-  fetchTopics,
   getAdminComments,
   setCommentVisibility,
   deleteAdminComment,
@@ -57,10 +56,10 @@ export default function AdminPortal({
     catch { return 'dark'; }
   });
 
+  const [connectionError, setConnectionError] = useState('');
   const [articles, setArticles] = useState([]);
   const [totalArticlesCount, setTotalArticlesCount] = useState(0);
   const [stats, setStats] = useState(null);
-  const [topics, setTopics] = useState([]);
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [automationStatus, setAutomationStatus] = useState(null);
@@ -92,23 +91,17 @@ export default function AdminPortal({
     });
   }, []);
 
+  const catalogLoaded = useRef(false);
+  const pageRevision = useRef(0);
   const fetchInitialArticlesFast = useCallback(async () => {
-    const [firstRes, heldRes] = await Promise.allSettled([
-      fetchArticles({ status: 'ALL', limit: 120, offset: 0, bypassCache: true }),
-      fetchArticles({ status: 'IN_REVIEW', limit: 200, offset: 0, bypassCache: true }),
-    ]);
-    const firstBatch = firstRes.status === 'fulfilled' ? firstRes.value?.articles || [] : [];
-    const total = firstRes.status === 'fulfilled' ? Number(firstRes.value?.total || firstBatch.length) : firstBatch.length;
-    const heldBatch = heldRes.status === 'fulfilled' ? heldRes.value?.articles || [] : [];
-    const byId = new Map(firstBatch.map((a) => [a.id, a]));
-    for (const item of heldBatch) {
-      if (item?.id != null) byId.set(item.id, item);
-    }
-    return { items: Array.from(byId.values()), total, firstCount: firstBatch.length };
+    const result = await fetchArticles({ status: 'ALL', limit: 120, offset: 0, bypassCache: true });
+    if (!Array.isArray(result.articles)) throw new Error('Invalid article list');
+    return { items: result.articles, total: Number(result.total ?? result.articles.length) };
   }, []);
 
   const fetchRemainingArticlesBackground = useCallback(async (startOffset, total) => {
     if (startOffset >= total) return;
+    const revision = ++pageRevision.current;
     const chunkSize = 500;
     let offset = startOffset;
     const extra = [];
@@ -120,7 +113,7 @@ export default function AdminPortal({
       if (batch.length < chunkSize) break;
       offset += chunkSize;
     }
-    if (extra.length) {
+    if (revision === pageRevision.current && extra.length) {
       setArticles((prev) => {
         const byId = new Map(prev.map((a) => [a.id, a]));
         for (const item of extra) {
@@ -147,7 +140,8 @@ export default function AdminPortal({
         setTracker(data);
       }
       setTrackerError('');
-    } catch {
+    } catch (error) {
+      if (error.status === 401) return onAuthExpiredRef.current?.();
       if (request === trackerRequest.current) setTrackerError('Publishing counts unavailable. Refresh to retry.');
     }
   }, [token]);
@@ -157,29 +151,40 @@ export default function AdminPortal({
       if (!silent) setLoading(true);
       else setIsRefreshing(true);
       try {
-        const [fastArts, statsRes, topicsRes, autoRes] = await Promise.allSettled([
+        const [fastArts, statsRes, autoRes] = await Promise.allSettled([
           fetchInitialArticlesFast(),
           fetchPublishingStats({ bypassCache: true }),
-          fetchTopics({ limit: 100 }),
           adminFetch('/api/v1/automation/status', { token }),
           refreshTracker(),
         ]);
 
+        const failures = [fastArts, statsRes, autoRes]
+          .map((result, i) => result.status === 'rejected' ? ['articles', 'statistics', 'automation'][i] : null)
+          .filter(Boolean);
+        setConnectionError(failures.length ? 'Could not refresh ' + failures.join(', ') + '. Retrying automatically.' : '');
+        if (fastArts.status === 'rejected' && fastArts.reason?.status === 401) {
+          onAuthExpiredRef.current?.();
+          return;
+        }
         if (fastArts.status === 'fulfilled') {
-          const { items, firstCount, total } = fastArts.value;
-          if (total > 0) setTotalArticlesCount(total);
-          setArticles((prev) => {
-            if (silent && prev.length > items.length && prev[0]?.id === items[0]?.id) {
-              return prev;
-            }
-            return items;
+          const { items, total } = fastArts.value;
+          const catalogWasLoaded = catalogLoaded.current;
+          setTotalArticlesCount(total);
+          setArticles(prev => {
+            if (!silent || !catalogWasLoaded || total <= items.length) return items;
+            const ids = new Set(items.map(article => article.id));
+            return [...items, ...prev.filter(article => !ids.has(article.id))].slice(0, total);
           });
-          if (firstCount > 0 && total > firstCount && !silent) {
-            fetchRemainingArticlesBackground(firstCount, total).catch(() => {});
+          if (items.length && total > items.length && (!silent || !catalogLoaded.current)) {
+            catalogLoaded.current = true;
+            fetchRemainingArticlesBackground(items.length, total).catch(error => {
+              catalogLoaded.current = false;
+              if (error.status === 401) onAuthExpiredRef.current?.();
+              else setConnectionError('Could not load older articles. Retrying automatically.');
+            });
           }
         }
         if (statsRes.status === 'fulfilled' && statsRes.value?.stats) setStats(statsRes.value.stats);
-        if (topicsRes.status === 'fulfilled') setTopics(topicsRes.value?.topics || topicsRes.value || []);
         if (autoRes.status === 'fulfilled') setAutomationStatus(autoRes.value);
         else if (autoRes.reason?.status === 401) {
           onAuthExpiredRef.current?.();
@@ -207,8 +212,10 @@ export default function AdminPortal({
   }, [token]);
 
   useEffect(() => {
+    catalogLoaded.current = false;
     loadAll();
     loadComments();
+    return () => { pageRevision.current++; trackerRequest.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -230,6 +237,7 @@ export default function AdminPortal({
         body: { article_id: articleId, status: nextStatus },
       });
       setArticles((prev) => prev.map((a) => (a.id === articleId ? { ...a, status: nextStatus } : a)));
+      refreshTracker();
       notifyCatalogUpdated('status_change');
       showToast(`Ruling updated to ${nextStatus}`);
     } catch (err) {
@@ -250,7 +258,11 @@ export default function AdminPortal({
         method: 'DELETE',
         token,
       });
+      pageRevision.current++;
+      catalogLoaded.current = false;
       setArticles((prev) => prev.filter((a) => a.id !== articleId));
+      refreshTracker();
+      setTotalArticlesCount(count => Math.max(0, count - 1));
       notifyCatalogUpdated('delete');
       showToast('Ruling removed.');
     } catch (err) {
@@ -295,6 +307,7 @@ export default function AdminPortal({
       );
       const idSet = new Set(articleIds);
       setArticles((prev) => prev.map((a) => (idSet.has(a.id) ? { ...a, status: 'PUBLISHED' } : a)));
+      refreshTracker();
       notifyCatalogUpdated('batch_publish');
       showToast(`Published ${articleIds.length} ruling(s).`);
     } catch (err) {
@@ -413,6 +426,7 @@ export default function AdminPortal({
         </div>
       )}
 
+      {connectionError && <p className="vd-card p-3 text-sm" role="alert">{connectionError}</p>}
       {trackerError && <p role="alert">{trackerError}</p>}
       {loading ? (
         <BrandLoader label="Loading Verdicts editorial desk..." />
@@ -450,6 +464,7 @@ export default function AdminPortal({
               onToggleCommentVisibility={handleToggleComment}
               onDeleteComment={handleDeleteComment}
               onRefresh={() => {
+                catalogLoaded.current = false;
                 loadAll({ silent: true });
                 loadComments();
               }}
@@ -457,14 +472,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'generate' && (
-            <GeneratePage token={token}
-              categories={Array.from(
-                new Set(
-                  topics
-                    .map((t) => (typeof t === 'string' ? t : t?.category))
-                    .filter(Boolean)
-                )
-              )}
+            <GeneratePage categories={tracker?.rows.map(row => row.name) ?? []}
               onTriggerGenerate={handleGenerate}
               onGenerate={handleGenerate}
               generating={generating}
@@ -483,7 +491,6 @@ export default function AdminPortal({
           {activeNav === 'pipeline' && (
             <PipelinePage token={token} publishedToday={publishedToday} dailyTarget={dailyTarget}
               stats={stats}
-              topics={topics}
               articles={articles}
               automationStatus={automationStatus}
               toggling={togglingAutomation}

@@ -77,21 +77,29 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
         setIntegrationsStatus(data.integrations_status || []);
         onShowToast?.('Settings saved to database.');
       } else {
-        onShowToast?.('Failed to save settings.');
+        onShowToast?.('Failed to save settings.', 'error');
       }
+    } catch {
+      onShowToast?.('Could not confirm the save. Reload settings before retrying.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleSmtpTest = async () => {
-    const res = await fetch('/api/v1/admin-ops/settings/smtp-test', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ email: testEmail }),
-    });
-    const data = await res.json().catch(() => ({}));
-    onShowToast?.(data.message || 'SMTP check complete.');
+    try {
+      const res = await fetch('/api/v1/admin-ops/settings/smtp-test', {
+        method: 'POST', headers, body: JSON.stringify({ email: testEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        onShowToast?.(data.message || 'SMTP test failed.', 'error');
+        return;
+      }
+      onShowToast?.(data.message || 'Test email sent.');
+    } catch {
+      onShowToast?.('Could not confirm email delivery.', 'error');
+    }
   };
 
   const handleAdImageUpload = async (slotKey, file) => {
@@ -130,14 +138,7 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
         [`${slotKey}TargetUrl`]: '',
       },
     };
-    setSettings(nextSettings);
     try {
-      if (oldImg) {
-        await fetch(`/api/v1/admin-ops/settings/ad-image?url=${encodeURIComponent(oldImg)}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
-        }).catch(() => {});
-      }
       const res = await fetch('/api/v1/admin-ops/settings', {
         method: 'PUT',
         headers,
@@ -146,6 +147,16 @@ export default function SettingsPage({ token = '', onShowToast, onAuthExpired })
       if (res.ok) {
         const data = await res.json();
         setSettings(data.settings);
+        const stillUsed = Object.values(data.settings.ads || {}).includes(oldImg);
+        if (oldImg.startsWith('/api/v1/admin-ops/public/ad-image/') && !stillUsed) {
+          const removed = await fetch('/api/v1/admin-ops/settings/ad-image?url=' + encodeURIComponent(oldImg), {
+            method: 'DELETE', headers: { Authorization: 'Bearer ' + token },
+          }).catch(() => null);
+          if (!removed?.ok) {
+            onShowToast?.('Slot cleared. The server could not confirm image removal.', 'error');
+            return;
+          }
+        }
         onShowToast?.(`${slotLabel} deleted.`);
       } else {
         onShowToast?.('Failed to delete ad slot.', 'error');

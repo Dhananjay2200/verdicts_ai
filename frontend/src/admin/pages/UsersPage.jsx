@@ -9,60 +9,69 @@ export default function UsersPage({ token = '', onShowToast }) {
   const [name, setName] = useState('');
   const [role, setRole] = useState('Editor');
 
-  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
-
-  const loadUsers = useCallback(async () => {
-    const res = await fetch('/api/v1/admin-ops/users', { headers });
-    if (res.ok) {
-      const data = await res.json();
-      setUsers(data.users || []);
-      setHistory(data.login_history || []);
-    }
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const request = useCallback(async (path, method='GET', body) => {
+    const response = await fetch('/api/v1/admin-ops/users' + path, {
+      method, cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(typeof data?.detail === 'string'
+      ? data.detail : 'Team request failed (HTTP ' + response.status + ').');
+    return data;
   }, [token]);
 
-  useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
-
-  const handleInvite = async (e) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    const res = await fetch('/api/v1/admin-ops/users/invite', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ username: username.trim(), email: email.trim(), name: name.trim(), role }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      setEmail('');
-      setName('');
-      setUsername('');
-      onShowToast?.(`Invited ${data.user?.email} (${role}).`);
-      await loadUsers();
-    } else {
-      onShowToast?.(data.detail || 'Could not invite user.');
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await request('');
+      if (!Array.isArray(data?.users)) throw new Error('Invalid team response.');
+      setUsers(data.users);
+      setHistory(data.login_history || []);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error.message || 'Could not load team members.');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [request]);
 
-  const handleRoleChange = async (userId, nextRole) => {
-    const res = await fetch(`/api/v1/admin-ops/users/${userId}/role`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ role: nextRole }),
-    });
-    if (res.ok) {
-      onShowToast?.(`Role updated to ${nextRole}.`);
-      await loadUsers();
-    }
-  };
+  useEffect(() => { loadUsers(); }, [loadUsers]);
 
-  const removeUser = async (userId) => {
-    const res = await fetch(`/api/v1/admin-ops/users/${userId}`, { method: 'DELETE', headers });
-    if (res.ok) {
-      onShowToast?.('User removed.');
+  async function change(path, method, body, message) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await request(path, method, body);
+      if (method === 'POST') {
+        setEmail('');
+        setName('');
+        setUsername('');
+      }
+      onShowToast?.(message);
       await loadUsers();
+    } catch (error) {
+      onShowToast?.(error.message || 'Could not save changes.', 'error');
+    } finally {
+      setSaving(false);
     }
-  };
+  }
+
+  function handleInvite(event) {
+    event.preventDefault();
+    if (email.trim()) change('/invite', 'POST',
+      { username: username.trim(), email: email.trim(), name: name.trim(), role }, 'Team member added.');
+  }
+  const handleRoleChange = (id, nextRole) => change('/' + id + '/role', 'PATCH', { role: nextRole }, 'Role updated.');
+  const removeUser = id => change('/' + id, 'DELETE', undefined, 'User removed.');
+
+  if (loading) return <p role="status">Loading team members...</p>;
+  if (loadError) return <section className="vd-card p-5 space-y-3">
+    <p role="alert">{loadError}</p><button className="desk-tool" onClick={loadUsers}>Retry</button>
+  </section>;
 
   return (
     <div className="space-y-6">
@@ -111,7 +120,7 @@ export default function UsersPage({ token = '', onShowToast }) {
             <option value="Editor">Editor</option>
             <option value="Viewer">Viewer</option>
           </select>
-          <button type="submit" className="desk-action w-full py-2.5 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
+          <button disabled={saving} type="submit" className="desk-action w-full py-2.5 rounded-lg text-xs font-bold cursor-pointer" style={{ background: '#14213D', color: '#FBF8F1' }}>
             Send Invite
           </button>
         </form>
@@ -136,7 +145,7 @@ export default function UsersPage({ token = '', onShowToast }) {
                     </td>
                     <td className="py-3.5 px-4">
                       <select
-                        value={u.role}
+                        disabled={saving} value={u.role}
                         onChange={(e) => handleRoleChange(u.id, e.target.value)}
                         className="px-2 py-1 rounded border text-xs"
                         style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
@@ -154,7 +163,7 @@ export default function UsersPage({ token = '', onShowToast }) {
                     <td className="py-3.5 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => removeUser(u.id)}
+                        disabled={saving} onClick={() => removeUser(u.id)}
                         aria-label={`Remove ${u.email}`}
                         className="p-1.5 rounded hover:bg-rose-500/10 text-rose-500 cursor-pointer"
                       >

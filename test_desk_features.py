@@ -41,6 +41,46 @@ class DeskTests(unittest.TestCase):
     def admin(self):
         self.api.dependency_overrides[require_admin] = lambda: {"role":"ADMIN"}
 
+    def test_admin_dashboard_connections(self):
+        from app.api.routes import engagement, topics, automation
+        from app.database.session import get_db
+        self.enterContext(patch.object(admin_ops, "engine", self.engine))
+        self.enterContext(patch.object(admin_ops, "_TABLES_READY", False))
+        self.enterContext(patch.object(topics, "SessionLocal", self.sessions))
+        self.enterContext(patch("app.services.scheduler_service.SessionLocal", self.sessions))
+
+        def local_db():
+            with self.sessions() as db:
+                yield db
+
+        self.api.dependency_overrides[get_db] = local_db
+        self.admin()
+        for module in (engagement, topics, automation):
+            self.api.include_router(module.router)
+        endpoints = {
+            "/admin-ops/categories?summary=true": ["publishedToday", "dailyTarget", "rows"],
+            "/admin-ops/desk-report": ["blocks", "topics", "categories", "publishTimeline"],
+            "/admin-ops/server-usage": ["sampledAt", "cpu", "ram", "disk"],
+            "/admin-ops/settings": ["settings", "integrations_status"],
+            "/admin-ops/source-requests": ["requests"],
+            "/admin-ops/users": ["users", "login_history"],
+            "/automation/status": ["is_running", "daily_target"],
+            "/publishing/stats": [],
+            "/topics?limit=100": [],
+            "/engagement/admin/comments": [],
+            "/admin-ops/image-usage": [],
+            "/admin-ops/categories": [],
+        }
+        for path, fields in endpoints.items():
+            with self.subTest(path=path):
+                result = self.client.get(path)
+                self.assertEqual(result.status_code, 200)
+                payload = result.json()
+                for field in fields:
+                    self.assertIn(field, payload.keys())
+                if "?summary" in path:
+                    self.assertEqual(payload["publishedToday"], 1)
+
     def test_public_access(self):
         for path in ["/admin-ops/categories","/admin-ops/provider-health","/admin-ops/server-usage",
                      "/admin-ops/desk-report","/admin-ops/ga4","/articles?status=ALL","/articles?status=DRAFT"]:

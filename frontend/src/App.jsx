@@ -113,6 +113,7 @@ export default function App() {
   const [readerLoginOpen, setReaderLoginOpen] = useState(false);
 
   useEffect(() => {
+    if (window.location.hostname === "admin.verdicts.in") return;
     getReaderSession().then(setReader).catch(() => setReader(null));
   }, []);
 

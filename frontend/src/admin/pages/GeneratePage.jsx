@@ -1,18 +1,10 @@
 import React, { useState } from 'react';
 import { Sparkles, Layers, ListPlus, LoaderCircle } from 'lucide-react';
 
-export default function GeneratePage({ token, categories: discovered = [], onTriggerGenerate, onGenerate }) {
+export default function GeneratePage({ categories = [], onTriggerGenerate, onGenerate }) {
   const [brief, setBrief] = useState('');
-  const [configured, setConfigured] = useState([]);
-  const categories = configured.length ? configured : discovered;
-  React.useEffect(() => {
-    fetch('/api/v1/admin-ops/categories', { headers: { Authorization: 'Bearer ' + token } })
-      .then(res => res.ok ? res.json() : []).then(rows => {
-        setConfigured(rows.map(row => row.name));
-        if (rows.length) setCategory(rows[0].name);
-      }).catch(() => {});
-  }, [token]);
-  const [category, setCategory] = useState(categories[0] || 'Constitutional & Democratic Law');
+  const [selected, setCategory] = useState('');
+  const category = categories.includes(selected) ? selected : categories[0];
   const [articleType,setArticleType] = useState("VERDICT_BRIEF");
   const [mode, setMode] = useState('buffer'); // 'publish' | 'buffer' | 'draft'
   const [bulkText, setBulkText] = useState('');
@@ -60,7 +52,9 @@ export default function GeneratePage({ token, categories: discovered = [], onTri
 
   const field = "w-full min-w-0 h-11 px-3 rounded-lg text-sm";
   const action = "inline-flex items-center justify-center gap-2 px-5 h-10 text-sm rounded-lg font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
-  const options = categories.length ? categories : ['Constitutional & Democratic Law', 'Criminal Justice', 'Tech & Privacy'];
+  if (!category) return <div role="status" className="vd-card p-5">
+    No active categories loaded. Refresh Categories &amp; Tags before generating an article.
+  </div>;
 
   return (
     <div className="space-y-5">
@@ -80,7 +74,7 @@ export default function GeneratePage({ token, categories: discovered = [], onTri
           <label className="grid min-w-0 gap-2 text-xs font-semibold">
             Category
             <select className={field} value={category} onChange={e => setCategory(e.target.value)}>
-              {options.map(c => <option key={c} value={c}>{c}</option>)}
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
           <label className="grid min-w-0 gap-2 text-xs font-semibold">

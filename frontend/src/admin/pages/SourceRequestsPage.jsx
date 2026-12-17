@@ -9,6 +9,7 @@ const STATUS_STYLE = {
 
 export default function SourceRequestsPage({ token = '', articles = [], onShowToast }) {
   const [requests, setRequests] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [emailTo, setEmailTo] = useState('');
@@ -31,8 +32,14 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
       const res = await fetch('/api/v1/admin-ops/source-requests', { headers });
       if (res.ok) {
         const data = await res.json();
-        setRequests(data.requests || []);
+        if (!Array.isArray(data.requests)) throw new Error('Invalid inbox response.');
+        setRequests(data.requests);
+        setLoadError('');
+      } else {
+        setLoadError('Unable to load the inbox (HTTP ' + res.status + ').');
       }
+    } catch {
+      setLoadError('Unable to reach the source requests inbox.');
     } finally {
       setLoading(false);
     }
@@ -76,7 +83,12 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
         setNotes('');
         onShowToast?.('Source request added to inbox.');
         await loadRequests();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        onShowToast?.(typeof data.detail === 'string' ? data.detail : 'Could not create the request.', 'error');
       }
+    } catch {
+      onShowToast?.('Connection failed. Refresh the inbox before retrying.', 'error');
     } finally {
       setBusy(false);
     }
@@ -97,8 +109,10 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
         setSelected(null);
         await loadRequests();
       } else {
-        onShowToast?.(data.detail || 'Could not send email.');
+        onShowToast?.(typeof data.detail === 'string' ? data.detail : 'Could not send email.', 'error');
       }
+    } catch {
+      onShowToast?.('Email delivery could not be confirmed. Check the inbox before retrying.', 'error');
     } finally {
       setBusy(false);
     }
@@ -223,6 +237,8 @@ export default function SourceRequestsPage({ token = '', articles = [], onShowTo
           <div className="vd-card overflow-hidden">
             {loading ? (
               <p className="p-6 text-xs" style={{ color: 'var(--vd-text-muted)' }}>Loading source requests...</p>
+            ) : loadError ? (
+              <p className="p-6 text-sm" role="alert">{loadError}</p>
             ) : requests.length === 0 ? (
               <p className="p-6 text-xs" style={{ color: 'var(--vd-text-muted)' }}>No source requests in the inbox yet.</p>
             ) : (
