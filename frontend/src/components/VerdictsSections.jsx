@@ -3,16 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Gavel, Landmark, Scale, ShieldCheck } from 'lucide-react';
 import { formatVerdictDate } from '../services/api';
 
-const HIGH_COURT_STATES = [
-  'All High Courts',
-  'Delhi',
-  'Bombay',
-  'Madras',
-  'Calcutta',
-  'Karnataka',
-  'Gujarat',
-  'Allahabad',
-];
+import { highCourt, inState, states } from '../services/india';
 
 function SectionHeader({ eyebrow, title }) {
   return (
@@ -59,13 +50,7 @@ export default function VerdictsSections({ articles = [], onOpenArticle, onSelec
   );
 
   const highCourts = useMemo(() => {
-    const base = articles.filter((a) => {
-      const txt = `${a.court || ''} ${a.jurisdiction || ''} ${a.region || ''} ${a.title || ''}`.toLowerCase();
-      if (hcState !== 'All High Courts') return txt.includes(hcState.toLowerCase());
-      return txt.includes('high court') || !txt.includes('supreme');
-    });
-    if (hcState !== 'All High Courts') return base.slice(0, 3);
-    return (base.length ? base : articles).slice(0, 3);
+    return articles.filter(a => highCourt(a) && (hcState === 'All High Courts' || inState(a, hcState))).slice(0, 3);
   }, [articles, hcState]);
 
   const newLaws = useMemo(
@@ -117,32 +102,21 @@ export default function VerdictsSections({ articles = [], onOpenArticle, onSelec
 
         <section aria-label="High Courts">
           <SectionHeader eyebrow="State Benches" title="High Courts" />
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {HIGH_COURT_STATES.map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setHcState(st)}
-                className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
-                  hcState === st
-                    ? 'bg-[#14213D] text-[#FBF8F1] border border-[#C9A227]'
-                    : 'spatial-pill text-[var(--text-secondary)] hover:border-[#C9A227]'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
+          <select aria-label="High Courts by Indian state or territory" className="w-full mb-3 p-2 rounded border bg-[var(--vd-surface)] text-sm"
+            value={hcState} onChange={e => setHcState(e.target.value)}>
+            <option>All High Courts</option>
+            {states.map(state => <option key={state}>{state}</option>)}
+          </select>
           <div className="space-y-3">
             {highCourts.length === 0 ? (
               <div className="vd-card p-6 text-center space-y-3">
                 <p className="text-xs text-[var(--text-secondary)]">
-                  No {hcState} High Court rulings in the current batch.
+                  No High Court rulings{hcState === 'All High Courts' ? '' : ' for ' + hcState} in the current batch.
                 </p>
                 {onQuickSearch && (
                   <button
                     type="button"
-                    onClick={() => onQuickSearch(hcState)}
+                    onClick={() => onQuickSearch(hcState === 'All High Courts' ? 'High Court' : hcState)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#14213D] text-[#FBF8F1] text-xs font-semibold hover:opacity-90 transition cursor-pointer"
                   >
                     <span>Search all {hcState} rulings</span>

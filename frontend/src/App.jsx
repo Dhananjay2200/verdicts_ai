@@ -1,3 +1,4 @@
+import { highCourt, inState, states } from './services/india';
 import { categoryLine } from './services/articleLabels';
 import AdBanner, { AdsProvider } from './components/AdBanner';
 import { labels } from './legalLabels';
@@ -475,7 +476,8 @@ export default function App() {
         const text = [art.court,art.title,art.category,art.tags].join(' ');
         const match = deskFilter.startsWith('category:') ? art.category === deskFilter.slice(9)
           : deskFilter === 'Supreme Court' ? /supreme court/i.test(text)
-          : deskFilter === 'High Courts' ? /high court/i.test(text)
+          : deskFilter === 'High Courts' ? highCourt(art)
+          : deskFilter.startsWith('state:') ? inState(art, deskFilter.slice(6))
           : deskFilter === 'New laws & amendments' ? /amendment|new law|legislation|bill |act of/i.test(text)
           : deskFilter === 'Explainers' ? /explain|guide|understanding/i.test(text)
           : deskFilter === 'Landmark judgments' ? art.is_landmark && art.article_type === 'VERDICT_BRIEF'
@@ -619,6 +621,11 @@ export default function App() {
           value={deskFilter.startsWith('category:') ? deskFilter : ''} onChange={e=>setDeskFilter(e.target.value)}>
           <option value="">{ui[0]}</option>
           {legalCategories.map(name=><option key={name} value={'category:'+name}>{name}</option>)}
+        </select>
+        <select aria-label="Indian state laws and rulings" className="max-w-[180px] rounded border p-1.5 bg-[#14213D] text-white"
+          value={deskFilter.startsWith('state:') ? deskFilter : ''} onChange={e=>{setDeskFilter(e.target.value); setRulingsPage(1);}}>
+          <option value="">Indian state laws</option>
+          {states.map(state => <option key={state} value={'state:' + state}>{state}</option>)}
         </select>
         {['Supreme Court','High Courts','New laws & amendments','Explainers','Landmark judgments','Know your rights'].map(label =>
           <button key={label} aria-pressed={deskFilter===label} className="py-2 aria-pressed:underline underline-offset-4"

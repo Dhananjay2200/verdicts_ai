@@ -178,7 +178,8 @@ class AutomationManager:
         }
 
     async def execute_single_autonomous_iteration(self) -> Dict[str, Any]:
-        """Executes a single cycle with 100% random AI selection across worldwide legal realms."""
+        """Rotate Indian state coverage alongside worldwide searches."""
+        from app.services.india_news import search_slot
         from app.graph.workflow import run_verdict_pipeline
 
         def _mark_start(s: Dict[str, Any]) -> None:
@@ -193,7 +194,7 @@ class AutomationManager:
             logger.info(f"[Automation] Dispatching autonomous run #{run_num}: type={article_type}")
             from app.services.desk_report import cycle_selection
             category, subtopic = cycle_selection(run_num)
-            result = await run_verdict_pipeline(article_type=article_type, target_category=category, target_subtopic=subtopic)
+            result = await run_verdict_pipeline(article_type=article_type, target_category=category, target_subtopic=subtopic, india_slot=search_slot(run_num))
             status = result.get("status")
 
             if status == "DUPLICATE_REJECTED":
@@ -202,7 +203,7 @@ class AutomationManager:
                     f"[Automation] {article_type} returned DUPLICATE_REJECTED -> switching to {fallback_type} in same cycle."
                 )
                 article_type = fallback_type
-                result = await run_verdict_pipeline(article_type=fallback_type, target_category=category, target_subtopic=subtopic)
+                result = await run_verdict_pipeline(article_type=fallback_type, target_category=category, target_subtopic=subtopic, india_slot=search_slot(run_num))
                 status = result.get("status")
 
             success = status == "SUCCESS" and bool(result.get("published_article_id"))

@@ -41,6 +41,9 @@ class PublisherService:
         jur = topic_data.get("jurisdiction", "United States")
         geo = GEO_MAP.get(jur, {"region": "Global Jurisdiction", "country": jur})
 
+        if jur == "India & South Asia" and topic_data.get("region"):
+            geo = {"country": "India", "region": topic_data["region"]}
+
         # 1. Topic persistence
         topic = self.db.query(VerdictTopic).filter(VerdictTopic.canonical_name == canonical).first()
         if not topic:
@@ -78,7 +81,7 @@ class PublisherService:
                 slug=slug,
                 case_name=topic.name,
                 citation=article_data.get("citation") or topic.case_citation,
-                court=article_data.get("court") or topic.court_name,
+                court=topic_data.get("court_name") if jur == "India & South Asia" and topic_data.get("region") else article_data.get("court") or topic.court_name,
                 jurisdiction=jur,
                 region=geo["region"],
                 country=geo["country"],

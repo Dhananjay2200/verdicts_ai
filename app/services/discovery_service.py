@@ -233,7 +233,8 @@ class DiscoveryService:
         self,
         target_jurisdiction: Optional[str] = None,
         target_category: Optional[str] = None,
-        article_type: str = "VERDICT_BRIEF"
+        article_type: str = "VERDICT_BRIEF",
+        india_slot=None
     ) -> Dict[str, Any]:
         """Discovers a novel verdict or legal news story not yet recorded."""
         catalog = BREAKING_LEGAL_NEWS_CATALOG if article_type == "LEGAL_NEWS" else LANDMARK_VERDICTS_CATALOG
@@ -250,7 +251,7 @@ class DiscoveryService:
             if not existing:
                 candidates.append(item)
         
-        if candidates:
+        if candidates and not india_slot:
             chosen = random.choice(candidates)
             return {
                 "name": chosen["name"],
@@ -272,11 +273,15 @@ class DiscoveryService:
 
         try:
             from app.services.research_service import ResearchService
-            live_news = await ResearchService().fetch_latest_news(
-                jurisdiction=jur,
-                category=cat,
-                limit=10,
-            )
+            service = ResearchService()
+            live_news = []
+            if india_slot:
+                from app.services.india_news import state_news
+                live_news = await state_news(service, india_slot, cat)
+                if live_news:
+                    jur = "India & South Asia"
+            if not live_news:
+                live_news = await service.fetch_latest_news(jurisdiction=jur, category=cat, limit=10)
             from app.database.models import DeskDecision
             from app.services.desk_dedup import DISCOVERY_SKIP
             skipped = set()
@@ -298,7 +303,8 @@ class DiscoveryService:
                         "canonical_name": canonical,
                         "category": cat,
                         "jurisdiction": jur,
-                        "court_name": "",
+                        "court_name": news_item.get("court_name", ""),
+                        "region": news_item.get("region"),
                         "case_citation": "",
                         "decision_date": "",
                         "bench": "",

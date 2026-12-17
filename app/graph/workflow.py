@@ -104,6 +104,7 @@ async def run_verdict_pipeline(
     max_revisions: int = 2,
     mode: str = "publish",
     target_subtopic: Optional[str] = None,
+    india_slot: Optional[tuple[str, bool]] = None,
 ) -> Dict[str, Any]:
     """Entrypoint to execute the compiled LangGraph pipeline."""
     graph = build_verdicts_graph()
@@ -112,6 +113,7 @@ async def run_verdict_pipeline(
         "article_type": article_type,
         "news_angle": news_angle,
         "target_subtopic": target_subtopic,
+        "india_slot": india_slot,
         "mode": mode,
         "max_revisions": max_revisions,
         "revision_count": 0,

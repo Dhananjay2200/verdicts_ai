@@ -124,11 +124,14 @@ class ResearchService:
             terms.append(jurisdiction)
         if category and category != "All Categories":
             terms.append(category.split("&")[0].strip())
-        terms.append("court ruling OR supreme court verdict OR legal judgment")
+        india = (query or "").startswith('India "')
+        if not india:
+            terms.append("court ruling OR supreme court verdict OR legal judgment")
         search_q = " ".join(terms)
         rss_url = (
             "https://news.google.com/rss/search?"
-            f"q={urllib.parse.quote_plus(search_q)}&hl=en-US&gl=US&ceid=US:en"
+            f"q={urllib.parse.quote_plus(search_q)}"
+            + ("&hl=en-IN&gl=IN&ceid=IN:en" if india else "&hl=en-US&gl=US&ceid=US:en")
         )
 
         items: List[Dict[str, Any]] = []
@@ -198,7 +201,8 @@ class ResearchService:
                 query_parts.append(jurisdiction)
             if category and category != "All Categories":
                 query_parts.append(category)
-            query_parts.append("court ruling verdict supreme court judgment legal decision")
+            if not (query or "").startswith('India "'):
+                query_parts.append("court ruling verdict supreme court judgment legal decision")
             search_query = " ".join(query_parts)
 
             try:
