@@ -1,17 +1,17 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState} from 'react';
 import {Layers, Target, Clock, CheckCircle2, RefreshCw, Plus, Pencil, Trash2, Tags} from 'lucide-react';
 import {apiUrl} from '../../config';
 
-export default function CategoriesPage({token, articles = []}) {
+export default function CategoriesPage({tracker, refreshTracker, token, articles = []}) {
   const [editor,setEditor] = useState(false);
   const [editing,setEditing] = useState('');
   const [draft,setDraft] = useState('');
-  const [rows,setRows] = useState([]);
+  const rows = tracker?.rows ?? [];
   const [name,setName] = useState('');
   const [error,setError] = useState('');
-  const [busy,setBusy] = useState(true);
-  async function load(names, silent=false) {
-    if (!silent) setBusy(true);
+  const [busy,setBusy] = useState(false);
+  async function load(names) {
+    setBusy(true);
     setError('');
     const url = apiUrl('/api/v1/admin-ops/categories');
     const headers = {Authorization: 'Bearer ' + token, 'Content-Type':'application/json'};
@@ -20,9 +20,7 @@ export default function CategoriesPage({token, articles = []}) {
         const saved = await fetch(url, {method:'PUT',headers,body:JSON.stringify(names)});
         if (!saved.ok) throw new Error('Check for duplicate or empty category names.');
       }
-      const result = await fetch(url,{headers,cache:'no-store'});
-      if (!result.ok) throw new Error('Unable to load categories.');
-      setRows(await result.json());
+      await refreshTracker();
       if (names) setName('');
     } catch(e) {setError(e.message);}
     finally {setBusy(false);}
@@ -40,19 +38,13 @@ export default function CategoriesPage({token, articles = []}) {
       await load();
     } catch(e) {setError(e.message);setBusy(false);}
   }
-  useEffect(() => {load();},[token]);
-  useEffect(() => {
-    if (busy) return;
-    const timer = setInterval(() => { if (!document.hidden) load(null,true); }, 30000);
-    return () => clearInterval(timer);
-  },[token,busy]);
   const names = rows.map(row=>row.name);
   const tags = [...new Set(articles.flatMap(a=>String(a.tags || '').split(',')).map(t=>t.trim()).filter(Boolean))];
   const next = rows.find(r => r.next);
   const sum = key => rows.reduce((n,r) => n + Number(r[key] || 0), 0);
   const reached = r => r.target > 0 && r.today >= r.target;
   const stats = [
-    ['Published / Target', rows.length ? sum('today') + ' / ' + sum('target') : '-', Target],
+    ['Published / Target', tracker ? tracker.publishedToday + ' / ' + tracker.dailyTarget : '-', Target],
     ['Active categories', rows.length, Layers],
     ['Next category', next?.name || 'No category scheduled', Clock],
     ['Targets met', rows.filter(reached).length + ' / ' + rows.length, CheckCircle2],
@@ -111,6 +103,9 @@ export default function CategoriesPage({token, articles = []}) {
     </div>
 
     <h2>Publishing tracker</h2>
+    {tracker?.publishedToday > sum('today') && <p className={muted}>
+      The total includes {tracker.publishedToday - sum('today')} published outside the active categories.
+    </p>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {stats.map(([label,value,Icon])=><div key={label} className="vd-card desk-stat">
         <div><span>{label}</span><Icon size={16}/></div>

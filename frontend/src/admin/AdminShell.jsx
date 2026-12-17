@@ -98,6 +98,7 @@ export default function AdminShell({
   }, [activeTab]);
 
   const statusInfo = useMemo(() => {
+    if (publishedToday == null) return { label: 'Awaiting data', dot: 'bg-slate-400' };
     const now = new Date();
     const istMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
     const expected = Math.round((dailyTarget * istMinutes) / 1440);
@@ -217,7 +218,7 @@ export default function AdminShell({
           <div className="flex items-center gap-2 sm:gap-3">
             <div className="hidden md:inline-flex items-center gap-2 rounded-full border border-[var(--divider)] px-3 py-1.5 text-xs font-semibold tabular-nums">
               <span className={`w-2 h-2 rounded-full ${statusInfo.dot}`} />
-              <span>Today {publishedToday} / {dailyTarget} · {statusInfo.label}</span>
+              <span>Today {publishedToday ?? '-'} / {dailyTarget} · {statusInfo.label}</span>
             </div>
 
             <button type="button" className="desk-tool" aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={onToggleTheme}>

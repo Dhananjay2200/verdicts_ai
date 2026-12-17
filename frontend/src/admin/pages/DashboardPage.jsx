@@ -1,5 +1,5 @@
 import { Cpu, HardDrive, MemoryStick } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -57,7 +57,7 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
   return <>{`${m}m ${String(s).padStart(2, '0')}s`}</>;
 });
 
-export default React.memo(function DashboardPage({ articles = [], totalArticlesCount = 0, automationStatus = null, onNavigate, token = '' }) {
+export default React.memo(function DashboardPage({ publishedToday, dailyTarget, articles = [], totalArticlesCount = 0, automationStatus = null, onNavigate, token = '' }) {
   const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [] });
   const [envProviders, setEnvProviders] = useState([]);
   const [refresh, setRefresh] = useState(0);
@@ -87,15 +87,6 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
   }, [token, refresh]);
   const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
 
-  const publishedToday = useMemo(() => {
-    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    return articles.filter((a) => {
-      if (a.status !== 'PUBLISHED' || !a.published_at) return false;
-      const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(a.published_at));
-      return d === todayStr;
-    }).length;
-  }, [articles]);
-
   const readyBuffer = articles.filter((a) => a.status === 'READY').length;
   const totalPublished = articles.filter((a) => a.status === 'PUBLISHED').length;
   const ga = extra.report;
@@ -105,7 +96,7 @@ export default React.memo(function DashboardPage({ articles = [], totalArticlesC
 
   const publishingMetrics = [
     { label: 'Total articles', value: totalWritten.toLocaleString(), icon: FileText, tone: 'text-[#C9A227]' },
-    { label: 'Published today', value: `${publishedToday} / ${automationStatus?.daily_target ?? 200}`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
+    { label: 'Published today', value: `${publishedToday ?? '-'} / ${dailyTarget}`, icon: CheckCircle2, tone: 'text-[#C9A227]' },
     { label: 'Ready to publish', value: readyBuffer, icon: Layers, tone: 'text-[var(--text-primary)]' },
     { label: 'Pass rate · 24h', value: extra.passRate == null ? '—' : extra.passRate + '%', icon: Activity, tone: 'text-emerald-600' },
     { label: 'Next run', value: <NextPublishCountdown automationStatus={automationStatus} publishedToday={publishedToday} />, icon: Clock, tone: 'text-[#C9A227]' },

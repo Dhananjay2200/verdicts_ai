@@ -131,6 +131,27 @@ export default function AdminPortal({
     }
   }, []);
 
+  const [tracker, setTracker] = useState(null);
+  const [trackerError, setTrackerError] = useState('');
+  const trackerRequest = useRef(0);
+  const refreshTracker = useCallback(async () => {
+    const request = ++trackerRequest.current;
+    try {
+      const data = await adminFetch('/api/v1/admin-ops/categories?summary=true', { token });
+      if (request !== trackerRequest.current) return;
+      // Support the previous API while the backend is restarting.
+      if (Array.isArray(data)) {
+        const sum = key => data.reduce((n,row) => n + Number(row[key] || 0), 0);
+        setTracker({ rows: data, publishedToday: sum('today'), dailyTarget: sum('target') });
+      } else {
+        setTracker(data);
+      }
+      setTrackerError('');
+    } catch {
+      if (request === trackerRequest.current) setTrackerError('Publishing counts unavailable. Refresh to retry.');
+    }
+  }, [token]);
+
   const loadAll = useCallback(
     async ({ silent = false } = {}) => {
       if (!silent) setLoading(true);
@@ -141,6 +162,7 @@ export default function AdminPortal({
           fetchPublishingStats({ bypassCache: true }),
           fetchTopics({ limit: 100 }),
           adminFetch('/api/v1/automation/status', { token }),
+          refreshTracker(),
         ]);
 
         if (fastArts.status === 'fulfilled') {
@@ -169,7 +191,7 @@ export default function AdminPortal({
         setIsRefreshing(false);
       }
     },
-    [fetchInitialArticlesFast, fetchRemainingArticlesBackground, token]
+    [fetchInitialArticlesFast, fetchRemainingArticlesBackground, token, refreshTracker]
   );
 
   const loadComments = useCallback(async () => {
@@ -361,14 +383,8 @@ export default function AdminPortal({
     if (navId === 'articles' && subTab) setArticlesTab(subTab);
   };
 
-  const publishedToday = React.useMemo(() => {
-    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    return articles.filter((a) => {
-      if (a.status !== 'PUBLISHED' || !a.published_at) return false;
-      const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(a.published_at));
-      return d === todayStr;
-    }).length;
-  }, [articles]);
+  const publishedToday = tracker?.publishedToday ?? null;
+  const dailyTarget = tracker?.dailyTarget ?? automationStatus?.daily_target ?? 200;
 
   return (
     <AdminShell
@@ -378,8 +394,8 @@ export default function AdminPortal({
       onToggleTheme={handleToggleTheme}
       onLogout={onLockAdmin}
       onExitToPublic={onExitToUserPortal}
-      publishedToday={publishedToday || stats?.daily_published || 0}
-      dailyTarget={automationStatus?.daily_target || stats?.daily_limit || 200}
+      publishedToday={publishedToday}
+      dailyTarget={dailyTarget}
       username={adminSession?.username}
       articles={articles}
       onSelectArticle={onSelectArticle}
@@ -397,12 +413,13 @@ export default function AdminPortal({
         </div>
       )}
 
+      {trackerError && <p role="alert">{trackerError}</p>}
       {loading ? (
         <BrandLoader label="Loading Verdicts editorial desk..." />
       ) : (
         <Suspense fallback={<BrandLoader label="Loading section..." />}>
           {activeNav === 'dashboard' && (
-            <DashboardPage
+            <DashboardPage publishedToday={publishedToday} dailyTarget={dailyTarget}
               stats={stats}
               articles={articles}
               totalArticlesCount={totalArticlesCount}
@@ -456,7 +473,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'categories' && (
-            <CategoriesPage token={token} articles={articles} onShowToast={showToast} />
+            <CategoriesPage tracker={tracker} refreshTracker={refreshTracker} token={token} articles={articles} onShowToast={showToast} />
           )}
 
           {activeNav === 'media' && (

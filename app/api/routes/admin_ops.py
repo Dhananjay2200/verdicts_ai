@@ -836,7 +836,7 @@ def desk_report(response: Response, _admin=Depends(require_admin)):
 
 
 @router.get("/categories")
-def category_tracker(_admin=Depends(require_admin)):
+def category_tracker(_admin=Depends(require_admin), summary: bool = False):
     from app.services.desk_report import legal_categories
     from app.database.models import VerdictArticle as A
     from datetime import datetime, timedelta
@@ -844,9 +844,10 @@ def category_tracker(_admin=Depends(require_admin)):
     with SessionLocal() as db:
         names = legal_categories(db)
         offset = timedelta(minutes=330)
-        start = (datetime.utcnow()+offset).replace(hour=0,minute=0,second=0,microsecond=0)-offset
+        now = datetime.utcnow()
+        start = (now+offset).replace(hour=0,minute=0,second=0,microsecond=0)-offset
         counts = dict(db.query(A.category,func.count(A.id)).filter(A.status=="PUBLISHED",
-                      A.published_at>=start).group_by(A.category).all())
+                      A.published_at>=start, A.published_at<=now).group_by(A.category).all())
         from app.database.models import SystemSetting
         from app.services.scheduler_service import AUTOMATION_STATE_KEY
         saved = db.query(SystemSetting).filter_by(key=AUTOMATION_STATE_KEY).first()
@@ -857,10 +858,14 @@ def category_tracker(_admin=Depends(require_admin)):
         turn, index = divmod(int(state.get("total_runs") or 0),len(names))
         next_name = names[index]
         totals = dict(db.query(A.category, func.count(A.id)).filter(A.status=="PUBLISHED").group_by(A.category).all())
-        return [{"name":name,"today":counts.get(name,0),"total":totals.get(name,0),"next":name == next_name,
+        rows = [{"name":name,"today":counts.get(name,0),"total":totals.get(name,0),"next":name == next_name,
                  "subtopics":groups.get(name,[]),
                  "nextSubtopic":groups[name][(turn + int(i < index)) % len(groups[name])] if groups.get(name) else None,
                  "target":target//len(names)+int(i<target%len(names))} for i,name in enumerate(names)]
+        if summary:
+            return {"rows": rows, "publishedToday": sum(counts.values()), "dailyTarget": target}
+        return rows
+
 
 
 class CategoryTopics(BaseModel):
