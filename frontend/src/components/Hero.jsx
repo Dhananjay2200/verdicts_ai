@@ -1,3 +1,4 @@
+import { categoryLine } from '../services/articleLabels';
 import React from 'react';
 import { Search, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -42,9 +43,9 @@ export default function Hero({
         {/* Right: Judgment Stamp Card */}
         <div className="lg:col-span-5 flex justify-center lg:justify-end">
           <StampCard
-            outcome={leadArticle?.outcome || 'UPHELD'}
-            docket={leadArticle?.citation || 'DOCKET NO. 2026-SC'}
-            court={leadArticle?.court || 'Supreme Court of Record'}
+            outcome={leadArticle?.outcome || 'Featured'}
+            docket={leadArticle?.citation && leadArticle.citation !== 'Citation not supplied' ? leadArticle.citation : 'Verdicts'}
+            court={categoryLine(leadArticle)}
             onClick={() => leadArticle && onInspectLead?.(leadArticle)}
           />
         </div>

@@ -1,3 +1,4 @@
+import { categoryLine } from '../services/articleLabels';
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Gavel, Landmark, Scale, ShieldCheck } from 'lucide-react';
 import { formatVerdictDate } from '../services/api';
@@ -34,7 +35,7 @@ function MiniReportCard({ article, onOpen }) {
       className="w-full text-left vd-card p-4 space-y-2 hover:border-l-[3px] hover:border-l-[#C9A227] transition-all cursor-pointer"
     >
       <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#C9A227] truncate">
-        {article.court || article.jurisdiction || 'Court Record'} · {formatVerdictDate(article)}
+        {categoryLine(article)} · {formatVerdictDate(article)}
       </div>
       <h3 className="font-editorial text-base sm:text-lg font-bold leading-snug text-[var(--text-primary)] line-clamp-2">
         {article.title}

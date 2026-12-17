@@ -1,3 +1,4 @@
+import { categoryLine } from '../services/articleLabels';
 import React, { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Clock, Calendar, Gavel, Scale, Globe2, Shield, Cpu } from 'lucide-react';
@@ -64,9 +65,9 @@ export default function VerdictCard({
   const imageUrl = resolveImageUrl(article);
   const showFallback = !imageUrl || imgError;
 
-  const courtLabel = article.court || article.jurisdiction || 'Supreme Court';
-  const benchLabel = article.bench || article.region || 'Constitutional Bench';
-  const caseNoLabel = article.citation || article.article_code || `VD-${article.id || '01'}`;
+  const courtLabel = categoryLine(article);
+  const benchLabel = article.bench === 'Bench not specified' ? null : article.bench;
+  const caseNoLabel = article.citation && article.citation !== 'Citation not supplied' ? article.citation : article.article_code;
 
   const handleMouseMove = (e) => {
     if (shouldReduceMotion || !cardRef.current) return;
@@ -151,8 +152,11 @@ export default function VerdictCard({
 
           {/* Judgment-Report Small-Caps Gold Label Row */}
           <div className="px-1 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#C9A227] truncate">
-              {courtLabel} · {benchLabel} · {dateStr} · {caseNoLabel}
+            <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#C9A227] break-words">
+              {courtLabel}
+              <div className="text-[var(--text-muted)] normal-case tracking-normal">
+                {[benchLabel, dateStr, caseNoLabel].filter(Boolean).join(' \u00b7 ')}
+              </div>
             </div>
 
             <h3 className="font-editorial text-xl sm:text-[22px] font-bold leading-[1.22] tracking-[-0.01em] text-[var(--text-primary)] line-clamp-3">

@@ -1,3 +1,4 @@
+import { articleLabels } from '../../services/articleLabels';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -28,12 +29,7 @@ const TABS = [
 const PAGE_SIZE = 100;
 
 function CourtCategory({ article }) {
-  const known = value => value?.trim() && !/^(?:court not specified|unknown|n\/a|not specified|unspecified|-|\u2014)$/i.test(value.trim());
-  const stored = [article.court, article.court_name].find(known);
-  const title = article.title || '';
-  const inferred = title.match(/\b(?:Supreme Court|High Court|Court of Appeals|District Court|Constitutional Court|Court of Justice|Federal Court|Family Court|Commercial Court|Tribunal)\b/i)?.[0];
-  const court = stored || inferred;
-  const category = article.articleCategory?.trim();
+  const { stored, court, category } = articleLabels(article);
   return (
     <td className="p-3 max-w-[180px] whitespace-normal break-words">
       {court && <div className="font-semibold" title={stored ? undefined : 'Court type from headline'}>{court}</div>}

@@ -1,3 +1,4 @@
+import { categoryLine } from '../services/articleLabels';
 import React from 'react';
 import { Newspaper, Globe, ArrowRight, Clock, ShieldCheck, Bookmark, MapPin, Calendar } from 'lucide-react';
 
@@ -91,7 +92,7 @@ export default function NewsSection({
 
                   <div className="text-[11px] text-slate-400 pt-1">
                     <span>Court / Regulator: </span>
-                    <span className="text-slate-200 font-medium">{article.court || "Judicial Authority"}</span>
+                    <span className="text-slate-200 font-medium">{categoryLine(article)}</span>
                   </div>
                 </div>
 

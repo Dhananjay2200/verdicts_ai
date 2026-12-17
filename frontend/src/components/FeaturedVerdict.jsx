@@ -1,3 +1,4 @@
+import { categoryLine } from '../services/articleLabels';
 import React from 'react';
 import { ArrowUpRight, Gavel } from 'lucide-react';
 import { deriveOutcome } from '../data/sampleVerdicts';
@@ -57,7 +58,7 @@ export default function FeaturedVerdict({ article, onOpenArticle }) {
             <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--divider)] text-xs text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5 text-[#C9A227] font-semibold truncate max-w-[240px]">
                 <Gavel className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{article.court}</span>
+                <span className="truncate">{categoryLine(article)}</span>
               </span>
               <span>{formatVerdictDate(article)}</span>
               <span className="inline-flex items-center gap-1 text-[var(--text-primary)] font-semibold">

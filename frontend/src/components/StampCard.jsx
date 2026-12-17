@@ -80,18 +80,18 @@ export default function StampCard({
         {/* Heavy Signal-Red Verdict Stamp Seal */}
         <div className="border-2 border-[var(--accent-red)] rounded-xl px-3 py-3.5 text-center bg-[var(--accent-red)]/[0.08] shadow-[inset_0_0_24px_rgba(229,72,77,0.12)] overflow-hidden">
           <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-red)] mb-1.5">
-            Official Judicial Entry
+            Featured article
           </div>
           <div className="font-editorial text-2xl sm:text-[28px] font-bold tracking-[0.04em] text-[var(--accent-red)] uppercase leading-none">
             {outcome}
           </div>
-          <div className="mt-2 pt-2 border-t border-[var(--accent-red)]/30 text-[11px] font-medium text-[var(--text-secondary)] truncate">
+          <div className="mt-2 pt-2 border-t border-[var(--accent-red)]/30 text-[11px] font-medium text-[var(--text-secondary)] whitespace-normal break-words">
             {court}
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-          <span>Verified Ratio Decidendi</span>
+          <span>Article details</span>
           <span className="text-[var(--accent-brass)] font-semibold">Inspect →</span>
         </div>
       </motion.div>

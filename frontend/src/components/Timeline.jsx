@@ -1,3 +1,4 @@
+import { categoryLine } from '../services/articleLabels';
 import React, { useRef } from 'react';
 import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
 import { formatVerdictDate } from '../services/api';
@@ -83,7 +84,7 @@ export default function Timeline({ articles = [], onOpenArticle }) {
                   {art.case_name || art.title}
                 </div>
                 <div className="text-xs text-[var(--text-muted)] truncate">
-                  {art.court || art.jurisdiction}
+                  {categoryLine(art)}
                 </div>
               </button>
             );
