@@ -832,7 +832,7 @@ export default function App() {
                       {railCategory === 'Legal News' ? ui[2] : ui[4]}
                     </h2>
                     <span className="text-xs text-[var(--text-muted)]">
-                      Showing {visibleArticles.length} of {sourceArticles.length} rulings
+                      Showing {visibleArticles.length} of {!isFilteredView && totalRecords > 0 ? totalRecords : sourceArticles.length} rulings
                     </span>
                   </div>
 
@@ -857,14 +857,14 @@ export default function App() {
                     ))}
                   </div>
 
-                  {!isFilteredView && sourceArticles.length > HOME_RULINGS_LIMIT && (
+                  {!isFilteredView && (totalRecords > HOME_RULINGS_LIMIT || sourceArticles.length > HOME_RULINGS_LIMIT) && (
                     <div className="pt-4 flex justify-center">
                       <button
                         type="button"
                         onClick={handleOpenRulingsArchive}
                         className="px-7 py-3 rounded-full spatial-glass text-[var(--text-primary)] text-sm font-semibold hover:border-[var(--accent-brass)] transition-all cursor-pointer"
                       >
-                        {ui[5]} ({sourceArticles.length})
+                        {ui[5]} ({totalRecords > 0 ? totalRecords : sourceArticles.length})
                       </button>
                     </div>
                   )}
