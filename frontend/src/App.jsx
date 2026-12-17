@@ -627,9 +627,6 @@ export default function App() {
           <option value="">Indian state laws</option>
           {states.map(state => <option key={state} value={'state:' + state}>{state}</option>)}
         </select>
-        {['Supreme Court','High Courts','New laws & amendments','Explainers','Landmark judgments','Know your rights'].map(label =>
-          <button key={label} aria-pressed={deskFilter===label} className="py-2 aria-pressed:underline underline-offset-4"
-            onClick={()=>setDeskFilter(label===deskFilter?'':label)}>{label}</button>)}
         {deskFilter && <button onClick={()=>setDeskFilter('')}>Clear</button>}
       </nav>}
       {/* Floating Shrinking Navbar */}
@@ -736,6 +733,11 @@ export default function App() {
                 setRailCategory(cat);
                 setRulingsPage(1);
               }}
+              activeDesk={deskFilter}
+              onSelectDesk={(d) => {
+                setDeskFilter(d);
+                setRulingsPage(1);
+              }}
             />
 
             {loading && articles.length === 0 ? (
@@ -824,6 +826,11 @@ export default function App() {
               activeCategory={railCategory}
               onSelectCategory={(cat) => {
                 setRailCategory(cat);
+                setRulingsPage(1);
+              }}
+              activeDesk={deskFilter}
+              onSelectDesk={(d) => {
+                setDeskFilter(d);
                 setRulingsPage(1);
               }}
             />

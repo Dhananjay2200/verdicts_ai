@@ -1,4 +1,4 @@
-export const RAIL_CATEGORIES = ['All', 'Legal News', 'Criminal', 'Civil', 'Constitutional', 'Tech & IP'];
+export const RAIL_CATEGORIES = ['All', 'Criminal', 'Civil', 'Constitutional', 'Tech & IP'];
 
 export function mapToRailCategory(rawCategory = '') {
   const c = String(rawCategory).toLowerCase();
