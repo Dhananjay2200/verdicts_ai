@@ -9,7 +9,6 @@ import {
   Pin,
   RefreshCw,
   Search,
-  ShieldAlert,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -400,9 +399,6 @@ export default function ArticlesPage({
                               aria-busy={pendingImages.has(a.id)} disabled={pendingImages.size > 0}
                               onClick={() => replaceImages([a.id])} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
                               {pendingImages.has(a.id) ? <RefreshCw className="w-4 h-4 animate-spin text-[#C9A227]" /> : <ImageIcon className="w-4 h-4" />}
-                            </button>
-                            <button type="button" title="Quality report" onClick={() => notify(`Quality score: ${a.score ?? 'N/A'}`)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
-                              <ShieldAlert className="w-4 h-4" />
                             </button>
                             <button
                               type="button"
