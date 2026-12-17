@@ -348,6 +348,29 @@ export default function Navbar({
               </button>
             )}
 
+            {onLanguageChange && enabledLanguages.length > 1 && (
+              <ThemedHeaderDropdown
+                label="Language"
+                icon={Languages}
+                value={language}
+                onChange={onLanguageChange}
+                maxWidth="max-w-[130px]"
+                options={enabledLanguages.map((code) => ({
+                  value: code,
+                  label: new Intl.DisplayNames([code], { type: 'language' }).of(code) || code,
+                }))}
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="w-10 h-10 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] hover:border-[#C9A227] transition-colors cursor-pointer"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#14213D]" />}
+            </button>
+
             {reader && (reader.name || reader.email) ? (
               <div ref={desktopProfileRef} className="relative">
                 <button
@@ -414,29 +437,6 @@ export default function Navbar({
                 </button>
               )
             )}
-
-            {onLanguageChange && enabledLanguages.length > 1 && (
-              <ThemedHeaderDropdown
-                label="Language"
-                icon={Languages}
-                value={language}
-                onChange={onLanguageChange}
-                maxWidth="max-w-[130px]"
-                options={enabledLanguages.map((code) => ({
-                  value: code,
-                  label: new Intl.DisplayNames([code], { type: 'language' }).of(code) || code,
-                }))}
-              />
-            )}
-
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="w-10 h-10 rounded-[8px] spatial-pill flex items-center justify-center text-[#C9A227] hover:border-[#C9A227] transition-colors cursor-pointer"
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#14213D]" />}
-            </button>
           </nav>
 
           {/* Mobile Controls */}
