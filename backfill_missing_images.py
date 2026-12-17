@@ -8,26 +8,77 @@ from app.services.image_identity import ImageIndex, reserve_image
 from app.services.image_service import ImageService
 
 
+async def confirmed_missing(client, url):
+    """Only replace confirmed losses. Leave redirects, rate limits and outages alone."""
+    import httpx
+    import re
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    generated = re.fullmatch(r"/api/v1/admin-ops/public/generated-image/([\w-]+\.webp)", url)
+    if generated:
+        from app.services.legal_art import _GENERATED_IMAGES_DIR
+        try:
+            (Path(_GENERATED_IMAGES_DIR) / generated[1]).stat()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        return False
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or parts.netloc.lower() not in {
+            "upload.wikimedia.org", "thumb.wikimedia.org", "live.staticflickr.com",
+            "images.pexels.com", "images.unsplash.com", "pd.w.org",
+        }:
+            return False
+        async with client.stream("GET", url, follow_redirects=False) as response:
+            return response.status_code in (404, 410)
+    except (ValueError, httpx.HTTPError):
+        return False
+
+
 async def run(session, args):
+    import httpx
     missing = func.trim(func.coalesce(Article.primary_image_url, "")) == ""
     with session() as db:
-        query = db.query(Article.id, Article.title).filter(Article.status == "PUBLISHED", missing)
+        query = db.query(Article.id, Article.title, Article.primary_image_url).filter(
+            Article.status == "PUBLISHED")
         if args.article:
             query = query.filter(Article.id == args.article)
         query = query.order_by(Article.id.desc())
-        rows = (query.limit(args.limit) if args.limit else query).all()
+        blanks = query.filter(missing)
+        rows = (blanks.limit(args.limit) if args.limit else blanks).all()
+        candidates = (query.filter(~missing).all() if args.check_broken
+                      and (not args.limit or len(rows) < args.limit) else [])
+
+    if candidates:
+        print(f"Checking up to {len(candidates)} published covers...", flush=True)
+        checked = {}
+        async with httpx.AsyncClient(timeout=6, headers=ImageService().headers) as client:
+            for item in candidates:
+                url = item.primary_image_url
+                if url not in checked:
+                    checked[url] = await confirmed_missing(client, url)
+                    if url.startswith("https://"):
+                        await asyncio.sleep(0.25)
+                if checked[url]:
+                    rows.append(item)
+                    if args.limit and len(rows) >= args.limit:
+                        break
 
     print(f"Selected {len(rows)} published articles with missing covers.")
     service = ImageService()
     saved = errors = 0
-    for article_id, title in rows:
+    for article_id, title, original_url in rows:
         print(f"VD-{article_id} {title[:90]}", flush=True)
         if not args.apply:
             continue
         try:
             with session() as db:
                 row = db.query(Article).filter(Article.id == article_id,
-                                               Article.status == "PUBLISHED", missing).first()
+                                               Article.status == "PUBLISHED",
+                                               Article.primary_image_url == original_url).first()
                 if not row:
                     continue
                 topic = dict(topic_name=row.title, category=row.category, court_name=row.court,
@@ -37,7 +88,6 @@ async def run(session, args):
 
             image = await service.get_image_for_verdict(**topic, used=used)
             if not image and args.generate:
-                import httpx
                 from app.services.legal_art import LegalArt
                 async with httpx.AsyncClient(timeout=30) as client:
                     image = await LegalArt().generate_ai_image(
@@ -82,6 +132,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--article", type=int, help="Numeric article ID")
     parser.add_argument("--limit", type=int, help="Maximum number of missing covers to try")
+    parser.add_argument("--check-broken", action="store_true",
+                        help="Also check known image hosts for HTTP 404/410 and missing generated files")
     parser.add_argument("--apply", action="store_true", help="Search and save images")
     parser.add_argument("--generate", action="store_true", help="Allow AI fallback, may incur charges")
     options = parser.parse_args()
