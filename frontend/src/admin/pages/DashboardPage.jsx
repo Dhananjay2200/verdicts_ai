@@ -60,6 +60,9 @@ const NextPublishCountdown = React.memo(function NextPublishCountdown({ automati
 export default React.memo(function DashboardPage({ publishedToday, dailyTarget, articles = [], totalArticlesCount = 0, automationStatus = null, onNavigate, token = '' }) {
   const [extra, setExtra] = useState({ publishTimeline: [], failReasons: [] });
   const [envProviders, setEnvProviders] = useState([]);
+  const [checking, setChecking] = useState(true);
+  const [checkedAt, setCheckedAt] = useState('');
+  const [healthError, setHealthError] = useState(false);
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
@@ -78,14 +81,61 @@ export default React.memo(function DashboardPage({ publishedToday, dailyTarget, 
     };
     ga();
     const gaTimer = setInterval(ga, 120000);
-    setEnvProviders([]);
-    load('provider-health').then(data => setEnvProviders(data.providers)).catch(() => {
-      if (!abort.signal.aborted) setEnvProviders([{ name: 'Provider check', status: 'Unavailable' }]);
-    });
     load('desk-report').then(data => setExtra(old => ({ ...old, ...data }))).catch(() => {});
     return () => { abort.abort(); clearInterval(gaTimer); };
+  }, [token]);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const interval = 300000;
+    let lastAttempt = -Infinity;
+    let timer;
+    async function check() {
+      if (document.hidden || Date.now() - lastAttempt < interval) return;
+      lastAttempt = Date.now();
+      setChecking(true);
+      const request = new AbortController();
+      const cancel = () => request.abort();
+      abort.signal.addEventListener("abort", cancel);
+      const timeout = setTimeout(cancel, 30000);
+      try {
+        const response = await fetch(apiUrl('/api/v1/admin-ops/provider-health'), {
+          headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: request.signal,
+        });
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (!Array.isArray(result.providers)) throw new Error();
+        if (abort.signal.aborted) return;
+        setEnvProviders(result.providers);
+        setCheckedAt(new Date(result.checked_at || Date.now()).toLocaleTimeString());
+        setHealthError(false);
+      } catch {
+        if (!abort.signal.aborted) setHealthError(true);
+      } finally {
+        clearTimeout(timeout);
+        abort.signal.removeEventListener("abort", cancel);
+        if (!abort.signal.aborted) {
+          setChecking(false);
+          clearTimeout(timer);
+          timer = setTimeout(check, interval);
+        }
+      }
+    }
+    timer = setTimeout(check, 0);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+      document.removeEventListener('visibilitychange', check);
+    };
   }, [token, refresh]);
   const healthyCount = envProviders.filter(p => p.status === 'Healthy').length;
+
+  const notSet = envProviders.filter(p => p.status === 'Not set').length;
+  const unsupported = envProviders.filter(p => p.status === 'No check available').length;
+  const failed = envProviders.length - healthyCount - notSet - unsupported;
+  const healthValue = healthError ? 'Unavailable' : checkedAt
+    ? healthyCount + ' / ' + envProviders.length : 'Checking...';
 
   const readyBuffer = articles.filter((a) => a.status === 'READY').length;
   const totalPublished = articles.filter((a) => a.status === 'PUBLISHED').length;
@@ -128,6 +178,10 @@ export default React.memo(function DashboardPage({ publishedToday, dailyTarget, 
             <strong>{k.value}</strong>
           </section>
         ))}
+        <button type="button" onClick={() => document.getElementById('api-health')?.scrollIntoView()} className="vd-card desk-stat text-left hover:ring-1 hover:ring-[var(--desk-accent)]">
+          <div><span>API checks passed</span><Key size={16}/></div>
+          <strong aria-live="polite" className={!checkedAt || healthError ? 'text-base' : ''}>{healthValue}</strong>
+        </button>
       </div>
 
       {/* 24h Publish Timeline (Navy bars, Gold target line, Oxblood failures) */}
@@ -199,14 +253,23 @@ export default React.memo(function DashboardPage({ publishedToday, dailyTarget, 
           </div>
         </div>
 
-        <div className="vd-card p-5 space-y-3">
+        <div id="api-health" className="vd-card p-5 space-y-3 scroll-mt-24">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-editorial text-base font-bold">API key health</h2>
-            <span className="text-xs text-[var(--text-muted)]">{healthyCount} / {envProviders.length}</span>
-            <button className="ml-auto rounded-lg border border-[var(--divider)] px-3 py-1 text-xs" onClick={() => setRefresh(n => n + 1)}>Refresh</button>
+            <h2>API key health</h2>
+            <button disabled={checking} className="ml-auto rounded-lg border border-[var(--divider)] px-3 py-1 text-xs disabled:opacity-60"
+              onClick={() => setRefresh(n => n + 1)}>{checking ? 'Checking...' : 'Refresh'}</button>
           </div>
+          <p role="status" className="text-xs text-[var(--text-muted)]">
+            {healthError && 'Could not refresh. '}
+            {checkedAt && (healthError ? 'Last successful check ' : 'Checked ') + checkedAt + ' ? '}
+            Updates every 5 minutes while visible
+          </p>
+          {checkedAt && <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            {[[healthyCount,'Healthy'],[failed,'Failed'],[notSet,'Not set'],[unsupported,'No check']].map(([count,label]) =>
+              <span key={label} className="bg-[var(--input-bg)] px-2 py-1 rounded-md">{count} {label}</span>)}
+          </div>}
           <div className="space-y-2 text-xs">
-            {(envProviders.length ? envProviders : [{ name: 'Loading providers…', configured: false }]).map((k) => (
+            {envProviders.map((k) => (
               <div key={k.name} className="flex gap-3 items-center justify-between py-1.5 border-b border-[var(--divider)] last:border-0">
                 <p className="min-w-0 font-semibold">{k.name.split(' · ')[0]}
                   {k.name.includes(' · ') && <span className="block text-[var(--text-muted)] font-normal">{k.name.split(' · ').slice(1).join(' · ')}</span>}

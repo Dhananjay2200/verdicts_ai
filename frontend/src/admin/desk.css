@@ -87,7 +87,7 @@
 .vd-desk[data-theme=dark] main :is(.text-emerald-600,.text-green-600){color:#65dab2}
 .vd-desk[data-theme=dark] main .text-amber-600{color:#ffc67b}
 .vd-desk[data-theme=dark] main .bg-\[\#14213D\]{background:#273651;color:#ffe1a3}
-.desk-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.desk-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
 .desk-stat{padding:17px}
 .desk-stat>div{display:flex;justify-content:space-between;align-items:center;gap:4px}
 .desk-stat svg{color:var(--desk-accent);flex-shrink:0}
@@ -117,13 +117,10 @@
 .vd-login :is(h1,label){color:var(--vd-text)}
 .vd-login :is(p,button:not([type=submit])){color:var(--vd-text-muted)}
 .vd-login [role=alert]{color:#ffb5bd;background:#822c403b;border-color:#903c50}
-@media(max-width:1150px){.desk-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1320px){.desk-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){
  .desk-stats,.desk-readers{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .desk-stat{padding:13px}
- .desk-stats .desk-stat:last-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
- .desk-stats .desk-stat:last-child strong{margin-top:0}
- .desk-stats .desk-stat:last-child svg{order:-1;margin-right:6px}
  .desk-readers>div{padding:3px 14px;border:0}
  .vd-desk main .vd-card{padding:15px}
  .vd-desk main .vd-card.overflow-x-auto{padding:0}
