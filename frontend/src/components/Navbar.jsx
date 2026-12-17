@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Sun, Moon, Bookmark, Menu, X, Globe2, Layers, Languages, Newspaper, Search, User, ChevronDown, LogOut } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
+import { DESK_FILTERS } from './CategoryRail';
 
 import { labels } from '../legalLabels';
 
@@ -106,6 +107,8 @@ export default function Navbar({
   onSelectLegalNews,
   activeCategory = 'All',
   onSelectCategory,
+  activeDesk = '',
+  onSelectDesk,
   reader = null,
   onOpenLogin,
   onLogoutReader,
@@ -729,49 +732,6 @@ export default function Navbar({
                 </div>
               )}
 
-              {onDateChange && (
-                <div className="space-y-1.5">
-                  <label htmlFor="vd-mobile-date" className="vd-label-sc block">Filter by Date</label>
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1 min-w-0">
-                      <input
-                        id="vd-mobile-date"
-                        type="date"
-                        placeholder="dd/mm/yyyy"
-                        value={selectedDate}
-                        onChange={(e) => {
-                          onDateChange(e.target.value);
-                          setSheetOpen(false);
-                        }}
-                        style={{ background: 'var(--input-bg)' }}
-                        className={`w-full min-h-[44px] px-3.5 py-2 rounded-[8px] border border-[var(--pill-border)] text-sm ${
-                          selectedDate
-                            ? 'text-[var(--text-primary)]'
-                            : 'text-transparent [&::-webkit-datetime-edit]:text-transparent'
-                        }`}
-                      />
-                      {!selectedDate && (
-                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--text-muted)]">
-                          dd/mm/yyyy
-                        </span>
-                      )}
-                    </div>
-                    {selectedDate && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onDateChange('');
-                          setSheetOpen(false);
-                        }}
-                        className="min-h-[44px] px-3 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {onSelectLegalNews && (
                 <button
                   type="button"
@@ -792,17 +752,18 @@ export default function Navbar({
                 </button>
               )}
 
-              {onSelectCategory && (
+              {(onSelectCategory || onSelectDesk) && (
                 <div className="space-y-2">
                   <label className="vd-label-sc block">Categories</label>
                   <div className="flex flex-wrap gap-2">
-                    {RAIL_CATEGORIES.map((cat) => {
-                      const active = activeCategory === cat;
+                    {onSelectCategory && RAIL_CATEGORIES.map((cat) => {
+                      const active = !activeDesk && activeCategory === cat;
                       return (
                         <button
                           key={cat}
                           type="button"
                           onClick={() => {
+                            onSelectDesk?.('');
                             onSelectCategory(cat);
                             setSheetOpen(false);
                           }}
@@ -813,6 +774,27 @@ export default function Navbar({
                           }`}
                         >
                           {cat}
+                        </button>
+                      );
+                    })}
+                    {onSelectDesk && DESK_FILTERS.map((label) => {
+                      const active = activeDesk === label;
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => {
+                            onSelectCategory?.('All');
+                            onSelectDesk(active ? '' : label);
+                            setSheetOpen(false);
+                          }}
+                          className={`min-h-[40px] px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#C9A227] text-[#14213D]'
+                              : 'spatial-pill text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {label}
                         </button>
                       );
                     })}

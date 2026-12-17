@@ -643,6 +643,17 @@ export default function App() {
             }, 80);
           }
         }}
+        activeDesk={deskFilter}
+        onSelectDesk={(d) => {
+          setDeskFilter(d);
+          setRulingsPage(1);
+          if (route.view === 'article') handleGoHome();
+          if (route.view === 'home') {
+            setTimeout(() => {
+              document.getElementById('verdicts-section')?.scrollIntoView({ behavior: 'smooth' });
+            }, 80);
+          }
+        }}
         isLegalNewsActive={railCategory === 'Legal News'}
         onSelectLegalNews={() => {
           const next = railCategory === 'Legal News' ? 'All' : 'Legal News';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
-const DESK_FILTERS = [
+export const DESK_FILTERS = [
   'Supreme Court',
   'High Courts',
   'New laws & amendments',
@@ -17,7 +17,7 @@ export default function CategoryRail({
   onSelectDesk,
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2 border-b border-[var(--divider)] overflow-x-auto">
+    <div className="hidden md:flex items-center justify-between gap-4 py-2 border-b border-[var(--divider)] overflow-x-auto">
       <div
         role="tablist"
         aria-label="Legal Practice Categories"
