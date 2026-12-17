@@ -213,7 +213,8 @@ class DeskTests(unittest.TestCase):
     def test_report_and_image(self):
         self.admin()
         data = self.client.get("/admin-ops/desk-report").json()
-        self.assertEqual(data["categories"],{"Rights":1})
+        self.assertEqual(data["categories"]["Rights"], 1)
+        self.assertGreaterEqual(len(data["categories"]), 14)
         self.assertEqual(len(data["publishTimeline"]),24)
         with self.sessions() as db:
             self.assertFalse(reserve_image(db,{"image_url":"https://images.unsplash.com/photo-one?w=900"}))

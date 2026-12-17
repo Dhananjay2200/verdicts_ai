@@ -22,6 +22,10 @@ def build_report(db):
     reasons = Counter((msg or "Quality threshold")[:110] for ok, msg in audits if not ok)
     topics = db.query(T.id, T.name, T.status, T.category, T.updated_at).order_by(T.updated_at.desc()).limit(40)
     counts = db.query(A.category, func.count(A.id)).filter(A.status=="PUBLISHED").group_by(A.category).all()
+    category_counts = {name: 0 for name in legal_categories(db)}
+    for cat, count in counts:
+        if cat:
+            category_counts[cat] = count
     def repeated(field):
         groups = db.query(func.count(A.id).label("n")).filter(A.status=="PUBLISHED", field.isnot(None),
                   func.trim(field)!="").group_by(
@@ -39,7 +43,7 @@ def build_report(db):
                 lastBlockedAt=last.isoformat() + "Z" if last else None,
                 publishTimeline=list(hours.values()), passRate=round(100*sum(bool(ok) for ok,_ in audits)/len(audits)) if audits else None,
                 failReasons=[dict(reason=k,count=v) for k,v in reasons.most_common(5)],
-                topics=[dict(row._mapping) for row in topics], categories=dict(counts),
+                topics=[dict(row._mapping) for row in topics], categories=category_counts,
                 repeats={name: repeated(field) for name,field in [
                     ("Case name", A.case_name), ("Title", A.title), ("Slug", A.slug), ("Image URL", A.primary_image_url)]})
 
