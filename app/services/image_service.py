@@ -8,6 +8,8 @@ Fetches authentic, region-specific courthouses, apex judicial halls, and constit
 """
 
 import asyncio
+from collections import Counter
+import time
 import hashlib
 import re
 import urllib.parse
@@ -290,54 +292,85 @@ def resolve_jurisdiction(jurisdiction: Optional[str], country: Optional[str], re
 
 class ImageService:
     def __init__(self):
+        self.stats = Counter()
+        self.pages = {}
+        self.cooldown = {}
         self.headers = {
             "User-Agent": "VerdictsAI-LegalBot/2.0 (https://verdicts.in)"
         }
 
     async def _search(self, client, source, query, key=""):
-        try:
-            if source == "Wikimedia Commons":
-                response = await client.get("https://commons.wikimedia.org/w/api.php", params={
-                    "action": "query", "format": "json", "generator": "search",
-                    "gsrnamespace": 6, "gsrsearch": query + " filetype:bitmap", "gsrlimit": 12,
-                    "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1280,
-                    "iiextmetadatafilter": "Artist|LicenseShortName|ImageDescription",
-                })
-                pages = response.raise_for_status().json().get("query", {}).get("pages", {})
-                for page in sorted(pages.values(), key=lambda p: p.get("index", 99)):
-                    for info in page.get("imageinfo", []):
-                        meta = info.get("extmetadata", {})
-                        license_name = meta.get("LicenseShortName", {}).get("value", "")
-                        if license_name not in ("CC0", "Public domain"):
-                            continue
-                        yield (info.get("thumburl") or info.get("url"), page.get("title"),
-                               meta.get("Artist", {}).get("value"), license_name, None)
-            elif source == "Openverse":
-                response = await client.get("https://api.openverse.org/v1/images/", params={
-                    "q": query, "license_type": "commercial", "page_size": 15,
-                    "aspect_ratio": "wide", "mature": "false"})
-                for row in response.raise_for_status().json().get("results", []):
-                    yield (row.get("url"), row.get("title"), row.get("creator"),
-                           (row.get("license") or "").upper(), None)
-            elif source == "Pexels":
-                response = await client.get("https://api.pexels.com/v1/search",
-                    headers={"Authorization": key},
-                    params={"query": query, "orientation": "landscape", "per_page": 20})
-                for row in response.raise_for_status().json().get("photos", []):
-                    yield (row.get("src", {}).get("large2x"), row.get("alt"),
-                           row.get("photographer"), "Pexels License", None)
-            elif source == "Unsplash":
-                response = await client.get("https://api.unsplash.com/search/photos",
-                    headers={"Authorization": "Client-ID " + key},
-                    params={"query": query, "orientation": "landscape", "per_page": 20,
-                            "content_filter": "high"})
-                for row in response.raise_for_status().json().get("results", []):
-                    yield (row.get("urls", {}).get("regular"), row.get("alt_description"),
-                           row.get("user", {}).get("name"), "Unsplash License",
-                           row.get("links", {}).get("download_location"))
-        except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
-            logger.warning("Image search %s failed: %s", source,
-                           getattr(getattr(exc, "response", None), "status_code", type(exc).__name__))
+        # Reuse result pages across this backfill, checking each against the latest DB index.
+        for number in range(1, 5):
+            cache_key = (source, query, number)
+            if cache_key not in self.pages:
+                if time.monotonic() < self.cooldown.get(source, 0):
+                    self.stats[source + " rate limited"] += 1
+                    return
+                try:
+                    items = [item async for item in self._page(client, source, query, key, number)]
+                except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+                    response = getattr(exc, "response", None)
+                    reason = str(response.status_code) if response is not None else type(exc).__name__
+                    self.stats[source + " " + reason] += 1
+                    if reason == "429":
+                        wait = response.headers.get("Retry-After", "")
+                        self.cooldown[source] = time.monotonic() + (int(wait) if wait.isdigit() else 60)
+                    logger.warning("Image search %s failed: %s", source, reason)
+                    return
+                if len(self.pages) >= 128:
+                    self.pages.pop(next(iter(self.pages)))
+                self.pages[cache_key] = items
+            items = self.pages[cache_key]
+            if not items:
+                if number == 1:
+                    self.stats[source + " no eligible results"] += 1
+                return
+            for item in items:
+                yield item
+            if source != "Wikimedia Commons" and len(items) < (15 if source == "Openverse" else 20):
+                return
+
+    async def _page(self, client, source, query, key, number):
+        if source == "Wikimedia Commons":
+            response = await client.get("https://commons.wikimedia.org/w/api.php", params={
+                "action": "query", "format": "json", "generator": "search",
+                "gsrnamespace": 6, "gsrsearch": query + " filetype:bitmap", "gsrlimit": 40, "gsroffset": (number - 1) * 40,
+                "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1280,
+                "iiextmetadatafilter": "Artist|LicenseShortName|ImageDescription",
+            })
+            pages = response.raise_for_status().json().get("query", {}).get("pages", {})
+            for page in sorted(pages.values(), key=lambda p: p.get("index", 99)):
+                for info in page.get("imageinfo", []):
+                    meta = info.get("extmetadata", {})
+                    license_name = meta.get("LicenseShortName", {}).get("value", "")
+                    if license_name not in ("CC0", "Public domain"):
+                        continue
+                    yield (info.get("thumburl") or info.get("url"), page.get("title"),
+                           meta.get("Artist", {}).get("value"), license_name, None)
+        elif source == "Openverse":
+            response = await client.get("https://api.openverse.org/v1/images/", params={
+                "q": query, "license_type": "commercial", "page_size": 15, "page": number,
+                "aspect_ratio": "wide", "mature": "false"})
+            for row in response.raise_for_status().json().get("results", []):
+                yield (row.get("url"), row.get("title"), row.get("creator"),
+                       (row.get("license") or "").upper(), None)
+        elif source == "Pexels":
+            response = await client.get("https://api.pexels.com/v1/search",
+                headers={"Authorization": key},
+                params={"query": query, "orientation": "landscape", "page": number, "per_page": 20})
+            for row in response.raise_for_status().json().get("photos", []):
+                yield (row.get("src", {}).get("large2x"), row.get("alt"),
+                       row.get("photographer"), "Pexels License", None)
+        elif source == "Unsplash":
+            response = await client.get("https://api.unsplash.com/search/photos",
+                headers={"Authorization": "Client-ID " + key},
+                params={"query": query, "orientation": "landscape", "page": number, "per_page": 20,
+                        "content_filter": "high"})
+            for row in response.raise_for_status().json().get("results", []):
+                yield (row.get("urls", {}).get("regular"), row.get("alt_description"),
+                       row.get("user", {}).get("name"), "Unsplash License",
+                       row.get("links", {}).get("download_location"))
 
     async def get_image_for_verdict(self, topic_name, category="General", court_name=None,
                                     jurisdiction=None, country=None, region=None, used=None):
@@ -345,6 +378,7 @@ class ImageService:
         from app.services.image_identity import ImageIndex, image_key
         from app.services.legal_art import photo_hash
 
+        self.stats.clear()
         used = used or ImageIndex()
         settings = get_settings()
         title = clean_html(topic_name)
@@ -377,10 +411,17 @@ class ImageService:
                     return None
                 identity = image_key(url)
                 if identity in seen or used.match(url):
+                    self.stats["repeated/used URL"] += 1
                     return None
                 seen.add(identity)
                 digest = await photo_hash(client, url)
-                return digest if digest and not used.match(url, digest) else None
+                if not digest:
+                    self.stats["image download/validation rejected"] += 1
+                elif used.match(url, digest):
+                    self.stats["visual duplicate"] += 1
+                else:
+                    return digest
+                return None
 
             async def search():
                 for name, photo in SPECIFIC_COURT_IMAGES.items():
@@ -392,6 +433,9 @@ class ImageService:
                 sources = [("Wikimedia Commons", query, ""), ("Openverse", query, ""),
                            ("Pexels", stock, settings.PEXELS_API_KEY),
                            ("Unsplash", stock, settings.UNSPLASH_ACCESS_KEY)]
+                if stock != query:
+                    sources.extend([("Openverse", stock, ""), ("Wikimedia Commons", stock, "")])
+
                 async def first_valid(source, words, key):
                     async for url, caption, author, lic, track in self._search(client, source, words[:100], key):
                         digest = await verify(url)
@@ -409,12 +453,14 @@ class ImageService:
 
                 for source, words, key in sources:
                     if source in ("Pexels", "Unsplash") and not key:
+                        self.stats[source + " missing key"] = 1
                         continue
                     try:
                         found = await asyncio.wait_for(first_valid(source, words, key), timeout=5)
                         if found:
                             return found
                     except (asyncio.TimeoutError, httpx.HTTPError):
+                        self.stats[source + " timeout/request error"] += 1
                         logger.warning("Image lookup unavailable: %s", source)
                 target = resolve_jurisdiction(jurisdiction, country, region)
                 if target == "United States" and not re.search(r"\b(usa|us|united states)\b", location.lower()):
@@ -432,6 +478,7 @@ class ImageService:
             try:
                 return await asyncio.wait_for(search(), timeout=24)
             except asyncio.TimeoutError:
+                self.stats["overall timeout"] += 1
                 return {}
 
 

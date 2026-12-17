@@ -45,7 +45,9 @@ async def run(session, args):
                         article_content=summary, used=used)
             url = image.get("url") or image.get("image_url")
             if not url or not image.get("image_hash"):
-                print("  No verified unique image available.")
+                reasons = ", ".join(f"{name}: {count}" for name, count in service.stats.items())
+                print("  No verified unique image available.", reasons or "No candidates.")
+                print("  AI fallback returned no image." if args.generate else "  AI fallback disabled.")
                 continue
             with session() as db:
                 if not reserve_image(db, dict(image, image_url=url)):
