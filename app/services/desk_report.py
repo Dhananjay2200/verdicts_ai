@@ -48,13 +48,32 @@ from app.database.models import SystemSetting
 
 def legal_categories(db):
     from app.services.discovery_service import CATEGORIES
+    from app.services.india_news import INDIA_CATEGORIES
+    saved = db.query(SystemSetting).filter_by(key="desk_categories_v2").first()
+    if saved:
+        return json.loads(saved.value)
     row = db.query(SystemSetting).filter_by(key="desk_categories").first()
-    return json.loads(row.value) if row else list(CATEGORIES)
+    names = json.loads(row.value) if row else list(CATEGORIES)
+    # Upgrade existing lists lazily. Explicit removals persist on the first save.
+    groups = subtopics(db)
+    for name in INDIA_CATEGORIES:
+        if groups[name] and name not in names:
+            names.append(name)
+    return names
 
 
 def subtopics(db):
+    from app.services.india_news import COURTS, INDIA_CATEGORIES
     row = db.query(SystemSetting).filter_by(key="desk_subtopics").first()
-    return json.loads(row.value) if row else {}
+    groups = json.loads(row.value) if row else {}
+    old = db.query(SystemSetting).filter_by(key="automation_state").first()
+    legacy = json.loads(old.value).get("india_rotation", {}) if old else {}
+    for name, kind in INDIA_CATEGORIES.items():
+        disabled = legacy.get(kind, {}).get("disabled", [])
+        if not groups.get(name):
+            groups[name] = [state for state, court in COURTS.items()
+                            if (court if kind == "courts" else state) not in disabled]
+    return groups
 
 
 def cycle_selection(run):

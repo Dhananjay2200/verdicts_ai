@@ -890,50 +890,20 @@ def category_tracker(_admin=Depends(require_admin), summary: bool = False):
         state = json.loads(saved.value) if saved else {}
         target = int(state.get("daily_target") or get_settings().DAILY_ARTICLE_LIMIT)
         from app.services.desk_report import subtopics
+        from app.services.india_news import COURTS, INDIA_CATEGORIES
         groups = subtopics(db)
         turn, index = divmod(int(state.get("total_runs") or 0),len(names))
         next_name = names[index]
         totals = dict(db.query(A.category, func.count(A.id)).filter(A.status=="PUBLISHED").group_by(A.category).all())
         rows = [{"name":name,"today":counts.get(name,0),"total":totals.get(name,0),"next":name == next_name,
                  "subtopics":groups.get(name,[]),
+                 "stateOptions":list(COURTS) if name in INDIA_CATEGORIES else None,
                  "nextSubtopic":groups[name][(turn + int(i < index)) % len(groups[name])] if groups.get(name) else None,
                  "target":target//len(names)+int(i<target%len(names))} for i,name in enumerate(names)]
         if summary:
-            from app.services.india_news import coverage
-            return {"india": coverage(db, state, start, now), "rows": rows, "publishedToday": sum(counts.values()), "dailyTarget": target}
+            return {"rows": rows, "publishedToday": sum(counts.values()), "dailyTarget": target}
         return rows
 
-
-
-class IndiaToggle(BaseModel):
-    group: str
-    name: str
-    enabled: bool
-
-
-@router.put("/categories/india")
-def set_india_location(payload: IndiaToggle, _admin=Depends(require_admin)):
-    from app.services.india_news import GROUPS, rotation
-    from app.services.scheduler_service import AUTOMATION_STATE_KEY, _default_state
-    from app.database.models import SystemSetting
-    if payload.name not in GROUPS.get(payload.group, []):
-        raise HTTPException(422, "Unknown Indian location.")
-    with SessionLocal() as db:
-        row = db.query(SystemSetting).filter_by(key=AUTOMATION_STATE_KEY).with_for_update().first()
-        if not row:
-            row = SystemSetting(key=AUTOMATION_STATE_KEY, value=json.dumps(_default_state(), default=str))
-            db.add(row)
-        state = json.loads(row.value)
-        desk, _, _ = rotation(state, payload.group)
-        disabled = set(desk.get("disabled", []))
-        if payload.enabled:
-            disabled.discard(payload.name)
-        else:
-            disabled.add(payload.name)
-        desk["disabled"] = sorted(disabled)
-        row.value = json.dumps(state)
-        db.commit()
-    return {"enabled": payload.enabled}
 
 
 class CategoryTopics(BaseModel):
@@ -945,7 +915,10 @@ class CategoryTopics(BaseModel):
 def set_subtopics(payload: CategoryTopics, _admin=Depends(require_admin)):
     from app.database.models import SystemSetting
     from app.services.desk_report import legal_categories
+    from app.services.india_news import COURTS, INDIA_CATEGORIES
     topics = [t.strip() for t in payload.subtopics]
+    if payload.name in INDIA_CATEGORIES and (not topics or any(t not in COURTS for t in topics)):
+        raise HTTPException(422, "Choose at least one Indian state or union territory.")
     if len(topics)>50 or any(not t or "," in t or len(t)>100 for t in topics) or len(set(t.casefold() for t in topics)) != len(topics):
         raise HTTPException(422, "Use up to 50 distinct topics of 1 to 100 characters each.")
     with SessionLocal() as db:
@@ -965,13 +938,25 @@ def set_subtopics(payload: CategoryTopics, _admin=Depends(require_admin)):
 @router.put("/categories")
 def set_categories(names: list[str], _admin=Depends(require_admin)):
     from app.database.models import SystemSetting
-    names = [name.strip() for name in names]
+    from app.services.india_news import INDIA_CATEGORIES
+    canonical = {name.casefold(): name for name in INDIA_CATEGORIES}
+    names = [canonical.get(name.strip().casefold(), name.strip()) for name in names]
     if not 1 <= len(names) <= 100 or any(not name or len(name)>100 for name in names) or len({n.casefold() for n in names}) != len(names):
         raise HTTPException(422, "Provide distinct, non-empty category names.")
     with SessionLocal() as db:
-        row = db.query(SystemSetting).filter_by(key="desk_categories").first()
+        from app.services.desk_report import subtopics
+        groups = subtopics(db)
+        for name in names:
+            if name in INDIA_CATEGORIES and not groups[name]:
+                from app.services.india_news import COURTS
+                saved = db.query(SystemSetting).filter_by(key="desk_subtopics").first()
+                if not saved:
+                    saved = SystemSetting(key="desk_subtopics", value="{}")
+                    db.add(saved)
+                saved.value = json.dumps({**json.loads(saved.value), name: list(COURTS)})
+        row = db.query(SystemSetting).filter_by(key="desk_categories_v2").first()
         if row is None:
-            row = SystemSetting(key="desk_categories")
+            row = SystemSetting(key="desk_categories_v2")
             db.add(row)
         row.value = json.dumps(names)
         db.commit()

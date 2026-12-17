@@ -179,15 +179,11 @@ class AutomationManager:
 
     async def execute_single_autonomous_iteration(self) -> Dict[str, Any]:
         """Rotate Indian state coverage alongside worldwide searches."""
-        from app.services.india_news import search_slot
+        from app.services.india_news import india_slot
         from app.graph.workflow import run_verdict_pipeline
 
-        slot = None
-
         def _mark_start(s: Dict[str, Any]) -> None:
-            nonlocal slot
             s["total_runs"] = int(s.get("total_runs") or 0) + 1
-            slot = search_slot(s["total_runs"], s)
             s["last_run_at"] = datetime.now(timezone.utc).isoformat()
 
         state = self._mutate_state(_mark_start)
@@ -198,6 +194,7 @@ class AutomationManager:
             logger.info(f"[Automation] Dispatching autonomous run #{run_num}: type={article_type}")
             from app.services.desk_report import cycle_selection
             category, subtopic = cycle_selection(run_num)
+            slot = india_slot(category, subtopic)
             result = await run_verdict_pipeline(article_type=article_type, target_category=category, target_subtopic=subtopic, india_slot=slot)
             status = result.get("status")
 

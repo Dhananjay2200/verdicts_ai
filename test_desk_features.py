@@ -180,26 +180,21 @@ class DeskTests(unittest.TestCase):
         self.assertFalse(self.client.post("/publishing/articles/1/pin").json()["pinned"])
 
     def test_india_tracker(self):
+        from app.services.desk_report import cycle_selection
         self.admin()
-        with self.sessions() as db:
-            db.get(VerdictArticle, 1).court = "Allahabad High Court"
-            db.get(VerdictArticle, 2).region = "Goa"
-            db.commit()
         url = "/admin-ops/categories"
-        def tracker():
-            return self.client.get(url + "?summary=true").json()["india"]
-        first = tracker()
-        self.assertEqual(first["courts"]["next"], "Allahabad")
-        self.assertEqual(sum(r["total"] for r in first["laws"]["rows"]), 0)
-        payload = {"group":"courts", "name":"Allahabad", "enabled":False}
-        self.assertEqual(self.client.put(url + "/india", json=payload).status_code, 200)
-        updated = tracker()["courts"]
-        self.assertEqual(updated["next"], "Andhra Pradesh")
-        self.assertEqual(updated["enabled"], 24)
-        self.assertEqual(updated["rows"][0]["total"], 1)
-        self.assertFalse(updated["rows"][0]["enabled"])
-        payload["name"] = "Unknown"
-        self.assertEqual(self.client.put(url + "/india", json=payload).status_code, 422)
+        rows = self.client.get(url + "?summary=true").json()["rows"]
+        court, law = "Indian High Courts", "Indian State Laws"
+        self.assertEqual([r["name"] for r in rows[-2:]], [court, law])
+        self.assertEqual(len(rows[-1]["subtopics"]), 36)
+        self.assertEqual(self.client.put(url, json=["Rights", court, law]).status_code, 200)
+        for name, states in [(court, ["Goa", "Gujarat"]), (law, ["Kerala", "Delhi"])]:
+            self.assertEqual(self.client.put(url+"/subtopics", json={"name":name,"subtopics":states}).status_code, 200)
+        self.assertEqual([cycle_selection(i) for i in range(1, 8)],
+            [("Rights",None),(court,"Goa"),(law,"Kerala"),("Rights",None),
+             (court,"Gujarat"),(law,"Delhi"),("Rights",None)])
+        for invalid in [[], ["Bombay High Court"]]:
+            self.assertEqual(self.client.put(url+"/subtopics", json={"name":court,"subtopics":invalid}).status_code, 422)
 
     def test_categories(self):
         self.admin()

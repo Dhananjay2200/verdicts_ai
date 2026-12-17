@@ -280,7 +280,7 @@ class DiscoveryService:
                 live_news = await state_news(service, india_slot, cat)
                 if live_news:
                     jur = "India & South Asia"
-            if not live_news:
+            else:
                 live_news = await service.fetch_latest_news(jurisdiction=jur, category=cat, limit=10)
             from app.database.models import DeskDecision
             from app.services.desk_dedup import DISCOVERY_SKIP

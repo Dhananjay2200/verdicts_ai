@@ -1,27 +1,14 @@
 import unittest
 from unittest.mock import AsyncMock
 
-from app.services.india_news import COURTS, search_slot, state_news
+from app.services.india_news import COURTS, india_slot, state_news
 
 
 class IndiaCoverage(unittest.IsolatedAsyncioTestCase):
-    def test_rotation(self):
-        state = {}
-        slots = [search_slot(run, state) for run in range(1, 361)]
-        self.assertEqual(slots.count(None), 288)
-        self.assertEqual(len(set(COURTS.values())), 25)
-        self.assertEqual({COURTS[s[0]] for s in slots if s and s[1]}, set(COURTS.values()))
-        self.assertEqual({s[0] for s in slots if s and not s[1]}, set(COURTS))
-        for desk in state["india_rotation"].values():
-            self.assertEqual(desk["cycles"], 1)
-
-    def test_disabled(self):
-        state = {"india_rotation": {"courts": {"disabled": ["Allahabad"]}}}
-        self.assertEqual(search_slot(5, state), ("Andhra Pradesh", True))
-        state["india_rotation"]["courts"]["disabled"] = list(COURTS.values())
-        self.assertFalse(search_slot(15, state)[1])
-        state["india_rotation"]["laws"]["disabled"] = list(COURTS)
-        self.assertIsNone(search_slot(20, state))
+    def test_selection(self):
+        self.assertIsNone(india_slot("Privacy", "Gujarat"))
+        self.assertEqual(india_slot("Indian High Courts", "Goa"), ("Goa", True))
+        self.assertEqual(india_slot("Indian State Laws", "Goa"), ("Goa", False))
 
     async def test_matching(self):
         service = AsyncMock()
