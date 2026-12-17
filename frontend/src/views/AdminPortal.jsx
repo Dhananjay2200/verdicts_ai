@@ -481,7 +481,7 @@ export default function AdminPortal({
           )}
 
           {activeNav === 'pipeline' && (
-            <PipelinePage token={token}
+            <PipelinePage token={token} publishedToday={publishedToday} dailyTarget={dailyTarget}
               stats={stats}
               topics={topics}
               articles={articles}
