@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Layers, Target, Clock, CheckCircle2, RefreshCw, Plus, Pencil, Trash2, Tags} from 'lucide-react';
+import {Layers, Target, Clock, Repeat, RefreshCw, Plus, Pencil, Trash2, Tags} from 'lucide-react';
 import {apiUrl} from '../../config';
 
 export default function CategoriesPage({tracker, refreshTracker, token, articles = []}) {
@@ -43,11 +43,16 @@ export default function CategoriesPage({tracker, refreshTracker, token, articles
   const next = rows.find(r => r.next);
   const sum = key => rows.reduce((n,r) => n + Number(r[key] || 0), 0);
   const reached = r => r.target > 0 && r.today >= r.target;
+  // A shorter final cycle only needs categories with an outstanding slot.
+  const totalCycles = Math.max(0, ...rows.map(row => row.target));
+  const completedCycles = rows.reduce((completed, row) =>
+    row.today < row.target ? Math.min(completed, row.today) : completed, totalCycles);
+  const currentCycle = Math.min(completedCycles + 1, totalCycles);
   const stats = [
     ['Published / Target', tracker ? tracker.publishedToday + ' / ' + tracker.dailyTarget : '-', Target],
     ['Active categories', rows.length, Layers],
     ['Next category', next?.name || 'No category scheduled', Clock],
-    ['Targets met', rows.filter(reached).length + ' / ' + rows.length, CheckCircle2],
+    ['Cycles completed', rows.length ? completedCycles + ' / ' + totalCycles : '-', Repeat],
   ];
   const primary = 'desk-action h-10 px-4 text-xs inline-flex items-center justify-center gap-2';
   const secondary = 'desk-tool text-xs font-semibold';
@@ -110,6 +115,9 @@ export default function CategoriesPage({tracker, refreshTracker, token, articles
       {stats.map(([label,value,Icon])=><div key={label} className="vd-card desk-stat">
         <div><span>{label}</span><Icon size={16}/></div>
         <strong className={Icon===Clock ? 'text-base' : ''}>{!rows.length && busy ? '...' : value}</strong>
+        {Icon === Repeat && totalCycles > 0 && <p className={muted + ' mt-1'}>
+          {completedCycles === totalCycles ? 'All cycles complete' : 'Current cycle ' + currentCycle}
+        </p>}
       </div>)}
     </div>
     <div className="vd-card overflow-hidden">
