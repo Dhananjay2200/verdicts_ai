@@ -1,6 +1,6 @@
 import { categoryLine } from '../services/articleLabels';
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Gavel, Landmark, Scale, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, BookOpen, ChevronDown, Gavel, Landmark, Scale, ShieldCheck } from 'lucide-react';
 import { formatVerdictDate } from '../services/api';
 
 import { highCourt, inState, states } from '../services/india';
@@ -40,6 +40,24 @@ function MiniReportCard({ article, onOpen }) {
 
 export default function VerdictsSections({ articles = [], onOpenArticle, onSelectCategory, onQuickSearch }) {
   const [hcState, setHcState] = useState('All High Courts');
+  const [hcOpen, setHcOpen] = useState(false);
+  const hcRef = useRef(null);
+
+  useEffect(() => {
+    if (!hcOpen) return;
+    const onPointerDown = (e) => {
+      if (hcRef.current && !hcRef.current.contains(e.target)) setHcOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setHcOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [hcOpen]);
 
   const supremeCourt = useMemo(
     () =>
@@ -102,11 +120,52 @@ export default function VerdictsSections({ articles = [], onOpenArticle, onSelec
 
         <section aria-label="High Courts">
           <SectionHeader eyebrow="State Benches" title="High Courts" />
-          <select aria-label="High Courts by Indian state or territory" className="w-full mb-3 p-2 rounded border bg-[var(--vd-surface)] text-sm"
-            value={hcState} onChange={e => setHcState(e.target.value)}>
-            <option>All High Courts</option>
-            {states.map(state => <option key={state}>{state}</option>)}
-          </select>
+          <div ref={hcRef} className="relative mb-3">
+            <button
+              type="button"
+              onClick={() => setHcOpen((o) => !o)}
+              aria-label="High Courts by Indian state or territory"
+              aria-expanded={hcOpen}
+              aria-haspopup="listbox"
+              className="spatial-pill w-full px-3.5 py-2 rounded-lg text-sm font-medium text-[var(--text-primary)] flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span className="truncate">{hcState}</span>
+              <ChevronDown
+                size={15}
+                className={`shrink-0 text-[#C9A227] transition-transform duration-150 ${hcOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {hcOpen && (
+              <div
+                role="listbox"
+                aria-label="High Courts by Indian state or territory"
+                className="vd-card absolute left-0 right-0 mt-1.5 z-30 rounded-lg border border-[var(--pill-border)] shadow-xl max-h-[55vh] overflow-y-auto overscroll-contain p-1.5 space-y-0.5"
+              >
+                {['All High Courts', ...states].map((state) => {
+                  const active = hcState === state;
+                  return (
+                    <button
+                      key={state}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => {
+                        setHcState(state);
+                        setHcOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-1.5 rounded-md text-xs sm:text-sm transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#C9A227] text-[#14213D] font-semibold'
+                          : 'text-[var(--text-primary)] hover:bg-[#C9A227]/15'
+                      }`}
+                    >
+                      {state}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="space-y-3">
             {highCourts.length === 0 ? (
               <div className="vd-card p-6 text-center space-y-3">
