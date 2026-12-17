@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import BrandLoader from '../../components/BrandLoader';
+import { Sparkles, Layers, ListPlus, LoaderCircle } from 'lucide-react';
 
 export default function GeneratePage({ token, categories: discovered = [], onTriggerGenerate, onGenerate }) {
   const [brief, setBrief] = useState('');
@@ -17,14 +16,16 @@ export default function GeneratePage({ token, categories: discovered = [], onTri
   const [articleType,setArticleType] = useState("VERDICT_BRIEF");
   const [mode, setMode] = useState('buffer'); // 'publish' | 'buffer' | 'draft'
   const [bulkText, setBulkText] = useState('');
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState('');
+  const [progress, setProgress] = useState('');
+  const lines = bulkText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const [result, setResult] = useState('');
   const triggerFn = onTriggerGenerate || onGenerate;
 
   const handleSingle = async (e) => {
     e.preventDefault();
     if (!brief.trim() || running) return;
-    setRunning(true);
+    setRunning('single');
     setResult('');
     try {
       const outcome = await triggerFn({ brief: brief.trim(), category, mode, articleType });
@@ -33,103 +34,97 @@ export default function GeneratePage({ token, categories: discovered = [], onTri
     } catch (err) {
       setResult(err?.message || 'Generation failed.');
     } finally {
-      setRunning(false);
+      setRunning('');
     }
   };
 
   const handleBulk = async (e) => {
     e.preventDefault();
-    const lines = bulkText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 50);
-    if (lines.length === 0 || running) return;
-    setRunning(true);
+    if (!lines.length || lines.length > 50 || running) return;
+    setRunning('bulk');
     setResult('');
     try {
-      for (const line of lines) {
-        await triggerFn?.({ brief: line, category, mode, articleType });
+      for (const [index, line] of lines.entries()) {
+        setProgress(`Processing ${index + 1} of ${lines.length}`);
+        await triggerFn({ brief: line, category, mode, articleType });
+        setBulkText(lines.slice(index + 1).join("\n"));
       }
       setResult(`Processed ${lines.length} briefs from bulk list.`);
       setBulkText('');
     } catch (err) {
       setResult(err?.message || 'Bulk generation failed.');
     } finally {
-      setRunning(false);
+      setRunning('');
     }
   };
 
+  const field = "w-full min-w-0 h-11 px-3 rounded-lg text-sm";
+  const action = "inline-flex items-center justify-center gap-2 px-5 h-10 text-sm rounded-lg font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
+  const options = categories.length ? categories : ['Constitutional & Democratic Law', 'Criminal Justice', 'Tech & Privacy'];
+
   return (
-    <div className="space-y-6">
-      <div className="pb-2 border-b-2 border-[#C9A227]">
-        <span className="vd-label-sc block">AI Engine</span>
-        <h1 className="font-editorial text-2xl font-bold">Generate Ruling or Explainer</h1>
+    <div className="space-y-5">
+      <div>
+        <h1>Generate article</h1>
+        <p className="mt-1 text-sm text-[var(--vd-text-muted)]">Create a judgment analysis or legal news article from a short brief.</p>
       </div>
 
-      {running && (
-        <div className="vd-card p-6 flex items-center justify-center">
-          <BrandLoader label="Running research → write → quality gate → image…" />
-        </div>
-      )}
+      <form onSubmit={handleSingle} className="vd-card p-4 sm:p-6 space-y-5">
+        <h2 className="flex items-center gap-2">
+          <Sparkles size={18} className="text-[var(--desk-accent)]" /> Single brief
+        </h2>
+        <input aria-label="Legal brief" className={field} required disabled={!!running}
+          placeholder="e.g. Supreme Court bail guidelines under BNSS Section 482"
+          value={brief} onChange={e => setBrief(e.target.value)} />
+        <fieldset disabled={!!running} className="grid min-w-0 gap-4 lg:grid-cols-[1.4fr_1fr_1.1fr]">
+          <label className="grid min-w-0 gap-2 text-xs font-semibold">
+            Category
+            <select className={field} value={category} onChange={e => setCategory(e.target.value)}>
+              {options.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="grid min-w-0 gap-2 text-xs font-semibold">
+            Article type
+            <select className={field} value={articleType} onChange={e => setArticleType(e.target.value)}>
+              <option value="VERDICT_BRIEF">Judgment analysis</option>
+              <option value="LEGAL_NEWS">Legal news</option>
+            </select>
+          </label>
+          <label className="grid min-w-0 gap-2 text-xs font-semibold">
+            Publishing mode
+            <select className={field} value={mode} onChange={e => setMode(e.target.value)}>
+              <option value="publish">Publish if quality passes</option>
+              <option value="buffer">Add to buffer</option>
+              <option value="draft">Save as draft</option>
+            </select>
+          </label>
+        </fieldset>
+        <button type="submit" disabled={!!running} className={'desk-action ' + action}>
+          {running === 'single' ? <><LoaderCircle size={16} className="animate-spin" /> Generating...</> :
+            <><Sparkles size={16} /> Generate article</>}
+        </button>
+      </form>
 
-      {result && (
-        <div role="status" className="rounded-[8px] border border-[#C9A227] bg-[#C9A227]/12 px-4 py-3 text-xs font-semibold">
-          {result}
-        </div>
-      )}
+      {result && <div role="status" className="vd-card p-4 text-sm font-semibold">{result}</div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <form onSubmit={handleSingle} className="vd-card p-5 space-y-4">
-          <h2 className="font-editorial text-lg font-bold">Write an article from one line</h2>
-          <div className="space-y-1">
-            <label className="text-xs font-semibold">One-line legal brief</label>
-            <input
-              type="text"
-              required
-              value={brief}
-              onChange={(e) => setBrief(e.target.value)}
-              placeholder="e.g. Supreme Court bail guidelines under BNSS Section 482"
-              className="h-10 w-full rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] px-3 text-xs outline-none focus:border-[#C9A227]"
-            />
+      <form onSubmit={handleBulk} className="vd-card p-4 sm:p-6 space-y-4">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2"><Layers size={18} className="text-[var(--desk-accent)]" /> Bulk briefs</h2>
+            <span className="text-xs tabular-nums text-[var(--vd-text-muted)]">{lines.length} / 50</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="space-y-1 text-xs">
-              <span className="font-semibold">Category</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-10 w-full rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] px-3">
-                {(categories.length ? categories : ['Constitutional & Democratic Law', 'Criminal Justice', 'Tech & Privacy']).map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="font-semibold">Mode</span>
-              <select aria-label="Article type" value={articleType} onChange={e=>setArticleType(e.target.value)} className="w-full bg-[var(--input-bg)] h-10">
-                <option value="VERDICT_BRIEF">Judgment analysis</option>
-                <option value="LEGAL_NEWS">Legal news</option>
-              </select>
-              <select value={mode} onChange={(e) => setMode(e.target.value)} className="h-10 w-full rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] px-3">
-                <option value="publish">Publish if quality passes</option>
-                <option value="buffer">Add to buffer</option>
-                <option value="draft">Save as draft</option>
-              </select>
-            </label>
-          </div>
-          <button type="submit" disabled={running} className="desk-action h-10 rounded-[8px] bg-[#14213D] text-[#C9A227] px-5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50">
-            <Sparkles className="w-4 h-4" /> Generate Article
-          </button>
-        </form>
-
-        <form onSubmit={handleBulk} className="vd-card p-5 space-y-4">
-          <h2 className="font-editorial text-lg font-bold">Bulk Brief (up to 50 lines)</h2>
-          <textarea
-            rows={6}
-            value={bulkText}
-            onChange={(e) => setBulkText(e.target.value)}
-            placeholder="Paste one topic or case brief per line (max 50)…"
-            className="w-full rounded-[8px] border border-[var(--divider)] bg-[var(--input-bg)] p-3 text-xs outline-none focus:border-[#C9A227]"
-          />
-          <button type="submit" disabled={running} className="h-10 rounded-[8px] border border-[#C9A227] bg-[#C9A227]/15 text-[var(--text-primary)] px-5 text-xs font-bold cursor-pointer disabled:opacity-50">
-            Queue Bulk Briefs
-          </button>
-        </form>
-      </div>
+          <p className="mt-2 text-sm text-[var(--vd-text-muted)]">Use the settings above for every brief. Keep this page open while they run.</p>
+        </div>
+        <textarea aria-label="Bulk briefs" rows={5} disabled={!!running} value={bulkText}
+          onChange={e => setBulkText(e.target.value)} placeholder="Paste one legal topic or case per line"
+          className="block w-full resize-y rounded-lg p-3 text-sm" />
+        {lines.length > 50 && <p role="alert">Enter up to 50 briefs per batch.</p>}
+        <button type="submit" disabled={!!running || lines.length > 50 || !lines.length}
+          className={action + ' border border-[var(--divider)] hover:bg-[var(--input-bg)]'}>
+          {running === 'bulk' ? <><LoaderCircle size={16} className="animate-spin" /> {progress}</> :
+            <><ListPlus size={17} className="text-[var(--desk-accent)]" /> Generate batch</>}
+        </button>
+      </form>
     </div>
   );
 }
