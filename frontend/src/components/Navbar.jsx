@@ -1,10 +1,89 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User, ChevronDown, LogOut } from 'lucide-react';
+import { Sun, Moon, Bookmark, Menu, X, Globe2, Layers, Languages, Newspaper, Search, User, ChevronDown, LogOut } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
 import { labels } from '../legalLabels';
+
+function ThemedHeaderDropdown({ label, icon: Icon, value, options, onChange, maxWidth = 'max-w-[175px]' }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const current = options.find((o) => o.value === value) || options[0];
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex items-center gap-1.5 px-3 min-h-[40px] rounded-[8px] spatial-pill text-xs text-[var(--text-primary)] font-medium cursor-pointer ${maxWidth}`}
+      >
+        {Icon && <Icon className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />}
+        <span className="truncate">{current?.label || ''}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="listbox"
+            aria-label={label}
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.16 }}
+            className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(90vw,280px)] max-h-[55vh] overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--pill-border)] p-1.5 shadow-xl vd-card"
+          >
+            <div className="flex flex-col gap-0.5">
+              {options.map((opt) => {
+                const active = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      onChange?.(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-[8px] text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#C9A227] text-[#14213D] font-semibold'
+                        : 'text-[var(--text-primary)] hover:bg-[#C9A227]/15'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export default function Navbar({
   ui = labels.en,
@@ -28,6 +107,12 @@ export default function Navbar({
   onSearchChange,
   selectedDate = '',
   onDateChange,
+  language = 'en',
+  enabledLanguages = ['en'],
+  onLanguageChange,
+  legalCategories = [],
+  selectedLegalCategory = '',
+  onLegalCategoryChange,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -173,6 +258,20 @@ export default function Navbar({
               </button>
             )}
 
+            {onLegalCategoryChange && legalCategories.length > 0 && (
+              <ThemedHeaderDropdown
+                label="Filter by legal category"
+                icon={Layers}
+                value={selectedLegalCategory}
+                onChange={onLegalCategoryChange}
+                maxWidth="max-w-[165px]"
+                options={[
+                  { value: '', label: ui[0] || 'All categories' },
+                  ...legalCategories.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+            )}
+
             {onJurisdictionChange && (
               <div ref={jurisdictionRef} className="relative">
                 <button
@@ -316,6 +415,20 @@ export default function Navbar({
               )
             )}
 
+            {onLanguageChange && enabledLanguages.length > 1 && (
+              <ThemedHeaderDropdown
+                label="Language"
+                icon={Languages}
+                value={language}
+                onChange={onLanguageChange}
+                maxWidth="max-w-[130px]"
+                options={enabledLanguages.map((code) => ({
+                  value: code,
+                  label: new Intl.DisplayNames([code], { type: 'language' }).of(code) || code,
+                }))}
+              />
+            )}
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -408,6 +521,20 @@ export default function Navbar({
                 </button>
               )
             )}
+            {onLanguageChange && enabledLanguages.length > 1 && (
+              <ThemedHeaderDropdown
+                label="Language"
+                icon={Languages}
+                value={language}
+                onChange={onLanguageChange}
+                maxWidth="max-w-[130px]"
+                options={enabledLanguages.map((code) => ({
+                  value: code,
+                  label: new Intl.DisplayNames([code], { type: 'language' }).of(code) || code,
+                }))}
+              />
+            )}
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -506,7 +633,21 @@ export default function Navbar({
                 </button>
               </div>
 
-              {onJurisdictionChange && (
+              {onLegalCategoryChange && legalCategories.length > 0 && (
+              <ThemedHeaderDropdown
+                label="Filter by legal category"
+                icon={Layers}
+                value={selectedLegalCategory}
+                onChange={onLegalCategoryChange}
+                maxWidth="max-w-[165px]"
+                options={[
+                  { value: '', label: ui[0] || 'All categories' },
+                  ...legalCategories.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+            )}
+
+            {onJurisdictionChange && (
                 <div className="space-y-1.5">
                   <label className="vd-label-sc block">Jurisdiction</label>
                   <button

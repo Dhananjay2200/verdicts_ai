@@ -600,40 +600,29 @@ export default function App() {
   return (
     <AdsProvider>
     <div className="relative min-h-screen text-[var(--text-primary)] flex flex-col overflow-x-hidden">
-      <div className="bg-[#14213D] text-white px-4 py-2 text-xs flex gap-3 items-center justify-center flex-wrap">
-        <span>General legal information, not legal advice. Consult a lawyer for your specific situation.</span>
-        {enabled.length > 1 && <select className="rounded border border-[#C9A227] bg-[#14213D] p-1" aria-label="Language"
-          value={language} onChange={e => {
-            const code = e.target.value;
-            prepareTranslation(code);
-            setPreferred(code);
-            localStorage.setItem('vd_language', code);
-          }}>
-          {enabled.map(code => <option key={code} value={code}>{new Intl.DisplayNames([code], {type:'language'}).of(code)}</option>)}
-        </select>}
-      </div>
       {language !== 'en' && cards.message && ['home','rulings'].includes(route.view) &&
         <p role="status" className="text-center text-sm p-2">
           {cards.message === 'waiting' ? 'Translating headlines...' : 'Some headlines are in English. Open an article to request translation.'}
         </p>}
-      {route.view === 'home' && <nav aria-label="Legal desk" className="mx-auto flex max-w-full items-center gap-4 overflow-x-auto px-4 py-3 text-xs font-semibold whitespace-nowrap">
-        <select aria-label="Legal category" className="bg-[var(--vd-surface)] rounded border border-[var(--divider)] p-2"
-          value={deskFilter.startsWith('category:') ? deskFilter : ''} onChange={e=>setDeskFilter(e.target.value)}>
-          <option value="">{ui[0]}</option>
-          {legalCategories.map(name=><option key={name} value={'category:'+name}>{name}</option>)}
-        </select>
-        <select aria-label="Indian state laws and rulings" className="max-w-[180px] rounded border p-1.5 bg-[#14213D] text-white"
-          value={deskFilter.startsWith('state:') ? deskFilter : ''} onChange={e=>{setDeskFilter(e.target.value); setRulingsPage(1);}}>
-          <option value="">Indian state laws</option>
-          {states.map(state => <option key={state} value={'state:' + state}>{state}</option>)}
-        </select>
-        {deskFilter && <button onClick={()=>setDeskFilter('')}>Clear</button>}
-      </nav>}
       {/* Floating Shrinking Navbar */}
       <Navbar
         ui={ui}
         theme={theme}
         onToggleTheme={toggleTheme}
+        language={language}
+        enabledLanguages={enabled}
+        onLanguageChange={(code) => {
+          prepareTranslation(code);
+          setPreferred(code);
+          localStorage.setItem('vd_language', code);
+        }}
+        legalCategories={legalCategories}
+        selectedLegalCategory={deskFilter.startsWith('category:') ? deskFilter.slice(9) : ''}
+        onLegalCategoryChange={(cat) => {
+          setDeskFilter(cat ? 'category:' + cat : '');
+          setRulingsPage(1);
+          if (route.view !== 'home') handleGoHome();
+        }}
         selectedJurisdiction={selectedJurisdiction}
         onJurisdictionChange={(jur) => {
           setSelectedJurisdiction(jur);
