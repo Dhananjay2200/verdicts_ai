@@ -356,6 +356,14 @@ from sqlalchemy import text
 from app.database.models import TeamLogin
 
 
+def team_password_status():
+    if not settings.TEAM_PASSWORD.strip():
+        return "missing"
+    if settings.TEAM_PASSWORD == settings.ADMIN_PASSWORD:
+        return "same_as_owner"
+    return "configured"
+
+
 def team_member(db, username):
     binding = db.get(TeamLogin, username.lower())
     if not binding:
@@ -525,8 +533,11 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
     username = req.username.strip()
     owner = bool(username) and username == settings.ADMIN_USERNAME
     member = None if owner else team_member(db, username)
-    password = settings.ADMIN_PASSWORD if owner else settings.TEAM_PASSWORD
-    valid = bool(password and (owner or (member and password != settings.ADMIN_PASSWORD))
+    is_owner_role = owner or bool(member and member.get("role") == "Owner")
+    password = settings.ADMIN_PASSWORD if is_owner_role else settings.TEAM_PASSWORD
+    if member and not is_owner_role and team_password_status() != "configured":
+        logging.getLogger(__name__).warning("Team login unavailable. Check TEAM_PASSWORD configuration.")
+    valid = bool(password and (is_owner_role or (member and team_password_status() == "configured"))
                  and hmac.compare_digest(req.password.encode(), password.encode()))
     if valid:
         email = (settings.ADMIN_EMAIL if owner else member["email"]).strip().lower()
