@@ -4,7 +4,7 @@ import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } fro
 export default function StampCard({
   outcome = 'UPHELD',
   docket = 'DOCKET NO. 2026-SC-418',
-  court = 'Apex Court of Record',
+  court = 'Uncategorized',
   onClick,
 }) {
   const cardRef = useRef(null);

@@ -1,3 +1,4 @@
+import { categoryLine } from './services/articleLabels';
 import AdBanner, { AdsProvider } from './components/AdBanner';
 import { labels } from './legalLabels';
 import { publicSiteConfig, useGoogleAnalytics } from './services/googleAnalytics';
@@ -991,7 +992,7 @@ export default function App() {
                         {item.title}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] mt-1 truncate">
-                        {item.court || item.jurisdiction}
+                        {categoryLine(item)}
                       </div>
                     </div>
                     <button

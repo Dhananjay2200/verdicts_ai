@@ -1,3 +1,4 @@
+import { articleLabels } from '../services/articleLabels';
 import AdBanner from './AdBanner';
 import { useTranslations } from '../useTranslations';
 import React, { useEffect, useState } from 'react';
@@ -202,7 +203,7 @@ export default function ArticleDetail({
 
   const handleCopyCitation = () => {
     if (!article) return;
-    const text = `${article.case_name || article.title}, ${article.citation || ''} (${article.court || 'Court of Record'}).`;
+    const text = `${article.case_name || article.title}, ${article.citation || ''} (${article.court || article.category || 'Verdicts'}).`;
     navigator.clipboard?.writeText(text);
     setCopiedCitation(true);
     setTimeout(() => setCopiedCitation(false), 2000);
@@ -229,6 +230,9 @@ export default function ArticleDetail({
   }
 
   if (!article) return null;
+  const { stored, court, category } = articleLabels(article);
+  const subject = category || 'Uncategorized';
+  const field = stored ? 'Court' : court ? 'Court type in headline' : 'Category';
 
   const isBreaking = article.article_type === 'LEGAL_NEWS' || article.is_landmark;
   const officialSourceUrl = article.source_url;
@@ -378,18 +382,18 @@ export default function ArticleDetail({
             </div>
 
             <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-              <div>
-                <dt className="text-xs font-semibold text-[var(--text-muted)]">Court</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{article.court}</dd>
+              <div className={court ? '' : 'lg:col-span-2'}>
+                <dt className="text-xs font-semibold text-[var(--text-muted)]">{field}</dt>
+                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{court || subject}</dd>
               </div>
               <div>
                 <dt className="text-xs font-semibold text-[var(--text-muted)]">Decision Date</dt>
                 <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{article.decision_date}</dd>
               </div>
-              <div>
+              {court && <div>
                 <dt className="text-xs font-semibold text-[var(--text-muted)]">Category</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{article.category}</dd>
-              </div>
+                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{subject}</dd>
+              </div>}
               <div>
                 <dt className="text-xs font-semibold text-[var(--text-muted)]">Jurisdiction</dt>
                 <dd className="mt-0.5 font-medium text-[var(--text-primary)]">{article.jurisdiction}</dd>
@@ -490,12 +494,12 @@ export default function ArticleDetail({
             {/* FAQ Accordion */}
             <details className="rounded-[8px] border border-[var(--divider)] p-4">
               <summary className="cursor-pointer font-editorial text-base font-bold text-[var(--text-primary)]">
-                Frequently Asked Questions about this Ruling
+                Frequently Asked Questions
               </summary>
               <div className="mt-3 space-y-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                 <p>
-                  <strong>Which court decided this matter?</strong>{' '}
-                  {article.court || article.jurisdiction || 'Appellate Court of Record'} ({article.citation || 'Official Citation'}).
+                  <strong>{stored ? 'Which court is listed?' : 'What legal category does this article cover?'}</strong>{' '}
+                  {stored || subject}.
                 </p>
                 <p>
                   <strong>Is this legal advice?</strong> No. General legal information, not legal advice. Consult a lawyer for your situation.

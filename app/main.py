@@ -309,7 +309,11 @@ async def serve_llms_full_txt(request: Request, db: Session = Depends(get_db)):
     for art in published:
         chunks.append(f"## {art.title}")
         chunks.append(f"URL: {base_url}/article/{art.slug}")
-        chunks.append(f"Jurisdiction: {art.jurisdiction} | Court: {art.court or 'Court of Record'} | Category: {art.category}")
+        court = (art.court or "").strip()
+        if court.lower() in {"court not specified", "not specified", "unknown", "n/a", "court of record"}:
+            court = ""
+        court_info = f" | Court: {court}" if court else ""
+        chunks.append(f"Jurisdiction: {art.jurisdiction}{court_info} | Category: {art.category or 'Uncategorized'}")
         if art.citation:
             chunks.append(f"Citation: {art.citation}")
         if art.key_holding:

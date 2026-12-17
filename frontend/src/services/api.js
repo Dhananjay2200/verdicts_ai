@@ -1,3 +1,4 @@
+import { articleLabels } from './articleLabels';
 /**
  * Verdicts — Backend API Service
  * Maps cleanly to the FastAPI backend endpoints under /api/v1.
@@ -118,14 +119,14 @@ export function normalizeArticle(raw) {
     case_name: raw.case_name || raw.title || 'Untitled Judicial Record',
     slug: raw.slug || String(raw.id || ''),
     articleCategory: raw.category || null,
-    court: raw.court || raw.court_name || 'Court not specified',
+    court: articleLabels(raw).stored || '',
     jurisdiction: raw.jurisdiction || 'International',
     country: raw.country || raw.jurisdiction || 'Global',
     region: raw.region || raw.jurisdiction || 'Apex Jurisdiction',
-    category: raw.category || 'Constitutional & Democratic Law',
+    category: raw.category?.trim() || 'Uncategorized',
     citation: raw.citation || raw.case_citation || 'Citation not supplied',
     decision_date: formatVerdictDate(raw),
-    bench: raw.bench || 'Bench not specified',
+    bench: raw.bench && !/^bench not specified$/i.test(raw.bench.trim()) ? raw.bench : '',
     vote_split: raw.vote_split || null,
     key_holding: raw.key_holding || '',
     summary: raw.summary || raw.meta_description || raw.key_holding || '',

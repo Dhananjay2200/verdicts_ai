@@ -1,3 +1,4 @@
+import { articleLabels } from '../services/articleLabels';
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -14,6 +15,7 @@ export default function ArticleModal({
   const [copiedCitation, setCopiedCitation] = useState(false);
 
   if (!article) return null;
+  const { stored, court, category } = articleLabels(article);
 
   const displayCountry = article.country || article.jurisdiction || "Global";
   const displayRegion = article.region || (article.jurisdiction !== displayCountry ? article.jurisdiction : "Apex Jurisdiction");
@@ -24,7 +26,7 @@ export default function ArticleModal({
   }) : "November 2026");
 
   const handleCopyCitation = () => {
-    const citationText = `${article.case_name || article.title}, ${article.citation || ""} (${article.court || "Supreme Court"}).`;
+    const citationText = `${article.case_name || article.title}, ${article.citation || ""} (${stored || category || "Verdicts"}).`;
     navigator.clipboard.writeText(citationText);
     setCopiedCitation(true);
     setTimeout(() => setCopiedCitation(false), 2500);
@@ -115,8 +117,8 @@ export default function ArticleModal({
             {/* Judicial Matrix Grid (User-facing - no internal score) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 text-xs">
               <div className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800">
-                <span className="text-[10px] text-slate-500 uppercase font-semibold">Presiding Court</span>
-                <div className="font-medium text-slate-200 truncate mt-0.5">{article.court || "Apex Court"}</div>
+                <span className="text-[10px] text-slate-500 uppercase font-semibold">{stored ? 'Court' : court ? 'Court type in headline' : 'Category'}</span>
+                <div className="font-medium text-slate-200 break-words mt-0.5">{court || category || 'Uncategorized'}</div>
               </div>
 
               <div className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800">
