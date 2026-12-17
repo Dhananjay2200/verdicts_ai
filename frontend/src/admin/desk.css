@@ -121,9 +121,9 @@
 @media(max-width:760px){
  .desk-stats,.desk-readers{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .desk-stat{padding:13px}
- .desk-stat:last-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
- .desk-stat:last-child strong{margin-top:0}
- .desk-stat:last-child svg{order:-1;margin-right:6px}
+ .desk-stats .desk-stat:last-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+ .desk-stats .desk-stat:last-child strong{margin-top:0}
+ .desk-stats .desk-stat:last-child svg{order:-1;margin-right:6px}
  .desk-readers>div{padding:3px 14px;border:0}
  .vd-desk main .vd-card{padding:15px}
  .vd-desk main .vd-card.overflow-x-auto{padding:0}
@@ -170,4 +170,24 @@
  .vd-desk [data-page=articles] .desk-totals{font-size:11px;padding-inline:8px;gap:8px}
  .vd-desk [data-page=articles] .desk-totals+button{padding-inline:12px}
  .vd-desk .desk-find,.vd-desk .desk-tool{min-width:37px}
+}
+
+.vd-desk .vd-cycle :is(th,td){padding:15px 12px;font-variant-numeric:tabular-nums}
+.vd-desk main .vd-cycle td:first-child{min-width:0;width:5%}
+.vd-desk main .vd-cycle td:nth-child(2){min-width:0}
+.vd-cycle tr{border-bottom:1px solid var(--divider)}
+.vd-cycle tbody tr:last-child{border:0}
+.vd-cycle td:nth-child(2){width:34%}
+.vd-cycle td:nth-child(4){width:22%}
+.vd-cycle :is(th,td):last-child{text-align:right}
+@media(max-width:1100px){
+ .vd-desk .vd-cycle,.vd-cycle tbody{display:block}
+ .vd-cycle thead,.vd-cycle td:first-child{display:none}
+ .vd-cycle tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:16px}
+ .vd-desk .vd-cycle td:nth-child(n){width:auto;padding:0}
+ .vd-cycle td:nth-child(2),.vd-cycle td:nth-child(4){grid-column:1/-1}
+ .vd-cycle td:nth-child(4){grid-row:3}
+ .vd-cycle td:nth-child(5){grid-row:2;grid-column:2;text-align:right}
+ .vd-cycle td:last-child{grid-column:1/-1;text-align:left}
+ .vd-cycle td[data-label]::before{content:attr(data-label) ' ';font-size:12px;color:var(--vd-text-muted)}
 }
