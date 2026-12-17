@@ -48,6 +48,10 @@ jobs:
             -o StrictHostKeyChecking=no \
             -o IdentitiesOnly=yes \
             -o ConnectTimeout=15 \
+            -o ConnectionAttempts=3 \
+            -o BatchMode=yes \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 \
             "${VPS_USER}@${VPS_HOST}" \
             "APP_DIR='${VPS_APP_DIR:-}' SERVICE_NAME='${VPS_SERVICE_NAME:-verdicts-ai}' bash -s" << 'REMOTE_SCRIPT'
           set -euo pipefail
