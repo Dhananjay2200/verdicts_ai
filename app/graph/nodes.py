@@ -143,7 +143,7 @@ async def image_node(state: VerdictState) -> Dict[str, Any]:
     topic = state.get("topic", {})
     service = ImageService()
     from app.services.image_identity import ImageIndex
-    from app.services.legal_art import LegalArt, photo_hash
+    from app.services.legal_art import LegalArt
     import httpx
     with SessionLocal() as session:
         used = ImageIndex.load(session)
@@ -156,11 +156,9 @@ async def image_node(state: VerdictState) -> Dict[str, Any]:
         country=topic.get("country"),
         region=topic.get("region"),
     )
+    if image_data.get("image_hash"):
+        return {"image": image_data}
     async with httpx.AsyncClient(timeout=6) as client:
-        if image_data.get("url"):
-            digest = await photo_hash(client, image_data["url"])
-            if not used.match(image_data["url"], digest):
-                return {"image": {**image_data, "image_hash":digest}}
         article = state.get("article") or {}
         generated = await LegalArt().generate_ai_image(client, topic.get("name", ""), topic.get("category", ""),
                     headline=article.get("title"), article_content=article.get("summary"), used=used)

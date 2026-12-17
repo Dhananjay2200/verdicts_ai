@@ -7,6 +7,7 @@ Fetches authentic, region-specific courthouses, apex judicial halls, and constit
 4. Clean direct photographic images with zero HTML tags, zero 'Photo: ...' clutter, and zero tracking queries.
 """
 
+import asyncio
 import hashlib
 import re
 import urllib.parse
@@ -290,96 +291,148 @@ def resolve_jurisdiction(jurisdiction: Optional[str], country: Optional[str], re
 class ImageService:
     def __init__(self):
         self.headers = {
-            "User-Agent": "VerdictsAI-LegalBot/2.0 (https://verdicts.ai; editorial@verdicts.ai)"
+            "User-Agent": "VerdictsAI-LegalBot/2.0 (https://verdicts.in)"
         }
 
-    async def fetch_openverse_image(self, query: str) -> Optional[Dict[str, str]]:
-        """Fetches a Creative Commons image from Openverse API (no API key required)."""
-        q = (query or "").strip()
-        if not q:
-            return None
+    async def _search(self, client, source, query, key=""):
         try:
-            async with httpx.AsyncClient(timeout=8.0, headers=self.headers) as client:
-                resp = await client.get(
-                    "https://api.openverse.org/v1/images/",
-                    params={"q": q[:120], "license_type": "commercial", "page_size": 5},
-                )
-                if resp.status_code == 200:
-                    for item in resp.json().get("results", []):
-                        img_url = (item.get("url") or "").strip()
-                        if img_url.startswith("http") and not img_url.lower().endswith(".svg"):
-                            creator = clean_html(item.get("creator") or "Openverse Contributor")
-                            lic = (item.get("license") or "CC").upper()
-                            return {
-                                "url": sanitize_image_url(img_url),
-                                "caption": clean_html(item.get("title") or q)[:180],
-                                "attribution": f"Photo by {creator} via Openverse ({lic})",
-                                "source": "Openverse",
-                            }
-        except Exception as exc:
-            logger.debug(f"Openverse image lookup note: {exc}")
-        return None
+            if source == "Wikimedia Commons":
+                response = await client.get("https://commons.wikimedia.org/w/api.php", params={
+                    "action": "query", "format": "json", "generator": "search",
+                    "gsrnamespace": 6, "gsrsearch": query + " filetype:bitmap", "gsrlimit": 12,
+                    "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1280,
+                    "iiextmetadatafilter": "Artist|LicenseShortName|ImageDescription",
+                })
+                pages = response.raise_for_status().json().get("query", {}).get("pages", {})
+                for page in sorted(pages.values(), key=lambda p: p.get("index", 99)):
+                    for info in page.get("imageinfo", []):
+                        meta = info.get("extmetadata", {})
+                        license_name = meta.get("LicenseShortName", {}).get("value", "")
+                        if license_name not in ("CC0", "Public domain"):
+                            continue
+                        yield (info.get("thumburl") or info.get("url"), page.get("title"),
+                               meta.get("Artist", {}).get("value"), license_name, None)
+            elif source == "Openverse":
+                response = await client.get("https://api.openverse.org/v1/images/", params={
+                    "q": query, "license_type": "commercial", "page_size": 15,
+                    "aspect_ratio": "wide", "mature": "false"})
+                for row in response.raise_for_status().json().get("results", []):
+                    yield (row.get("url"), row.get("title"), row.get("creator"),
+                           (row.get("license") or "").upper(), None)
+            elif source == "Pexels":
+                response = await client.get("https://api.pexels.com/v1/search",
+                    headers={"Authorization": key},
+                    params={"query": query, "orientation": "landscape", "per_page": 20})
+                for row in response.raise_for_status().json().get("photos", []):
+                    yield (row.get("src", {}).get("large2x"), row.get("alt"),
+                           row.get("photographer"), "Pexels License", None)
+            elif source == "Unsplash":
+                response = await client.get("https://api.unsplash.com/search/photos",
+                    headers={"Authorization": "Client-ID " + key},
+                    params={"query": query, "orientation": "landscape", "per_page": 20,
+                            "content_filter": "high"})
+                for row in response.raise_for_status().json().get("results", []):
+                    yield (row.get("urls", {}).get("regular"), row.get("alt_description"),
+                           row.get("user", {}).get("name"), "Unsplash License",
+                           row.get("links", {}).get("download_location"))
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+            logger.warning("Image search %s failed: %s", source,
+                           getattr(getattr(exc, "response", None), "status_code", type(exc).__name__))
 
-    async def get_image_for_verdict(
-        self,
-        topic_name: str,
-        category: str = "General",
-        court_name: Optional[str] = None,
-        jurisdiction: Optional[str] = None,
-        country: Optional[str] = None,
-        region: Optional[str] = None,
-        used=None,
-    ) -> Dict[str, str]:
-        """
-        Retrieves authentic, region-specific, verified courthouse imagery without repetition.
-        1. Checks for specific court name matches (e.g. SCOTUS, CJEU, SCI, ICJ, etc.).
-        2. Resolves jurisdiction and selects a distinct courthouse image via deterministic hashing.
-        3. Guarantees that cards in the same region do NOT repeat the same image.
-        """
-        clean_topic = clean_html(topic_name)
-        search_terms = []
-        if court_name:
-            search_terms.append(court_name.lower())
-        if topic_name:
-            search_terms.append(topic_name.lower())
+    async def get_image_for_verdict(self, topic_name, category="General", court_name=None,
+                                    jurisdiction=None, country=None, region=None, used=None):
+        from app.config import get_settings
+        from app.services.image_identity import ImageIndex, image_key
+        from app.services.legal_art import photo_hash
 
-        # 1. Check exact court matches
-        for term in search_terms:
-            for court_key, court_data in SPECIFIC_COURT_IMAGES.items():
-                if court_key in term and not (used and used.match(court_data["url"])):
-                    return {
-                        "url": court_data["url"],
-                        "caption": court_data["caption"],
-                        "attribution": "",
-                        "source": "Judicial Archive",
-                    }
+        used = used or ImageIndex()
+        settings = get_settings()
+        title = clean_html(topic_name)
+        court = clean_html(court_name)
+        term = (court + " " + title).lower()
+        subject = (title + " " + (category or "")).lower()
+        stock = "law books"
+        for pattern, keywords in [
+            ("privacy|cyber|data breach", "data security"),
+            ("property|tenancy|land dispute", "real estate contract"),
+            ("tax|bankruptcy|insolvency", "financial documents"),
+            ("arrest|prison|bail", "prison bars"),
+            ("contract|agreement", "signing contract"),
+            ("constitution", "constitutional law"),
+            ("judgment|judge|court", "courtroom"),
+        ]:
+            if re.search(pattern, subject):
+                stock = keywords
+                break
+        location = clean_html(country or jurisdiction)
+        specific = court if court.lower() not in ("", "unknown", "n/a", "none") else ""
+        query = specific or (location + " courthouse" if location else stock)
+        if specific and location and location.lower() not in specific.lower():
+            query += " " + location
+        seen = set()
 
-        # 2. Keyless Openverse Creative Commons lookup (free, no API key)
-        openverse_img = await self.fetch_openverse_image(
-            f"{court_name or ''} {jurisdiction or ''} courthouse justice law".strip()
-        )
-        if openverse_img and not (used and used.match(openverse_img["url"])):
-            return openverse_img
+        async with httpx.AsyncClient(timeout=3, headers=self.headers) as client:
+            async def verify(url):
+                if not isinstance(url, str) or not url or len(url) > 1000:
+                    return None
+                identity = image_key(url)
+                if identity in seen or used.match(url):
+                    return None
+                seen.add(identity)
+                digest = await photo_hash(client, url)
+                return digest if digest and not used.match(url, digest) else None
 
-        # 3. Resolve target regional gallery
-        target_jur = resolve_jurisdiction(jurisdiction, country, region)
-        gallery = REGIONAL_COURTHOUSE_GALLERY.get(target_jur, REGIONAL_COURTHOUSE_GALLERY["United States"])
+            async def search():
+                for name, photo in SPECIFIC_COURT_IMAGES.items():
+                    if name in term and "images.unsplash.com" not in photo["url"]:
+                        digest = await verify(photo["url"])
+                        if digest:
+                            return {**photo, "image_hash": digest, "source": "Judicial Archive",
+                                    "attribution": photo.get("attribution", "")}
+                sources = [("Wikimedia Commons", query, ""), ("Openverse", query, ""),
+                           ("Pexels", stock, settings.PEXELS_API_KEY),
+                           ("Unsplash", stock, settings.UNSPLASH_ACCESS_KEY)]
+                async def first_valid(source, words, key):
+                    async for url, caption, author, lic, track in self._search(client, source, words[:100], key):
+                        digest = await verify(url)
+                        if not digest:
+                            continue
+                        if source == "Unsplash":
+                            if not isinstance(track, str) or not track.startswith("https://api.unsplash.com/photos/"):
+                                continue
+                            result = await client.get(track, headers={"Authorization": "Client-ID " + key})
+                            result.raise_for_status()
+                        credit = clean_html(author)[:180] or "Contributor"
+                        return {"url": url, "image_hash": digest, "source": source,
+                                "caption": (clean_html(caption) or words)[:180],
+                                "attribution": f"{credit} via {source} ({lic})"[:500]}
 
-        # 3. Deterministically hash topic name + category to rotate through gallery without duplicates
-        hash_seed = f"{clean_topic}:{category}:{target_jur}"
-        hash_val = int(hashlib.md5(hash_seed.encode("utf-8")).hexdigest(), 16)
-        selected_idx = hash_val % len(gallery)
-        selected_image = next((img for img in gallery[selected_idx:] + gallery[:selected_idx]
-                               if not used or not used.match(img["url"])), None)
-        if not selected_image:
-            return {}
+                for source, words, key in sources:
+                    if source in ("Pexels", "Unsplash") and not key:
+                        continue
+                    try:
+                        found = await asyncio.wait_for(first_valid(source, words, key), timeout=5)
+                        if found:
+                            return found
+                    except (asyncio.TimeoutError, httpx.HTTPError):
+                        logger.warning("Image lookup unavailable: %s", source)
+                target = resolve_jurisdiction(jurisdiction, country, region)
+                if target == "United States" and not re.search(r"\b(usa|us|united states)\b", location.lower()):
+                    return {}
+                gallery = REGIONAL_COURTHOUSE_GALLERY.get(target, [])
+                if gallery:
+                    offset = int(hashlib.sha256(title.encode()).hexdigest(), 16) % len(gallery)
+                    for photo in gallery[offset:] + gallery[:offset]:
+                        digest = await verify(photo["url"])
+                        if digest:
+                            return {**photo, "image_hash": digest, "source": target + " Judicial Record",
+                                    "attribution": photo.get("attribution", "")}
+                return {}
 
-        return {
-            "url": selected_image["url"],
-            "caption": selected_image["caption"],
-            "attribution": "",
-            "source": f"{target_jur} Judicial Record",
-        }
+            try:
+                return await asyncio.wait_for(search(), timeout=24)
+            except asyncio.TimeoutError:
+                return {}
 
 
 RATE_LIMITED_WIKIMEDIA_TOKENS = (
