@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User, ChevronDown } from 'lucide-react';
+import { Sun, Moon, Bookmark, Menu, X, Globe2, Newspaper, Search, User, ChevronDown, LogOut } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
@@ -34,13 +34,38 @@ export default function Navbar({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [jurisdictionOpen, setJurisdictionOpen] = useState(false);
   const [mobileJurisdictionOpen, setMobileJurisdictionOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const mobileSearchRef = useRef(null);
   const jurisdictionRef = useRef(null);
+  const desktopProfileRef = useRef(null);
+  const mobileProfileRef = useRef(null);
   const { scrollY } = useScroll();
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
     setScrolled(latest > 28);
   });
+
+  useEffect(() => {
+    if (!reader) setProfileMenuOpen(false);
+  }, [reader]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onDown = (e) => {
+      const inDesktop = desktopProfileRef.current && desktopProfileRef.current.contains(e.target);
+      const inMobile = mobileProfileRef.current && mobileProfileRef.current.contains(e.target);
+      if (!inDesktop && !inMobile) setProfileMenuOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     if (!jurisdictionOpen) return;
@@ -225,14 +250,53 @@ export default function Navbar({
             )}
 
             {reader && (reader.name || reader.email) ? (
-              <button
-                type="button"
-                onClick={onLogoutReader}
-                title={`Signed in as ${reader.email || reader.name} (click to sign out)`}
-                className="min-h-[40px] px-3.5 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)] border-[#C9A227]/60 cursor-pointer truncate max-w-[140px]"
-              >
-                {reader.name || (reader.email || '').split('@')[0]}
-              </button>
+              <div ref={desktopProfileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={profileMenuOpen}
+                  aria-label="Account menu"
+                  title={reader.email || reader.name || 'Account'}
+                  className="min-h-[40px] px-3.5 rounded-[8px] spatial-pill text-xs font-semibold text-[var(--text-primary)] border-[#C9A227]/60 cursor-pointer flex items-center gap-1.5 max-w-[160px]"
+                >
+                  <span className="truncate">{reader.name || (reader.email || '').split('@')[0]}</span>
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#C9A227]" />
+                </button>
+
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Account options"
+                    className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-[10px] border border-[#C9A227]/40 bg-[var(--bg-surface)] p-1.5 shadow-2xl"
+                  >
+                    <div className="px-3 py-2 mb-1 border-b border-[var(--border-subtle)]">
+                      {reader.name && (
+                        <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          {reader.name}
+                        </p>
+                      )}
+                      {reader.email && (
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
+                          {reader.email}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onLogoutReader?.();
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-[8px] text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Log out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               onOpenLogin && (
                 <button
@@ -282,15 +346,52 @@ export default function Navbar({
               </button>
             )}
             {reader && (reader.name || reader.email) ? (
-              <button
-                type="button"
-                onClick={onLogoutReader}
-                aria-label="Sign out"
-                title={`Signed in as ${reader.email || reader.name}`}
-                className="w-10 h-10 flex items-center justify-center text-xs font-bold text-[#C9A227] cursor-pointer"
-              >
-                {(reader.name || reader.email || 'U').slice(0, 2).toUpperCase()}
-              </button>
+              <div ref={mobileProfileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={profileMenuOpen}
+                  aria-label="Account menu"
+                  title={reader.email || reader.name || 'Account'}
+                  className="w-10 h-10 flex items-center justify-center text-xs font-bold text-[#C9A227] cursor-pointer"
+                >
+                  {(reader.name || reader.email || 'U').slice(0, 2).toUpperCase()}
+                </button>
+
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Account options"
+                    className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-[10px] border border-[#C9A227]/40 bg-[var(--bg-surface)] p-1.5 shadow-2xl"
+                  >
+                    <div className="px-3 py-2 mb-1 border-b border-[var(--border-subtle)]">
+                      {reader.name && (
+                        <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          {reader.name}
+                        </p>
+                      )}
+                      {reader.email && (
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
+                          {reader.email}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onLogoutReader?.();
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-[8px] text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Log out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               onOpenLogin && (
                 <button
