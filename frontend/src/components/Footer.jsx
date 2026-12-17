@@ -134,11 +134,11 @@ export default function Footer({
               />
             </button>
 
-            <p className={`text-sm leading-relaxed ${isDark ? 'text-[#FBF8F1]/80' : 'text-[#5B6475]'}`}>
+            <p className={`text-sm leading-relaxed text-center ${isDark ? 'text-[#FBF8F1]/80' : 'text-[#5B6475]'}`}>
               Plain-English court rulings, Supreme Court and High Court judgments, and legal analysis at verdicts.in.
             </p>
 
-            <div className="flex items-center justify-center md:justify-start gap-2.5">
+            <div className="w-full flex items-center justify-between gap-2">
               {resolvedSocials.map((s) => (
                 <a
                   key={s.name}
@@ -159,7 +159,7 @@ export default function Footer({
           </div>
 
           {/* 2. Explore Topics Column */}
-          <div className="space-y-4">
+          <div className="space-y-4 text-center">
             <h3
               className={`text-center font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
                 isDark ? 'text-[#C9A227]' : 'text-[#14213D]'
@@ -167,18 +167,18 @@ export default function Footer({
             >
               Explore Topics
             </h3>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 max-w-xs mx-auto">
               {topicList.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => onSelectCategory?.(cat)}
-                  className={`group cursor-pointer text-left text-sm font-medium transition-all duration-200 hover:translate-x-1 inline-flex items-center justify-between gap-1 py-1 ${
+                  className={`group cursor-pointer text-center text-sm font-medium transition-all duration-200 inline-flex items-center justify-center gap-1 py-1 ${
                     isDark ? 'text-[#FBF8F1]/85 hover:text-[#C9A227]' : 'text-[#1B1B1B] hover:text-[#14213D]'
                   }`}
                 >
                   <span className="truncate">{cat}</span>
-                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0 text-[#C9A227]" />
+                  <ArrowRight className="w-0 overflow-hidden opacity-0 group-hover:w-3.5 group-hover:opacity-100 transition-all shrink-0 text-[#C9A227]" />
                 </button>
               ))}
               <button
@@ -193,15 +193,15 @@ export default function Footer({
           </div>
 
           {/* 3. Quick Links Column */}
-          <div className="space-y-4 text-center md:text-left">
+          <div className="space-y-4 text-center">
             <h3
-              className={`font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
+              className={`text-center font-editorial text-xl font-bold pb-2 border-b-2 border-[#C9A227] ${
                 isDark ? 'text-[#C9A227]' : 'text-[#14213D]'
               }`}
             >
               Quick Links
             </h3>
-            <div className="flex flex-col items-center md:items-start gap-2.5">
+            <div className="flex flex-col items-center gap-2.5">
               {[
                 { label: 'Home', action: onGoHome },
                 { label: 'About Us', action: () => setInfoModal('about') },
@@ -212,12 +212,12 @@ export default function Footer({
                   key={lnk.label}
                   type="button"
                   onClick={lnk.action}
-                  className={`group cursor-pointer text-sm font-medium transition-all duration-200 hover:translate-x-1 inline-flex items-center gap-1.5 py-1 ${
+                  className={`group cursor-pointer text-center text-sm font-medium transition-all duration-200 inline-flex items-center justify-center gap-1.5 py-1 ${
                     isDark ? 'text-[#FBF8F1]/85 hover:text-[#C9A227]' : 'text-[#1B1B1B] hover:text-[#14213D]'
                   }`}
                 >
                   <span>{lnk.label}</span>
-                  <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#C9A227]" />
+                  <ArrowRight className="w-0 overflow-hidden opacity-0 group-hover:w-3.5 group-hover:opacity-100 transition-all text-[#C9A227]" />
                 </button>
               ))}
             </div>
