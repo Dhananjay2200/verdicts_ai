@@ -9,8 +9,10 @@ export default function Hero({
   onSearchChange,
   leadArticle,
   onInspectLead,
+  layoutMode = 'Editorial Lead + 3-Card Rail',
 }) {
   const shouldReduceMotion = useReducedMotion();
+  const compactLayout = /compact|headline/i.test(layoutMode || '');
 
   return (
     <section className="relative pt-6 sm:pt-10 pb-8 sm:pb-12 border-b border-[var(--divider)]">
@@ -20,7 +22,7 @@ export default function Hero({
           initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-7 space-y-5"
+          className={compactLayout ? 'lg:col-span-12 space-y-5' : 'lg:col-span-7 space-y-5'}
         >
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[8px] border border-[#C9A227]/45 bg-[#C9A227]/10 text-[11px] font-bold uppercase tracking-[0.12em] text-[#C9A227]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#C9A227]" />
@@ -41,14 +43,16 @@ export default function Hero({
         </motion.div>
 
         {/* Right: Judgment Stamp Card */}
-        <div className="lg:col-span-5 flex justify-center lg:justify-end">
-          <StampCard
-            outcome={leadArticle?.outcome || 'Featured'}
-            docket={leadArticle?.citation && leadArticle.citation !== 'Citation not supplied' ? leadArticle.citation : 'Verdicts'}
-            court={categoryLine(leadArticle)}
-            onClick={() => leadArticle && onInspectLead?.(leadArticle)}
-          />
-        </div>
+        {!compactLayout && (
+          <div className="lg:col-span-5 flex justify-center lg:justify-end">
+            <StampCard
+              outcome={leadArticle?.outcome || 'Featured'}
+              docket={leadArticle?.citation && leadArticle.citation !== 'Citation not supplied' ? leadArticle.citation : 'Verdicts'}
+              court={categoryLine(leadArticle)}
+              onClick={() => leadArticle && onInspectLead?.(leadArticle)}
+            />
+          </div>
+        )}
       </div>
     </section>
   );

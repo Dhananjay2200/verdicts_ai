@@ -439,6 +439,12 @@ export default function App() {
   // (Must be declared unconditionally before any early route return to preserve hook order)
   const [deskFilter,setDeskFilter] = useState('');
   const [legalCategories,setLegalCategories] = useState([]);
+  const [heroConfig,setHeroConfig] = useState({
+    halfLifeHours: 12,
+    maxHeroHours: 48,
+    layoutMode: 'Editorial Lead + 3-Card Rail',
+    showSupremeCourtStrip: true,
+  });
   const filteredArticles = useMemo(() => {
     const list = articles;
     return list.filter((art) => {
@@ -494,6 +500,7 @@ export default function App() {
   useEffect(() => {
     publicSiteConfig().then(config => {
       if (Array.isArray(config?.legalCategories)) setLegalCategories(config.legalCategories);
+      if (config?.hero && typeof config.hero === 'object') setHeroConfig((prev) => ({ ...prev, ...config.hero }));
       if (Array.isArray(config?.enabledLanguages)) setEnabled([...new Set(['en', ...config.enabledLanguages.filter(code => /^(hi|gu|mr|bn|ta|te|kn|ml|pa|ur|es|fr|de|ar)$/.test(code))])]);
     });
   }, []);
@@ -589,7 +596,29 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const leadArticle = sourceArticles[0] || null;
+  const leadArticle = useMemo(() => {
+    if (!sourceArticles.length) return null;
+    const halfLife = Math.max(1, Number(heroConfig.halfLifeHours) || 12);
+    const maxHours = Math.max(1, Number(heroConfig.maxHeroHours) || 48);
+    const nowMs = Date.now();
+    const withAge = sourceArticles.map((art) => {
+      const ts = Date.parse(art.published_at || art.created_at || '') || nowMs;
+      const ageHours = Math.max(0, (nowMs - ts) / 3600000);
+      return { art, ageHours };
+    });
+    const fresh = withAge.filter((item) => item.ageHours <= maxHours);
+    const pool = fresh.length ? fresh : withAge;
+    let best = pool[0].art;
+    let bestScore = -1;
+    for (const { art, ageHours } of pool) {
+      const score = ((art.is_landmark ? 3 : 0) + (art.likes_count || 0) + 1) * Math.pow(0.5, ageHours / halfLife);
+      if (score > bestScore) {
+        bestScore = score;
+        best = art;
+      }
+    }
+    return best;
+  }, [sourceArticles, heroConfig.halfLifeHours, heroConfig.maxHeroHours]);
   const featuredArticle =
     sourceArticles.find((a) => a.is_landmark && a.slug !== leadArticle?.slug) ||
     sourceArticles.find((a) => a.is_landmark) ||
@@ -820,6 +849,7 @@ export default function App() {
               onSearchChange={setSearchQuery}
               leadArticle={leadArticle}
               onInspectLead={handleOpenArticle}
+              layoutMode={heroConfig.layoutMode}
             />}
 
             <CategoryRail
@@ -892,6 +922,7 @@ export default function App() {
 
                 <VerdictsSections
                   articles={sourceArticles}
+                  showSupremeCourtStrip={heroConfig.showSupremeCourtStrip !== false}
                   onOpenArticle={handleOpenArticle}
                   onSelectCategory={(cat) => {
                     setRailCategory(cat);

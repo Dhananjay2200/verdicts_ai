@@ -479,7 +479,7 @@ def get_public_site_config():
                 defaults["general"].update(saved["general"])
             if isinstance(saved.get("ads"), dict):
                 defaults["ads"].update(saved["ads"])
-            for section in ("languages", "integrations"):
+            for section in ("hero", "languages", "integrations"):
                 if isinstance(saved.get(section), dict):
                     defaults[section].update(saved[section])
         from app.services.desk_report import legal_categories
@@ -491,6 +491,12 @@ def get_public_site_config():
         ads = defaults["ads"]
         return {
             "legalCategories": legal_categories(db),
+            "hero": {
+                "halfLifeHours": int(defaults["hero"].get("halfLifeHours") or 12),
+                "maxHeroHours": int(defaults["hero"].get("maxHeroHours") or 48),
+                "layoutMode": defaults["hero"].get("layoutMode") or "Editorial Lead + 3-Card Rail",
+                "showSupremeCourtStrip": defaults["hero"].get("showSupremeCourtStrip") is not False,
+            },
             "ga4Id": defaults["integrations"].get("ga4Id", ""),
             "enabledLanguages": ["en", *(code for code in LANGUAGES if not restricted or code in codes)],
             "social": {

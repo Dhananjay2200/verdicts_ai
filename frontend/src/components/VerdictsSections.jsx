@@ -38,7 +38,7 @@ function MiniReportCard({ article, onOpen }) {
   );
 }
 
-export default function VerdictsSections({ articles = [], onOpenArticle, onSelectCategory, onQuickSearch }) {
+export default function VerdictsSections({ articles = [], onOpenArticle, onSelectCategory, onQuickSearch, showSupremeCourtStrip = true }) {
   const [hcState, setHcState] = useState('All High Courts');
   const [hcOpen, setHcOpen] = useState(false);
   const hcRef = useRef(null);
@@ -108,15 +108,17 @@ export default function VerdictsSections({ articles = [], onOpenArticle, onSelec
   return (
     <div className="space-y-10 pt-2">
       {/* Supreme Court Today + High Courts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <section aria-label="Supreme Court today">
-          <SectionHeader eyebrow="Apex Bench" title="Supreme Court today" />
-          <div className="space-y-3">
-            {(supremeCourt.length ? supremeCourt : articles.slice(0, 3)).map((art) => (
-              <MiniReportCard key={art.id || art.slug} article={art} onOpen={onOpenArticle} />
-            ))}
-          </div>
-        </section>
+      <div className={`grid grid-cols-1 ${showSupremeCourtStrip ? 'lg:grid-cols-2' : ''} gap-8`}>
+        {showSupremeCourtStrip && (
+          <section aria-label="Supreme Court today">
+            <SectionHeader eyebrow="Apex Bench" title="Supreme Court today" />
+            <div className="space-y-3">
+              {(supremeCourt.length ? supremeCourt : articles.slice(0, 3)).map((art) => (
+                <MiniReportCard key={art.id || art.slug} article={art} onOpen={onOpenArticle} />
+              ))}
+            </div>
+          </section>
+        )}
 
         <section aria-label="High Courts">
           <SectionHeader eyebrow="State Benches" title="High Courts" />
