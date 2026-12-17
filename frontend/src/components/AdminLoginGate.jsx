@@ -46,7 +46,7 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
     if (lockoutSeconds > 0 || submitting) return;
 
     const cleanUser = username.trim();
-    const cleanPass = password.trim();
+    const cleanPass = password;
     if (!cleanUser || !cleanPass) {
       setErrorMsg('Please enter both administrator username and password.');
       return;
@@ -122,7 +122,7 @@ export default function AdminLoginGate({ onSuccess, onBackToSite }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               disabled={isLocked || submitting || Boolean(mailbox)}
-              placeholder="Enter admin username"
+              placeholder="Enter assigned username"
               className="w-full h-11 px-3.5 rounded-[8px] bg-[#FBF8F1] border border-[#14213D]/20 text-sm text-[#1B1B1B] placeholder-[#5B6475] focus:outline-none focus:border-[#C9A227]"
             />
           </div>

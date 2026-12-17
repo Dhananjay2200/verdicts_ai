@@ -337,14 +337,23 @@ class DeskTests(unittest.TestCase):
         request = Request({"type":"http","headers":[(b"host",b"admin.verdicts.in")],"path":"/api/v1/admin-ops/desk-report",
                            "method":"GET","scheme":"https","client":("127.0.0.1",1234),"server":("test",443)})
         with self.sessions() as db:
-            db.execute(text("CREATE TABLE admin_team_users(id INTEGER PRIMARY KEY,email TEXT,role TEXT,totp_secret TEXT,totp_enabled BOOLEAN,status TEXT,last_active_at TIMESTAMP)"))
-            db.execute(text("CREATE TABLE admin_login_history(user_email TEXT,role TEXT,ip_address TEXT,method TEXT,success BOOLEAN)"))
-            secret="JBSWY3DPEHPK3PXP"
-            db.execute(text("INSERT INTO admin_team_users VALUES(1,'test@example.org','Viewer',:secret,true,'active',NULL)"),{"secret":secret})
-            db.add(TeamLogin(username="reviewer", member_id=1))
+            db.execute(text("CREATE TABLE admin_team_users(id INTEGER PRIMARY KEY,name TEXT,email TEXT,role TEXT,totp_secret TEXT,totp_enabled BOOLEAN,totp_required BOOLEAN,status TEXT,last_active_at TIMESTAMP,created_at TIMESTAMP)"))
+            db.execute(text("CREATE TABLE admin_login_history(user_email TEXT,role TEXT,ip_address TEXT,user_agent TEXT,method TEXT,success BOOLEAN)"))
             db.commit()
-            req=auth.LoginRequest(username="reviewer",password="team-test")
             self.enterContext(patch.object(admin_ops, "_ensure_tables"))
+            self.enterContext(patch.object(admin_ops, "get_settings", return_value=cfg))
+            invite = admin_ops.InviteUserPayload(username="Reviewer",email="test@example.org",role="Viewer")
+            admin_ops.invite_admin_user(invite,request,{"sub":"owner"})
+            req=auth.LoginRequest(username="Reviewer",password="team-test")
+            for password, expected in [("", "missing"), ("owner-test", "same_as_owner")]:
+                with patch.object(cfg, "TEAM_PASSWORD", password):
+                    self.assertEqual(auth.team_password_status(),expected)
+                    if password:
+                        continue
+                    with self.assertRaises(HTTPException) as denied:
+                        auth.login(auth.LoginRequest(username="reviewer",password=password),request,Response(),db)
+                    self.assertEqual(denied.exception.status_code,401)
+            self.assertEqual(auth.team_password_status(),"configured")
             send = self.enterContext(patch.object(auth, "_send_login_code"))
             owner = auth.LoginRequest(username="owner", password="owner-test")
             public = Request({**request.scope, "headers":[(b"host",b"verdicts.in")]})

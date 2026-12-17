@@ -117,6 +117,7 @@ export function normalizeArticle(raw) {
     title: raw.title || raw.case_name || 'Untitled Judicial Record',
     case_name: raw.case_name || raw.title || 'Untitled Judicial Record',
     slug: raw.slug || String(raw.id || ''),
+    articleCategory: raw.category || null,
     court: raw.court || raw.court_name || 'Court not specified',
     jurisdiction: raw.jurisdiction || 'International',
     country: raw.country || raw.jurisdiction || 'Global',

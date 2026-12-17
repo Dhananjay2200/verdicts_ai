@@ -27,6 +27,23 @@ const TABS = [
 
 const PAGE_SIZE = 100;
 
+function CourtCategory({ article }) {
+  const known = value => value?.trim() && !/^(?:court not specified|unknown|n\/a|not specified|unspecified|-|\u2014)$/i.test(value.trim());
+  const stored = [article.court, article.court_name].find(known);
+  const title = article.title || '';
+  const inferred = title.match(/\b(?:Supreme Court|High Court|Court of Appeals|District Court|Constitutional Court|Court of Justice|Federal Court|Family Court|Commercial Court|Tribunal)\b/i)?.[0];
+  const court = stored || inferred;
+  const category = article.articleCategory?.trim();
+  return (
+    <td className="p-3 max-w-[180px] whitespace-normal break-words">
+      {court && <div className="font-semibold" title={stored ? undefined : 'Court type from headline'}>{court}</div>}
+      <div className={court ? 'text-xs opacity-75 mt-1' : ''}>
+        {category || (court ? 'Uncategorized' : 'No court or category listed')}
+      </div>
+    </td>
+  );
+}
+
 export default function ArticlesPage({
   articles = [],
   categories = [],
@@ -363,7 +380,7 @@ export default function ArticlesPage({
                             </div>
                           )}
                         </td>
-                        <td className="p-3 truncate max-w-[160px]">{a.court || a.category}</td>
+                        <CourtCategory article={a} />
                         <td className="p-3">
                           <button
                             type="button"
