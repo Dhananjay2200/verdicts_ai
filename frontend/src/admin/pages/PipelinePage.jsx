@@ -28,7 +28,9 @@ export default function PipelinePage({ token, publishedToday, dailyTarget,
           signal: abort.signal, cache: 'no-store', headers: { Authorization: 'Bearer ' + token }
         });
         if (!res.ok) throw new Error();
-        setData(await res.json());
+        const report = await res.json();
+        if (!report.blocks || !report.repeats) throw new Error();
+        setData(report);
         setNotice('');
       } catch { if (!abort.signal.aborted) setNotice('Unable to refresh pipeline data.'); }
     }
@@ -128,16 +130,21 @@ export default function PipelinePage({ token, publishedToday, dailyTarget,
           <section className="vd-card p-4 sm:p-5">
             <h2 className="flex items-center gap-2"><ShieldCheck size={18} className={accent}/>Duplicate checks</h2>
             <p className={muted+' mt-1 mb-3'}>{blocked} blocked in the last 24 hours</p>
+            {data.lastBlockedAt && <p className={muted + ' mb-3'}>Last block at {new Date(data.lastBlockedAt).toLocaleTimeString('en-IN', {timeZone:'Asia/Kolkata'})} IST</p>}
             {layers.map(([label,Icon],i)=><div key={label} className="flex gap-3 items-center border-t border-[var(--divider)] py-3 text-sm">
               <span className="rounded-lg p-2 bg-[var(--input-bg)]"><Icon size={16} className={accent}/></span>
               <span className={muted}>L{i+1}</span>
               <div>{label}{i===2 && <p className={muted}>Latest 500 articles</p>}</div>
               <b className="ml-auto tabular-nums">{data.blocks?.[i+1] ?? 0}</b>
             </div>)}
+            {data.discoverySkips != null && <div className="border-t border-[var(--divider)] pt-3">
+              <div className="flex justify-between gap-3 text-sm"><span>Known headlines skipped</span><b>{data.discoverySkips}</b></div>
+              <p className={muted + ' mt-1'}>Filtered during discovery in the last 24 hours. Excluded from blocked attempts.</p>
+            </div>}
           </section>
           <section className="vd-card p-4 sm:p-5">
             <h2>Repeated values</h2>
-            <p className={muted+' mt-1'}>Across all published articles</p>
+            <p className={muted+' mt-1'}>Extra occurrences after the first across all published articles. Image URLs are compared exactly.</p>
             <div className="grid grid-cols-2 gap-2 mt-4">
               {Object.entries(data.repeats || {}).map(([label,count])=><div key={label} className="rounded-lg bg-[var(--input-bg)] p-3 flex flex-wrap justify-between items-center gap-2">
                 <span className={muted}>{label}</span><b className="tabular-nums">{count.toLocaleString()}</b>

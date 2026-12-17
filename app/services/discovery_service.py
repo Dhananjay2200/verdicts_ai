@@ -277,6 +277,10 @@ class DiscoveryService:
                 category=cat,
                 limit=10,
             )
+            from app.database.models import DeskDecision
+            from app.services.desk_dedup import DISCOVERY_SKIP
+            skipped = set()
+            candidate = None
             for news_item in live_news:
                 headline = (news_item.get("title") or "").strip()[:220]
                 if not headline:
@@ -285,8 +289,11 @@ class DiscoveryService:
                 existing = self.db.query(VerdictTopic).filter(
                     VerdictTopic.canonical_name == canonical
                 ).first()
-                if not existing:
-                    return {
+                if existing:
+                    if canonical:
+                        skipped.add(canonical)
+                else:
+                    candidate = {
                         "name": headline,
                         "canonical_name": canonical,
                         "category": cat,
@@ -300,6 +307,17 @@ class DiscoveryService:
                         "source_url": news_item.get("url"),
                         "article_type": article_type,
                     }
+                    break
+            # Count each known live headline once per discovery pass, even when no candidate remains.
+            if skipped:
+                try:
+                    self.db.add_all(DeskDecision(layer=2, reason=DISCOVERY_SKIP) for _ in skipped)
+                    self.db.commit()
+                except Exception:
+                    self.db.rollback()
+                    logger.exception("Could not record discovery skips")
+            if candidate:
+                return candidate
         except Exception as e:
             logger.warning(f"Live news discovery fallback failed: {e}")
 

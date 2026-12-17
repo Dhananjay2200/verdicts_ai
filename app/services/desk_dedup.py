@@ -18,6 +18,9 @@ def source_key(url):
     return sha256(canonical.encode()).hexdigest()
 
 
+DISCOVERY_SKIP = "Discovery: known headline"
+
+
 def blocked(db, layer, reason):
     db.add(DeskDecision(layer=layer, reason=reason))
     db.commit()

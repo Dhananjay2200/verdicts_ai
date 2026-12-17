@@ -17,18 +17,27 @@ def build_report(db):
                                           (T, T.updated_at, "FAILED", "failed")]:
         for (stamp,) in db.query(field).filter(field >= start, field <= now, model.status == status):
             hours[stamp.replace(minute=0, second=0, microsecond=0)][metric] += 1
-    audits = db.query(Q.passed, Q.feedback).filter(Q.created_at >= start).all()
+    since = now - timedelta(hours=24)
+    audits = db.query(Q.passed, Q.feedback).filter(Q.created_at >= since, Q.created_at <= now).all()
     reasons = Counter((msg or "Quality threshold")[:110] for ok, msg in audits if not ok)
     topics = db.query(T.id, T.name, T.status, T.category, T.updated_at).order_by(T.updated_at.desc()).limit(40)
     counts = db.query(A.category, func.count(A.id)).filter(A.status=="PUBLISHED").group_by(A.category).all()
     def repeated(field):
         groups = db.query(func.count(A.id).label("n")).filter(A.status=="PUBLISHED", field.isnot(None),
-                  field!="").group_by(func.lower(func.trim(field))).subquery()
+                  func.trim(field)!="").group_by(
+                      func.trim(field) if field is A.primary_image_url else func.lower(func.trim(field))
+                  ).subquery()
         return db.query(func.coalesce(func.sum(groups.c.n-1), 0)).scalar()
     from app.database.models import DeskDecision
-    blocks = dict(db.query(DeskDecision.layer,func.count(DeskDecision.id)).filter(
-        DeskDecision.created_at >= start).group_by(DeskDecision.layer).all())
-    return dict(blocks=blocks,publishTimeline=list(hours.values()), passRate=round(100*sum(bool(ok) for ok,_ in audits)/len(audits)) if audits else None,
+    from app.services.desk_dedup import DISCOVERY_SKIP
+    events = db.query(DeskDecision).filter(DeskDecision.created_at >= since, DeskDecision.created_at <= now)
+    rejected = events.filter(DeskDecision.reason != DISCOVERY_SKIP)
+    blocks = dict(rejected.with_entities(DeskDecision.layer, func.count(DeskDecision.id))
+                  .group_by(DeskDecision.layer).all())
+    last = rejected.with_entities(func.max(DeskDecision.created_at)).scalar()
+    return dict(blocks=blocks, discoverySkips=events.filter(DeskDecision.reason == DISCOVERY_SKIP).count(),
+                lastBlockedAt=last.isoformat() + "Z" if last else None,
+                publishTimeline=list(hours.values()), passRate=round(100*sum(bool(ok) for ok,_ in audits)/len(audits)) if audits else None,
                 failReasons=[dict(reason=k,count=v) for k,v in reasons.most_common(5)],
                 topics=[dict(row._mapping) for row in topics], categories=dict(counts),
                 repeats={name: repeated(field) for name,field in [

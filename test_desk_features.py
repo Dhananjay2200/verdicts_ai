@@ -234,6 +234,46 @@ class DeskTests(unittest.TestCase):
             self.assertTrue(prior_article(db, {"article":{"title":"Legal guide"}})["is_duplicate"])
             self.assertEqual(build_report(db)["blocks"], {1:1,2:1,3:1,4:1})
 
+    def test_pipeline_discovery_and_rolling_counts(self):
+        import asyncio
+        from datetime import datetime, timedelta
+        from app.database.models import DeskDecision
+        from app.services.discovery_service import DiscoveryService
+        self.admin()
+        now = datetime(2026, 5, 2, 12, 30)
+        with self.sessions() as db:
+            service = DiscoveryService(db)
+            news = [{"title": "Privacy"}, {"title": "Privacy!"}, {"title": "New case"}]
+            with patch("app.services.research_service.ResearchService.fetch_latest_news",
+                       new=AsyncMock(side_effect=[news, news[:2]])):
+                result = asyncio.run(service.discover_new_verdict(target_category="Test Only"))
+                self.assertEqual(result["name"], "New case")
+                with self.assertRaises(RuntimeError):
+                    asyncio.run(service.discover_new_verdict(target_category="Test Only"))
+            self.assertEqual(build_report(db)["discoverySkips"], 2)
+            db.add_all(DeskDecision(layer=1, reason="Source URL", created_at=now-timedelta(minutes=m))
+                       for m in [1439, 1441, -1])
+            db.commit()
+            with patch("app.services.desk_report.datetime") as clock:
+                clock.utcnow.return_value = now
+                report = build_report(db)
+                self.assertEqual(report["blocks"], {1: 1})
+                self.assertEqual(report["lastBlockedAt"], "2026-05-01T12:31:00Z")
+
+    def test_pipeline_repeated_values(self):
+        self.admin()
+        with self.sessions() as db:
+            first, second = (db.get(VerdictArticle, i) for i in (1, 2))
+            first.case_name, second.case_name = "Test Case", " test case "
+            self.assertFalse(any(build_report(db)["repeats"].values()))
+            second.status = "PUBLISHED"
+            db.commit()
+            report = self.client.get("/admin-ops/desk-report").json()
+            self.assertEqual(report["repeats"], {"Title":1, "Slug":0, "Image URL":1, "Case name":1})
+            second.primary_image_url = first.primary_image_url.replace("photo-one", "Photo-One")
+            db.commit()
+            self.assertEqual(build_report(db)["repeats"]["Image URL"], 0)
+
     def test_missing_sources_go_to_review(self):
         from app.graph.nodes import quality_node
         import asyncio

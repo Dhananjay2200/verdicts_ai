@@ -28,6 +28,7 @@ async def discover_node(state: VerdictState) -> Dict[str, Any]:
             canonical = generate_canonical_key(t["name"])
             topic_data = {
                 "name": t["name"],
+                "source_url": t.get("source_url"),
                 "canonical_name": canonical,
                 "category": t.get("category", "Constitutional & Democratic Law"),
                 "jurisdiction": t.get("jurisdiction", "United States"),
