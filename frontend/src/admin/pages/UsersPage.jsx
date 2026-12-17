@@ -3,11 +3,13 @@ import { ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 
 export default function UsersPage({ token = '', onShowToast }) {
   const [users, setUsers] = useState([]);
+  const [passwordStatus, setPasswordStatus] = useState(null);
   const [history, setHistory] = useState([]);
   const [email, setEmail] = useState('');
   const [username,setUsername] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState('Editor');
+  const [editingEmail, setEditingEmail] = useState(null);
 
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -29,6 +31,7 @@ export default function UsersPage({ token = '', onShowToast }) {
     try {
       const data = await request('');
       if (!Array.isArray(data?.users)) throw new Error('Invalid team response.');
+      setPasswordStatus(data.team_password_status);
       setUsers(data.users);
       setHistory(data.login_history || []);
       setLoadError('');
@@ -67,6 +70,12 @@ export default function UsersPage({ token = '', onShowToast }) {
   }
   const handleRoleChange = (id, nextRole) => change('/' + id + '/role', 'PATCH', { role: nextRole }, 'Role updated.');
   const removeUser = id => change('/' + id, 'DELETE', undefined, 'User removed.');
+  async function saveEditingEmail(event) {
+    event.preventDefault();
+    if (!editingEmail?.value?.trim()) return;
+    await change('/' + editingEmail.id + '/email', 'PATCH', { email: editingEmail.value.trim() }, 'Login email saved.');
+    setEditingEmail(null);
+  }
 
   if (loading) return <p role="status">Loading team members...</p>;
   if (loadError) return <section className="vd-card p-5 space-y-3">
@@ -85,6 +94,15 @@ export default function UsersPage({ token = '', onShowToast }) {
         </p>
       </div>
 
+      {passwordStatus && passwordStatus !== 'configured' && (
+        <div role="alert" className="vd-card p-4 text-sm space-y-1">
+          <strong className="text-[var(--desk-accent)]">Team sign-in unavailable</strong>
+          <p>{passwordStatus === 'missing' ? 'TEAM_PASSWORD is missing.' : 'TEAM_PASSWORD matches ADMIN_PASSWORD.'}
+            {' '}Set a separate TEAM_PASSWORD in the VPS .env file and restart verdicts-ai.
+            Existing users can then sign in without a new invitation.</p>
+        </div>
+      )}
+      {passwordStatus === 'configured' && <p className="text-sm">Team password configured. Use the assigned username and TEAM_PASSWORD for invited accounts.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <form onSubmit={handleInvite} className="vd-card p-5 space-y-4 h-fit">
           <h2 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--vd-text)' }}>
@@ -142,6 +160,49 @@ export default function UsersPage({ token = '', onShowToast }) {
                     <td className="py-3.5 px-4">
                       <p className="font-semibold" style={{ color: 'var(--vd-text)' }}>{u.name}{u.username && ' (' + u.username + ')'}</p>
                       <p className="text-[11px]" style={{ color: 'var(--vd-text-muted)' }}>{u.email}</p>
+                      {editingEmail?.id !== u.id ? (
+                        <button
+                          type="button"
+                          onClick={() => setEditingEmail({ id: u.id, value: u.email || '' })}
+                          className="mt-1.5 text-[11px] underline cursor-pointer"
+                          style={{ color: '#C9A227' }}
+                        >
+                          Edit email
+                        </button>
+                      ) : (
+                        <form onSubmit={saveEditingEmail} className="mt-2 space-y-2 min-w-52">
+                          <input
+                            type="email"
+                            aria-label="Login email"
+                            autoFocus
+                            required
+                            maxLength={255}
+                            value={editingEmail.value}
+                            onChange={(e) => setEditingEmail({ ...editingEmail, value: e.target.value })}
+                            className="w-full rounded border px-2.5 py-1.5 text-xs outline-none"
+                            style={{ background: 'var(--vd-bg)', borderColor: 'var(--vd-border)', color: 'var(--vd-text)' }}
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              className="rounded px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+                              style={{ background: '#C9A227', color: '#14213D' }}
+                            >
+                              Save email
+                            </button>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => setEditingEmail(null)}
+                              className="text-[11px] cursor-pointer"
+                              style={{ color: 'var(--vd-text-muted)' }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <select

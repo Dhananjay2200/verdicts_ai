@@ -27,7 +27,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app.api.routes.auth import require_admin
+from app.api.routes.auth import require_admin, team_password_status
 from app.config import get_settings
 from app.database.models import VerdictArticle
 from app.database.session import SessionLocal, engine
@@ -674,7 +674,8 @@ def list_admin_users(_admin: str = Depends(require_admin)):
             ORDER BY id DESC
             LIMIT 50
         """)).mappings().all()
-        return {"users": [dict(u) for u in users], "login_history": [dict(h) for h in history]}
+        return {"users": [dict(u) for u in users], "login_history": [dict(h) for h in history],
+                "team_password_status": team_password_status()}
     finally:
         db.close()
 
@@ -744,6 +745,41 @@ def update_user_role(user_id: int, payload: UpdateRolePayload, _admin: str = Dep
                 RETURNING id, name, email, role, status, last_active_at
             """),
             {"id": user_id, "role": role, "treq": totp_required},
+        ).mappings().first()
+        if not row:
+            raise HTTPException(status_code=404, detail="User not found")
+        db.commit()
+        return {"user": dict(row)}
+    finally:
+        db.close()
+
+
+class UpdateEmailPayload(BaseModel):
+    email: str
+
+
+@router.patch("/users/{user_id}/email")
+def update_user_email(user_id: int, payload: UpdateEmailPayload, _admin: str = Depends(require_admin)):
+    _ensure_tables()
+    email = (payload.email or "").strip().lower()
+    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+[.][^@\s,;<>]+", email):
+        raise HTTPException(status_code=400, detail="Valid email is required")
+    db = SessionLocal()
+    try:
+        dup = db.execute(
+            text("SELECT id FROM admin_team_users WHERE LOWER(email) = :email AND id != :id"),
+            {"email": email, "id": user_id},
+        ).first()
+        if dup:
+            raise HTTPException(status_code=409, detail="That email is already assigned to another member.")
+        row = db.execute(
+            text("""
+                UPDATE admin_team_users
+                SET email = :email
+                WHERE id = :id
+                RETURNING id, name, email, role, status, last_active_at
+            """),
+            {"id": user_id, "email": email},
         ).mappings().first()
         if not row:
             raise HTTPException(status_code=404, detail="User not found")
