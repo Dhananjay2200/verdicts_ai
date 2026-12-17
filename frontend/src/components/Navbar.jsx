@@ -6,7 +6,7 @@ import { RAIL_CATEGORIES } from '../data/sampleVerdicts';
 
 import { labels } from '../legalLabels';
 
-function ThemedHeaderDropdown({ label, icon: Icon, value, options, onChange, maxWidth = 'max-w-[175px]' }) {
+function ThemedHeaderDropdown({ label, icon: Icon, value, options, onChange, maxWidth = 'max-w-[175px]', fullWidth = false }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -36,10 +36,14 @@ function ThemedHeaderDropdown({ label, icon: Icon, value, options, onChange, max
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 px-3 min-h-[40px] rounded-[8px] spatial-pill text-xs text-[var(--text-primary)] font-medium cursor-pointer ${maxWidth}`}
+        className={`flex items-center gap-1.5 rounded-[8px] spatial-pill text-[var(--text-primary)] font-medium cursor-pointer ${
+          fullWidth ? 'w-full min-h-[44px] justify-between px-3.5 py-2.5 text-sm' : `px-3 min-h-[40px] text-xs ${maxWidth}`
+        }`}
       >
-        {Icon && <Icon className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />}
-        <span className="truncate">{current?.label || ''}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />}
+          <span className="truncate">{current?.label || ''}</span>
+        </span>
         <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
 
@@ -52,7 +56,9 @@ function ThemedHeaderDropdown({ label, icon: Icon, value, options, onChange, max
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(90vw,280px)] max-h-[55vh] overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--pill-border)] p-1.5 shadow-xl vd-card"
+            className={`absolute top-[calc(100%+6px)] z-50 max-h-[55vh] overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--pill-border)] p-1.5 shadow-xl vd-card ${
+              fullWidth ? 'left-0 right-0 w-full' : 'right-0 w-[min(90vw,280px)]'
+            }`}
           >
             <div className="flex flex-col gap-0.5">
               {options.map((opt) => {
@@ -521,20 +527,6 @@ export default function Navbar({
                 </button>
               )
             )}
-            {onLanguageChange && enabledLanguages.length > 1 && (
-              <ThemedHeaderDropdown
-                label="Language"
-                icon={Languages}
-                value={language}
-                onChange={onLanguageChange}
-                maxWidth="max-w-[130px]"
-                options={enabledLanguages.map((code) => ({
-                  value: code,
-                  label: new Intl.DisplayNames([code], { type: 'language' }).of(code) || code,
-                }))}
-              />
-            )}
-
             <button
               type="button"
               onClick={onToggleTheme}
@@ -616,7 +608,7 @@ export default function Navbar({
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full vd-card rounded-t-[16px] rounded-b-none p-6 pb-8 space-y-5"
+              className="w-full max-h-[85vh] overflow-y-auto overscroll-contain vd-card rounded-t-[16px] rounded-b-none p-6 pb-8 space-y-5"
             >
               <div className="w-10 h-1 rounded-full bg-[var(--divider)] mx-auto" />
               <div className="flex items-center justify-between">
@@ -634,18 +626,44 @@ export default function Navbar({
               </div>
 
               {onLegalCategoryChange && legalCategories.length > 0 && (
-              <ThemedHeaderDropdown
-                label="Filter by legal category"
-                icon={Layers}
-                value={selectedLegalCategory}
-                onChange={onLegalCategoryChange}
-                maxWidth="max-w-[165px]"
-                options={[
-                  { value: '', label: ui[0] || 'All categories' },
-                  ...legalCategories.map((name) => ({ value: name, label: name })),
-                ]}
-              />
-            )}
+                <div className="space-y-1.5">
+                  <label className="vd-label-sc block">Legal Category</label>
+                  <ThemedHeaderDropdown
+                    label="Filter by legal category"
+                    icon={Layers}
+                    value={selectedLegalCategory}
+                    onChange={(val) => {
+                      onLegalCategoryChange(val);
+                      setSheetOpen(false);
+                    }}
+                    fullWidth
+                    options={[
+                      { value: '', label: ui[0] || 'All categories' },
+                      ...legalCategories.map((name) => ({ value: name, label: name })),
+                    ]}
+                  />
+                </div>
+              )}
+
+              {onLanguageChange && enabledLanguages.length > 1 && (
+                <div className="space-y-1.5">
+                  <label className="vd-label-sc block">Language</label>
+                  <ThemedHeaderDropdown
+                    label="Language"
+                    icon={Languages}
+                    value={language}
+                    onChange={(val) => {
+                      onLanguageChange(val);
+                      setSheetOpen(false);
+                    }}
+                    fullWidth
+                    options={enabledLanguages.map((code) => ({
+                      value: code,
+                      label: new Intl.DisplayNames([code], { type: 'language' }).of(code) || code,
+                    }))}
+                  />
+                </div>
+              )}
 
             {onJurisdictionChange && (
                 <div className="space-y-1.5">
