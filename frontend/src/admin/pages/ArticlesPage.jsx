@@ -49,6 +49,7 @@ export default function ArticlesPage({
   onBatchPublish,
   onReplaceImage,
   onPin,
+  pinnedId = null,
   onToggleStatus,
   onDeleteArticle,
   onToggleCommentVisibility,
@@ -405,8 +406,18 @@ export default function ArticlesPage({
                                 <XCircle className="w-3.5 h-3.5" /> Reject
                               </button>
                             )}
-                            <button type="button" title="Pin or unpin homepage lead" disabled={a.status !== 'PUBLISHED'} onClick={() => onPin(a.id)} className="p-1.5 rounded-[8px] hover:bg-[#C9A227]/15 cursor-pointer">
-                              <Pin className="w-4 h-4 text-[#C9A227]" />
+                            <button
+                              type="button"
+                              title={pinnedId === a.id ? 'Pinned to homepage (click to unpin)' : 'Pin to homepage lead'}
+                              disabled={a.status !== 'PUBLISHED'}
+                              onClick={() => onPin(a.id)}
+                              className={`p-1.5 rounded-[8px] cursor-pointer transition-colors ${
+                                pinnedId === a.id
+                                  ? 'bg-[#C9A227]/20 text-[#C9A227] ring-1 ring-[#C9A227]/50'
+                                  : 'hover:bg-[#C9A227]/15 text-[#C9A227]'
+                              }`}
+                            >
+                              <Pin className={`w-4 h-4 ${pinnedId === a.id ? 'fill-current' : ''}`} />
                             </button>
                             <button type="button" title={pendingImages.has(a.id) ? 'Replacing image...' : 'Replace image'}
                               aria-busy={pendingImages.has(a.id)} disabled={pendingImages.size > 0}

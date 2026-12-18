@@ -66,6 +66,15 @@ async def replace_image(article_id: int, _admin: dict = Depends(require_admin)):
     return values
 
 
+@router.get("/articles/pinned")
+def get_pinned_article(_admin: dict = Depends(require_admin)):
+    from app.database.models import SystemSetting
+    with SessionLocal() as db:
+        pin = db.query(SystemSetting).filter_by(key="desk_hero").first()
+        val = (pin.value or "").strip() if pin else ""
+        return {"id": int(val) if val.isdigit() else None}
+
+
 @router.post("/articles/{article_id}/pin")
 def pin_article(article_id: int, _admin: dict = Depends(require_admin)):
     from app.database.models import SystemSetting

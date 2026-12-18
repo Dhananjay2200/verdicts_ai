@@ -125,6 +125,14 @@ export default function AdminPortal({
   }, []);
 
   const [tracker, setTracker] = useState(null);
+  const [pinnedId, setPinnedId] = useState(null);
+
+  useEffect(() => {
+    if (!token) return;
+    adminFetch('/api/v1/publishing/articles/pinned', { token })
+      .then((res) => setPinnedId(res?.id ?? null))
+      .catch(() => {});
+  }, [token]);
   const [trackerError, setTrackerError] = useState('');
   const trackerRequest = useRef(0);
   const refreshTracker = useCallback(async () => {
@@ -448,11 +456,13 @@ export default function AdminPortal({
               articles={articles}
               categories={[...new Set(articles.map(a => a.category).filter(Boolean))].sort()}
               comments={comments}
+              pinnedId={pinnedId}
               onPreviewArticle={onSelectArticle}
               onPublishArticle={(artOrId) => handleToggleStatus(typeof artOrId === 'object' ? artOrId.id : artOrId, 'PUBLISHED')}
               onPin={async id => {
                 try {
                   const {pinned} = await adminFetch('/api/v1/publishing/articles/' + id + '/pin', {method:'POST', token});
+                  setPinnedId(pinned ? id : null);
                   notifyCatalogUpdated('hero');
                   showToast(pinned ? 'Pinned to homepage.' : 'Homepage pin removed.');
                 } catch (err) { showToast(err.message, 'error'); }
